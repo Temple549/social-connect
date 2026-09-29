@@ -1,0 +1,33 @@
+{
+  "name": "social-connect-backend",
+  "version": "1.0.0",
+  "description": "Backend API for Social Connect",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
+    "build": "tsc",
+    "test": "tsc -p tsconfig.test.json && node --test .test-dist/src/tests/media-isolation.test.js .test-dist/src/tests/media-validation.test.js .test-dist/src/tests/meta-oauth.test.js .test-dist/src/tests/publication.test.js .test-dist/src/tests/facebook-publishing.test.js .test-dist/src/tests/facebook-comments.test.js .test-dist/src/tests/insights.test.js .test-dist/src/tests/instagram-publishing.test.js .test-dist/src/tests/publication-orchestrator.test.js .test-dist/src/tests/scheduling.test.js .test-dist/src/tests/scheduled-content-worker.test.js .test-dist/src/tests/ad-account-isolation.test.js .test-dist/src/tests/content-response-contract.test.js .test-dist/src/tests/oauth-response-contract.test.js .test-dist/src/tests/ad-accounts-route.test.js .test-dist/src/tests/auth-edge-cases.test.js",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "bcrypt": "^6",
+    "cloudinary": "^2.11.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.2.2",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongodb": "^7.6.0",
+    "mongoose": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.3",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^2.2.0",
+    "@types/node": "^24.3.0",
+    "multer": "^2.4.0",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.9.2"
+  }
+}

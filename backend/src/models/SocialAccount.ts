@@ -1,0 +1,64 @@
+import mongoose, { Schema, Types } from 'mongoose';
+
+export interface ISocialAccount {
+    workspace: Types.ObjectId;
+    platform: 'instagram' | 'facebook';
+    platformAccountId: string;
+    accountName: string;
+    pageId: string;
+    encryptedAccessToken: string;
+    tokenExpiresAt?: Date;
+    status: 'connected' | 'disconnected' | 'expired' | 'error';
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+const socialAccountSchema = new Schema<ISocialAccount>(
+    {
+    workspace: {
+        type: Schema.Types.ObjectId,
+        ref: 'Workspace',
+        required: [true, 'Workspace is required'],
+    },
+    platform: {
+        type: String,
+        enum: ['instagram', 'facebook'],
+        required: [true, 'Platform is required'],
+        trim:true,
+    },
+    platformAccountId: {
+        type: String,
+        required: [true, 'Platform account ID is required'],
+        trim:true,
+    },
+    accountName: {
+        type: String,
+        required: [true, 'Account name is required'],
+        trim: true,
+    },
+    pageId: {
+        type: String,
+        required: [true, 'Page ID is required'],
+        trim: true,
+    },
+    encryptedAccessToken: {
+        type: String,
+        required: [true, 'Encrypted access token is required'],
+        select: false,
+    },
+    tokenExpiresAt: {
+        type: Date,
+        
+    },
+    status: {
+        type: String,
+        enum: ['connected', 'disconnected', 'expired', 'error'],
+        default: 'connected',
+    },
+}, { timestamps: true });
+
+
+// Compound index — speeds up queries filtering by workspace and platform together
+socialAccountSchema.index({ workspace: 1, platform: 1, platformAccountId: 1 }, { unique: true });
+
+export const SocialAccount = mongoose.model<ISocialAccount>('SocialAccount', socialAccountSchema);

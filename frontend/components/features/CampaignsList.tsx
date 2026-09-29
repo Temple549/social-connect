@@ -1,0 +1,398 @@
+'use client';
+
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { getToken } from '@/lib/auth/session';
+import { getAdAccounts, getCampaigns, syncCampaigns, getCampaignInsights } from '@/lib/api/campaigns';
+import { Campaign } from '@/types/api';
+import { Button } from '@/components/ui/Button';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { ErrorMessage } from '@/components/ui/ErrorMessage';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { format } from 'date-fns';
+
+export function CampaignsList() {
+  const [selectedAdAccount, setSelectedAdAccount] = useState<string>('');
+  const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
+  const [syncSuccess, setSyncSuccess] = useState<string | null>(null);
+
+  const queryClient = useQueryClient();
+  const token = getToken();
+
+  // Fetch ad accounts
+  const { data: adAccountsData, isLoading: adAccountsLoading } = useQuery({
+    queryKey: ['ad-accounts'],
+    queryFn: () => getAdAccounts(token!),
+    enabled: !!token,
+  });
+
+  const adAccounts = adAccountsData?.adAccounts || [];
+  const connectedAdAccounts = adAccounts.filter((acc) => acc.status === 'connected');
+
+  // Fetch campaigns
+  const { data: campaignsData, isLoading: campaignsLoading, error } = useQuery({
+    queryKey: ['campaigns', selectedAdAccount],
+    queryFn: () => getCampaigns(selectedAdAccount || undefined, token!),
+    enabled: !!token && connectedAdAccounts.length > 0,
+  });
+
+  const campaigns = campaignsData?.campaigns || [];
+
+  // Sync mutation
+  const syncMutation = useMutation({
+    mutationFn: (adAccountId: string) => syncCampaigns(adAccountId, token!),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      setSyncSuccess(`Successfully synced ${data.syncedCount} campaign(s)`);
+      setTimeout(() => setSyncSuccess(null), 5000);
+    },
+  });
+
+  const handleSync = () => {
+    if (selectedAdAccount) {
+      syncMutation.mutate(selectedAdAccount);
+    } else if (connectedAdAccounts.length > 0) {
+      syncMutation.mutate(connectedAdAccounts[0].adAccountId);
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    const styles: Record<string, string> = {
+      ACTIVE: 'bg-green-100 text-green-800',
+      PAUSED: 'bg-yellow-100 text-yellow-800',
+      ARCHIVED: 'bg-gray-100 text-gray-800',
+      DELETED: 'bg-red-100 text-red-800',
+    };
+
+    const statusUpper = status.toUpperCase();
+    return (
+      <span
+        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+          styles[statusUpper] || 'bg-gray-100 text-gray-800'
+        }`}
+      >
+        {status}
+      </span>
+    );
+  };
+
+  if (adAccountsLoading) {
+    return (
+      <div className="flex justify-center py-12">
+        <LoadingSpinner size="lg" />
+      </div>
+    );
+  }
+
+  if (connectedAdAccounts.length === 0) {
+    return (
+      <EmptyState
+        title="No ad accounts connected"
+        description="Connect an ad account to view and monitor your advertising campaigns"
+        action={
+          <Button onClick={() => (window.location.href = '/dashboard/accounts')}>
+            Connect Ad Account
+          </Button>
+        }
+      />
+    );
+  }
+
+  return (
+    <div>
+      {/* Ad Account Selector and Sync */}
+      <div className="flex items-center justify-between mb-6 gap-4">
+        <div className="flex-1 max-w-md">
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Ad Account
+          </label>
+          <select
+            value={selectedAdAccount}
+            onChange={(e) => setSelectedAdAccount(e.target.value)}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          >
+            <option value="">All Ad Accounts</option>
+            {connectedAdAccounts.map((account) => (
+              <option key={account.id} value={account.adAccountId}>
+                {account.accountName}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Button
+          onClick={handleSync}
+          isLoading={syncMutation.isPending}
+          disabled={syncMutation.isPending}
+          className="mt-7"
+        >
+          {syncMutation.isPending ? 'Syncing...' : 'Sync Campaigns'}
+        </Button>
+      </div>
+
+      {/* Success Message */}
+      {syncSuccess && (
+        <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
+          <p className="text-green-800 font-medium">✓ {syncSuccess}</p>
+        </div>
+      )}
+
+      {/* Error Message */}
+      {syncMutation.error && (
+        <div className="mb-6">
+          <ErrorMessage
+            message={
+              syncMutation.error instanceof Error
+                ? syncMutation.error.message
+                : 'Failed to sync campaigns'
+            }
+          />
+        </div>
+      )}
+
+      {/* Loading State */}
+      {campaignsLoading && (
+        <div className="flex justify-center py-12">
+          <LoadingSpinner />
+        </div>
+      )}
+
+      {/* Error State */}
+      {error && (
+        <ErrorMessage
+          message={error instanceof Error ? error.message : 'Failed to load campaigns'}
+        />
+      )}
+
+      {/* Empty State */}
+      {!campaignsLoading && !error && campaigns.length === 0 && (
+        <EmptyState
+          title="No campaigns found"
+          description="Sync campaigns from your ad account to see them here"
+        />
+      )}
+
+      {/* Campaigns List */}
+      {!campaignsLoading && !error && campaigns.length > 0 && (
+        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Campaign Name
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Objective
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Start Date
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    End Date
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Last Synced
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {campaigns.map((campaign) => (
+                  <tr key={campaign.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-4 text-sm font-medium text-gray-900">
+                      {campaign.name}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {getStatusBadge(campaign.status)}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-gray-500">
+                      {campaign.objective || '—'}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {campaign.startTime
+                        ? format(new Date(campaign.startTime), 'MMM d, yyyy')
+                        : '—'}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {campaign.endTime
+                        ? format(new Date(campaign.endTime), 'MMM d, yyyy')
+                        : '—'}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {campaign.lastSyncedAt
+                        ? format(new Date(campaign.lastSyncedAt), 'MMM d, h:mm a')
+                        : '—'}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedCampaign(campaign)}
+                      >
+                        View Details
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Campaign Detail Modal */}
+      {selectedCampaign && (
+        <CampaignDetailModal
+          campaign={selectedCampaign}
+          onClose={() => setSelectedCampaign(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+interface CampaignDetailModalProps {
+  campaign: Campaign;
+  onClose: () => void;
+}
+
+function CampaignDetailModal({ campaign, onClose }: CampaignDetailModalProps) {
+  const token = getToken();
+  const [dateRange, setDateRange] = useState({
+    start: format(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), 'yyyy-MM-dd'),
+    end: format(new Date(), 'yyyy-MM-dd'),
+  });
+
+  const { data: insightsData, isLoading, error } = useQuery({
+    queryKey: ['campaign-insights', campaign.id, dateRange],
+    queryFn: () => getCampaignInsights(campaign.id, dateRange.start, dateRange.end, token!),
+    enabled: !!token,
+  });
+
+  const insights = insightsData?.insights;
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+      <div className="bg-white rounded-lg max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-start justify-between mb-4">
+          <h3 className="text-lg font-semibold text-gray-900">{campaign.name}</h3>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
+          >
+            ×
+          </button>
+        </div>
+
+        {/* Campaign Info */}
+        <div className="mb-6 grid grid-cols-2 gap-4">
+          <div>
+            <p className="text-sm font-medium text-gray-500">Status</p>
+            <p className="text-sm text-gray-900 mt-1">{campaign.status}</p>
+          </div>
+          <div>
+            <p className="text-sm font-medium text-gray-500">Objective</p>
+            <p className="text-sm text-gray-900 mt-1">{campaign.objective || '—'}</p>
+          </div>
+          <div>
+            <p className="text-sm font-medium text-gray-500">Start Date</p>
+            <p className="text-sm text-gray-900 mt-1">
+              {campaign.startTime ? format(new Date(campaign.startTime), 'MMM d, yyyy') : '—'}
+            </p>
+          </div>
+          <div>
+            <p className="text-sm font-medium text-gray-500">End Date</p>
+            <p className="text-sm text-gray-900 mt-1">
+              {campaign.endTime ? format(new Date(campaign.endTime), 'MMM d, yyyy') : '—'}
+            </p>
+          </div>
+        </div>
+
+        {/* Date Range Selector */}
+        <div className="mb-6">
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Insights Date Range (max 90 days)
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <input
+              type="date"
+              value={dateRange.start}
+              onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
+              max={dateRange.end}
+              className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
+            <input
+              type="date"
+              value={dateRange.end}
+              onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
+              min={dateRange.start}
+              max={format(new Date(), 'yyyy-MM-dd')}
+              className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
+          </div>
+        </div>
+
+        {/* Insights */}
+        {isLoading && (
+          <div className="flex justify-center py-8">
+            <LoadingSpinner />
+          </div>
+        )}
+
+        {error && (
+          <ErrorMessage
+            message={error instanceof Error ? error.message : 'Failed to load insights'}
+          />
+        )}
+
+        {insights && !isLoading && !error && (
+          <div className="grid grid-cols-2 gap-4">
+            {insights.impressions !== undefined && (
+              <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                <p className="text-xs font-medium text-gray-600">Impressions</p>
+                <p className="text-2xl font-semibold text-gray-900 mt-1">
+                  {insights.impressions.toLocaleString()}
+                </p>
+              </div>
+            )}
+            {insights.clicks !== undefined && (
+              <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                <p className="text-xs font-medium text-gray-600">Clicks</p>
+                <p className="text-2xl font-semibold text-gray-900 mt-1">
+                  {insights.clicks.toLocaleString()}
+                </p>
+              </div>
+            )}
+            {insights.reach !== undefined && (
+              <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                <p className="text-xs font-medium text-gray-600">Reach</p>
+                <p className="text-2xl font-semibold text-gray-900 mt-1">
+                  {insights.reach.toLocaleString()}
+                </p>
+              </div>
+            )}
+            {insights.spend !== undefined && (
+              <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                <p className="text-xs font-medium text-gray-600">Spend</p>
+                <p className="text-2xl font-semibold text-gray-900 mt-1">
+                  ${insights.spend.toFixed(2)}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="mt-6">
+          <Button variant="secondary" onClick={onClose} className="w-full">
+            Close
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
