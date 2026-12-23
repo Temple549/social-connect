@@ -84,7 +84,7 @@ Text from Meta is never passed on.
 
 - **Register and login:** 5 failed attempts per 15 minutes
 - **Password reset:** 5 requests per 15 minutes
-- **OAuth:** 10 requests per 15 minutes
+- **OAuth:** 30 requests per 15 minutes for each user
 - **Uploads:** 20 per 10 minutes
 
 ## Publishing

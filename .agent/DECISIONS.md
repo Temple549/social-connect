@@ -146,3 +146,13 @@ deployments and a monorepo would be a larger change. CI fails when the copy diff
 ### Publish now is an explicit value (2026-12-23, R1)
 `scheduledAt: "now"` publishes as soon as possible. Treating a missing time as "now"
 was rejected because a client bug could then publish by accident.
+
+### The person who starts a Meta connection must finish it (2026-12-23, R2)
+Facebook's return only redirects to the frontend; the signed-in user then completes
+the connection. Completing it in the redirect would let someone else's link place a
+victim's Pages in an attacker's workspace.
+
+### Meta calls are signed without a timestamp (2026-12-23, R2, owner approved)
+Meta refuses `appsecret_time` when it is even seconds in the future, which broke a real
+connection. Meta also documents a proof over the token alone. It does not expire, but
+it is useless without the token it belongs to.

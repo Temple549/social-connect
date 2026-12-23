@@ -3,9 +3,11 @@
 Updated: 2026-12-23
 
 ## Current phase
-REA milestone R1 (One API Contract) complete. **Waiting for owner approval before R2.**
-See rea/R1_REPORT.md for evidence and rea/ROADMAP.md for what follows.
-No live Meta, Cloudinary, Resend or Atlas check has been run.
+REA milestone R2 (Meta Connection) complete. **Waiting for owner approval before R3.**
+See rea/R2_REPORT.md for evidence and rea/ROADMAP.md for what follows.
+A real Facebook Page and Instagram account were connected and checked on 2026-12-23.
+Live publishing, comments, insights and ads have not been tried, nor Cloudinary,
+Resend or Atlas.
 
 ## Correction to earlier status
 The 2026-12-23 audit (rea/DISCOVERY_REPORT.md) found that several items recorded
@@ -40,7 +42,7 @@ Dedicated Meta ads authorization flow verified on 2026-10-06. Background job rel
 - Created tenant-isolation tests for ad accounts and campaigns
 - All ad/campaign operations enforce workspace ownership
 
-## Meta OAuth current state
+## Meta OAuth current state (before R2; the current list is in rea/META_SETUP.md)
 - **Social OAuth scopes:** pages_show_list, pages_read_engagement, instagram_basic, instagram_content_publish, instagram_manage_comments
 - **Ads permission:** `ads_read` removed from social OAuth (must be requested separately in future)
 - **Ad account functionality:** Preserved but not currently accessible without separate ads authorization flow

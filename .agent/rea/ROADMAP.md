@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
 - Date: 2026-12-23
-- Status: **R0 and R1 complete (2026-12-23). R2 to R6 are NOT approved; each needs owner approval first.**
+- Status: **R0, R1 and R2 complete (2026-12-23). R3 to R6 are NOT approved; each needs owner approval first.**
 - Finding IDs refer to [DISCOVERY_REPORT.md](DISCOVERY_REPORT.md).
 
 ## Principles
@@ -62,6 +62,8 @@ R3 depends on R2 (valid tokens and permissions). R4 depends on R3 (published pos
 | Sanitize Meta errors; read all pages of results | M4, M6 |
 
 **Exit:** with mocked Meta responses, a user connects from the UI and sees the account. A real connection is a separate, approved check.
+
+**Result:** met, including a real connection. See [R2_REPORT.md](R2_REPORT.md).
 
 **Owner action:** register the redirect URL in the Meta app; provide a test Page and Instagram account.
 

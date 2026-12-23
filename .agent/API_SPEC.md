@@ -48,7 +48,9 @@ Page-backed Instagram professional accounts.
 
 Routes:
 - GET /social-accounts/meta/connect
-- GET /social-accounts/meta/callback
+- GET /social-accounts/meta/callback: Facebook returns here; redirects to the frontend
+- POST /social-accounts/meta/callback: the signed-in user who started finishes the connection
+- POST /social-accounts/meta/:accountId/verify: asks Meta whether the account still works
 - POST /social-accounts/meta/select
 - GET /social-accounts/meta
 - DELETE /social-accounts/meta/:accountId
@@ -74,13 +76,9 @@ OAuth requirements verified 2026-09-22 against current Meta documentation:
 - Connection state is stored server-side, bound to authenticated user and
 	workspace, expires after 10 minutes, and may be consumed only once.
 
-Capability permissions are requested only when their feature is implemented:
-- Instagram publishing: `instagram_basic`, `instagram_content_publish`, and
-	`pages_read_engagement`.
-- Instagram comment moderation: `instagram_basic`, `instagram_manage_comments`,
-	and `pages_read_engagement`.
-- Facebook Page publishing permissions are deferred to the publishing task and
-	must be verified separately before being added to the connection scope.
+The connection requests the ten permissions listed in rea/META_SETUP.md, and
+`rerequest=true` asks again for declined ones. Calls made while connecting carry
+`appsecret_proof` without `appsecret_time`.
 
 Official references:
 - https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow/

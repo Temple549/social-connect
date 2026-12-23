@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-23 - REA R2: Meta Connection
+- Facebook Pages and Instagram professional accounts connect from the Accounts screen. Confirmed with real accounts.
+- The signed-in user who starts a connection must finish it.
+- Long-lived, encrypted tokens; permissions and status shown per account.
+- Meta calls are signed without a timestamp, so a wrong clock cannot break them.
+- Details: rea/R2_REPORT.md
+
 ## 2026-12-23 - REA R1: One API Contract
 - One Zod contract for all 43 endpoints, shared with the frontend and used to generate the API docs.
 - **Breaking:** `{ data }`, `{ data, pagination }` and `{ error: { code, message, data? } }` everywhere.

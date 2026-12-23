@@ -25,9 +25,16 @@ Fields:
 - accessToken
 - tokenExpiresAt
 - status: connected | disconnected | expired | error
+- dataAccessExpiresAt: when Meta stops sharing data, if reported
+- lastCheckedAt: when Meta last confirmed the token
+- grantedPermissions: permissions covering this account; absent if saved before R2
+- pageTasks: the person's tasks on the Page
 
 Unique compound index:
 workspace + platform + platformAccountId
+
+A pending MetaOAuthConnection also has tokenExpiresAt, when the user token ends.
+The pending connection itself ends at expiresAt.
 
 ## Content
 Fields:

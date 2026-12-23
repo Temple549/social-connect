@@ -1,7 +1,7 @@
 # Feature Specification — R2 Meta Connection
 
 - Phase: R2 (Gate D)
-- Status: Approved
+- Status: Implemented; see [R2_REPORT.md](R2_REPORT.md)
 - Owner approval: chat, 2026-12-23, with scope and strict requirements
 - Meta configuration and sources: [META_SETUP.md](META_SETUP.md)
 
