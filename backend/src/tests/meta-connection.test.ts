@@ -222,6 +222,16 @@ test('every call made with a user or Page token is signed', async () => {
   for (const item of withToken) assert.ok(FakeMeta.isSigned(item), item.path);
 });
 
+test('connecting and checking work when this machine\'s clock is ahead of Meta\'s', async () => {
+  meta.clockAheadSeconds = 12;
+  const found = await discover();
+  assert.equal((await select(found.connectionId, 'facebook')).status, 201);
+  const { body } = await select(found.connectionId, 'instagram');
+  const checked = await call('verifySocialAccount', { token: owner.token, params: { accountId: body.data.id } });
+  assert.equal(checked.status, 200);
+  assert.equal(checked.body.data.status, 'connected');
+});
+
 test('reads every page of a long Page list without following links from the response', async () => {
   meta.pages = [1, 2, 3, 4, 5].map((n) => ({ id: `page-${n}`, name: `Page ${n}` }));
   const found = await discover();

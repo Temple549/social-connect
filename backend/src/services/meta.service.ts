@@ -260,14 +260,13 @@ export function buildMetaAuthorizationUrl(
   return url.toString();
 }
 
-/** Prove to Meta that a call comes from our server, not from someone with a stolen token. */
+/**
+ * Prove to Meta that a call comes from our server, not from someone with a stolen token.
+ * The optional appsecret_time is left out: Meta refuses it when our clock is even seconds ahead.
+ */
 function signRequest(url: URL, accessToken: string): void {
-  const time = Math.floor(Date.now() / 1000);
-  const proof = createHmac('sha256', env.META_APP_SECRET)
-    .update(`${accessToken}|${time}`)
-    .digest('hex');
+  const proof = createHmac('sha256', env.META_APP_SECRET).update(accessToken).digest('hex');
   url.searchParams.set('appsecret_proof', proof);
-  url.searchParams.set('appsecret_time', String(time));
 }
 
 async function getMetaJson<T>(url: URL, accessToken?: string): Promise<T> {

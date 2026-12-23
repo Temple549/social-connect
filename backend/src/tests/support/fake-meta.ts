@@ -33,6 +33,8 @@ export class FakeMeta {
   tokenAppId = process.env.META_APP_ID!;
   invalidTokens = new Set<string>();
   dataAccessExpiresAt = Math.floor(Date.now() / 1000) + 90 * 86_400;
+  /** How far this machine's clock runs ahead of Meta's. */
+  clockAheadSeconds = 0;
   /** Return a response, or throw, to replace the normal behaviour of a path. */
   override?: (call: MetaCall) => Response | undefined;
   private realFetch = global.fetch;
@@ -64,7 +66,7 @@ export class FakeMeta {
   reset(): void {
     Object.assign(this, {
       calls: [], scopes: [...SCOPES], granularScopes: [], pages: [], adAccounts: [],
-      tokenAppId: process.env.META_APP_ID, invalidTokens: new Set(), override: undefined,
+      tokenAppId: process.env.META_APP_ID, invalidTokens: new Set(), clockAheadSeconds: 0, override: undefined,
     });
   }
 
@@ -72,20 +74,23 @@ export class FakeMeta {
     return this.calls.filter((call) => call.path === path);
   }
 
-  /** Whether a call carries a valid, fresh signature for its token. */
-  static isSigned(call: MetaCall): boolean {
-    const time = call.query.get('appsecret_time');
+  /** Whether a call carries a valid signature for its token. Meta accepts it with or without a time. */
+  static isSigned({ query, token }: MetaCall): boolean {
+    const time = query.get('appsecret_time');
     const expected = createHmac('sha256', process.env.META_APP_SECRET!)
-      .update(`${call.token}|${time}`)
+      .update(time === null ? `${token}` : `${token}|${time}`)
       .digest('hex');
-    return (
-      call.query.get('appsecret_proof') === expected &&
-      Math.abs(Date.now() / 1000 - Number(time)) < 60
-    );
+    return query.get('appsecret_proof') === expected;
   }
 
-  private reply({ path, query, token }: MetaCall): Response {
+  private reply(call: MetaCall): Response {
+    const { path, query, token } = call;
     const json = (body: unknown) => new Response(JSON.stringify(body));
+
+    // Seen live on 2026-12-23: "The appsecret_time is a future timestamp".
+    const signedAt = Number(query.get('appsecret_time') ?? 0);
+    if (signedAt > Math.floor(Date.now() / 1000) - this.clockAheadSeconds) return FakeMeta.error(400, 100);
+    if (query.has('appsecret_proof') && !FakeMeta.isSigned(call)) return FakeMeta.error(400, 100);
 
     if (path === '/oauth/access_token') {
       if (query.get('client_secret') !== process.env.META_APP_SECRET) return FakeMeta.error(400, 1);

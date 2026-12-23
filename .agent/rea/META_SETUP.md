@@ -15,13 +15,21 @@ Checked against Meta's documentation on 2026-12-23. Meta changes these rules, so
 
 ## 2. App Dashboard
 
-1. The app must be a **Business** type app, or have a use case that supports Facebook Login for Business.
-2. Add the products **Facebook Login for Business** and **Instagram** (API setup with Facebook login).
+Steps 1 to 3 were followed on a real app on 2026-12-23.
+
+1. Create an app with these two **use cases**. Facebook Login for Business is then added automatically.
+   - **Manage everything on your Page**
+   - **Manage messaging & content on Instagram**, using **API setup with Facebook login**
+
+   Do not choose "Authenticate and request data from users with Facebook Login": it cannot be combined with the Pages use case, and use cases cannot be removed later. An app that has it needs replacing.
+2. In each use case, open **Permissions and features** and add every permission in section 3 except `ads_read`. Added ones say "Ready for testing". A missing one makes Facebook answer **Invalid Scopes**. The `instagram_business_*` and messaging permissions are not used.
 3. Under Facebook Login for Business → Settings:
-   - **Valid OAuth Redirect URIs:** the exact `META_OAUTH_REDIRECT_URI`. Every character must match.
    - Client OAuth Login **on**, Web OAuth Login **on**, Strict Mode **on**.
+   - **Valid OAuth Redirect URIs:** in production, the exact `META_OAUTH_REDIRECT_URI`; every character must match. Do **not** add a `http://localhost` address: Meta refuses to save it because it is allowed automatically in Development mode. The validator on that page still calls it invalid, which can be ignored.
 4. Leave **App settings → Advanced → Require App Secret** **off** for now. The connection calls are signed, but the publishing, comment and insight calls are not yet.
 5. Optional and recommended by Meta: create a **Configuration** with a *User access token* and the permissions below, then set `META_LOGIN_CONFIG_ID`.
+
+Meta labels "API setup with Facebook login" as legacy and recommends Unified login for new apps. The legacy setup still works and is the one this code uses.
 
 HTTP redirect addresses are allowed only for `localhost`, and only in Development mode.
 
@@ -51,6 +59,8 @@ With Facebook Login for Business, Meta says the person must grant **all** reques
 ## 5. Testing in Development mode
 
 - Only people with a role on the app can connect: Administrator, Developer or Tester. Testers must accept the invitation.
+- Use Facebook as your **personal profile**, not as a Page. Otherwise Facebook asks you to switch and the connection does not finish; start it again after switching.
+- Facebook's permission screen refuses to work in a narrow window ("Your popup is too small"). Make the window wider.
 - Standard Access is enough, so no App Review is needed.
 - Posts made while testing can be seen only by people with a role, **until the app goes Live, when they become visible.** Use a test Page.
 
