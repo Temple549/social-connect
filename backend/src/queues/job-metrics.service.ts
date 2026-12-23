@@ -1,6 +1,7 @@
 import { Queue, Job } from 'bullmq';
 import { getQueue, getAllQueueNames } from './queue-factory';
 import { log } from '../config/logger';
+import { belongsToWorkspace, WORKSPACE_JOB_SCAN_LIMIT } from './workspace-jobs';
 
 /**
  * Job status counts for a queue
@@ -299,7 +300,8 @@ export async function getSystemMetrics(): Promise<SystemMetrics> {
  */
 export async function getJobDetails(
   queueName: string,
-  jobId: string
+  jobId: string,
+  workspaceId: string
 ): Promise<JobDetails | null> {
   const queue = getQueue(queueName);
   if (!queue) {
@@ -307,7 +309,7 @@ export async function getJobDetails(
   }
 
   const job = await queue.getJob(jobId);
-  if (!job) {
+  if (!job || !belongsToWorkspace(job.data, workspaceId)) {
     return null;
   }
 
@@ -335,11 +337,12 @@ export async function getJobDetails(
 }
 
 /**
- * Get recent jobs from a queue
+ * Get a workspace's recent jobs from a queue
  */
 export async function getRecentJobs(
   queueName: string,
   status: 'waiting' | 'active' | 'completed' | 'failed' | 'delayed',
+  workspaceId: string,
   limit: number = 50
 ): Promise<JobDetails[]> {
   const queue = getQueue(queueName);
@@ -347,10 +350,13 @@ export async function getRecentJobs(
     throw new Error(`Queue '${queueName}' not found`);
   }
 
-  const jobs = await queue.getJobs([status], 0, limit - 1);
+  const scannedJobs = await queue.getJobs([status], 0, WORKSPACE_JOB_SCAN_LIMIT - 1);
+  const jobs = scannedJobs
+    .filter((job) => job && belongsToWorkspace(job.data, workspaceId))
+    .slice(0, limit);
   
   const detailsPromises = jobs.map((job) => 
-    getJobDetails(queueName, job.id!).catch(() => null)
+    getJobDetails(queueName, job.id!, workspaceId).catch(() => null)
   );
   
   const details = await Promise.all(detailsPromises);

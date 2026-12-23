@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { authenticate as authMiddleware } from '../middleware/auth.middleware';
+import { requireOperator } from '../middleware/operator.middleware';
+import { requireWorkspace } from '../middleware/workspace.middleware';
 import {
   getJobsHealth,
   getJobsMetrics,
@@ -23,7 +25,7 @@ const router = Router();
  *     tags:
  *       - Jobs
  *     summary: Health check for job queues
- *     description: Returns health status of all job queues
+ *     description: Returns health status of all job queues. Operators only.
  *     security:
  *       - bearerAuth: []
  *     responses:
@@ -32,7 +34,7 @@ const router = Router();
  *       503:
  *         description: Job queues have issues
  */
-router.get('/health', authMiddleware, getJobsHealth);
+router.get('/health', authMiddleware, requireOperator, getJobsHealth);
 
 /**
  * @openapi
@@ -41,14 +43,14 @@ router.get('/health', authMiddleware, getJobsHealth);
  *     tags:
  *       - Jobs
  *     summary: Get system-wide job metrics
- *     description: Returns aggregated metrics across all queues
+ *     description: Returns aggregated metrics across all queues. Operators only.
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
  *         description: System metrics retrieved successfully
  */
-router.get('/metrics', authMiddleware, getJobsMetrics);
+router.get('/metrics', authMiddleware, requireOperator, getJobsMetrics);
 
 /**
  * @openapi
@@ -57,14 +59,14 @@ router.get('/metrics', authMiddleware, getJobsMetrics);
  *     tags:
  *       - Jobs
  *     summary: Get metrics for all queues
- *     description: Returns detailed metrics for each queue
+ *     description: Returns detailed metrics for each queue. Operators only.
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
  *         description: Queue metrics retrieved successfully
  */
-router.get('/queues', authMiddleware, getAllQueuesMetrics);
+router.get('/queues', authMiddleware, requireOperator, getAllQueuesMetrics);
 
 /**
  * @openapi
@@ -85,7 +87,7 @@ router.get('/queues', authMiddleware, getAllQueuesMetrics);
  *       200:
  *         description: Queue metrics retrieved successfully
  */
-router.get('/queues/:queueName', authMiddleware, getQueueMetricsHandler);
+router.get('/queues/:queueName', authMiddleware, requireOperator, getQueueMetricsHandler);
 
 /**
  * @openapi
@@ -118,7 +120,7 @@ router.get('/queues/:queueName', authMiddleware, getQueueMetricsHandler);
  *       200:
  *         description: Jobs retrieved successfully
  */
-router.get('/queues/:queueName/jobs', authMiddleware, getQueueJobs);
+router.get('/queues/:queueName/jobs', authMiddleware, requireWorkspace, getQueueJobs);
 
 /**
  * @openapi
@@ -146,7 +148,7 @@ router.get('/queues/:queueName/jobs', authMiddleware, getQueueJobs);
  *       404:
  *         description: Job not found
  */
-router.get('/queues/:queueName/jobs/:jobId', authMiddleware, getJobDetailsHandler);
+router.get('/queues/:queueName/jobs/:jobId', authMiddleware, requireWorkspace, getJobDetailsHandler);
 
 /**
  * @openapi
@@ -162,7 +164,7 @@ router.get('/queues/:queueName/jobs/:jobId', authMiddleware, getJobDetailsHandle
  *       200:
  *         description: Workspace job metrics retrieved successfully
  */
-router.get('/workspace', authMiddleware, getWorkspaceJobs);
+router.get('/workspace', authMiddleware, requireWorkspace, getWorkspaceJobs);
 
 /**
  * @openapi
@@ -178,7 +180,7 @@ router.get('/workspace', authMiddleware, getWorkspaceJobs);
  *       200:
  *         description: Rate limit status retrieved successfully
  */
-router.get('/workspace/rate-limits', authMiddleware, getWorkspaceRateLimits);
+router.get('/workspace/rate-limits', authMiddleware, requireWorkspace, getWorkspaceRateLimits);
 
 /**
  * @openapi
@@ -193,7 +195,7 @@ router.get('/workspace/rate-limits', authMiddleware, getWorkspaceRateLimits);
  *       200:
  *         description: Dead letter queue statistics retrieved successfully
  */
-router.get('/dead-letter', authMiddleware, getDeadLetterStats_Handler);
+router.get('/dead-letter', authMiddleware, requireWorkspace, getDeadLetterStats_Handler);
 
 /**
  * @openapi
@@ -219,7 +221,7 @@ router.get('/dead-letter', authMiddleware, getDeadLetterStats_Handler);
  *       200:
  *         description: Dead letter queue jobs retrieved successfully
  */
-router.get('/dead-letter/jobs', authMiddleware, getDeadLetterJobsHandler);
+router.get('/dead-letter/jobs', authMiddleware, requireWorkspace, getDeadLetterJobsHandler);
 
 /**
  * @openapi
@@ -242,6 +244,6 @@ router.get('/dead-letter/jobs', authMiddleware, getDeadLetterJobsHandler);
  *       400:
  *         description: Failed to retry job
  */
-router.post('/dead-letter/:jobId/retry', authMiddleware, retryDeadLetterJobHandler);
+router.post('/dead-letter/:jobId/retry', authMiddleware, requireWorkspace, retryDeadLetterJobHandler);
 
 export default router;

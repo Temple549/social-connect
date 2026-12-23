@@ -2,6 +2,7 @@ import { Queue, Job, QueueEvents } from 'bullmq';
 import { createQueue, createWorker } from './queue-factory';
 import { QUEUE_NAMES, JOB_NAMES } from './queue-names';
 import { log } from '../config/logger';
+import { belongsToWorkspace, WORKSPACE_JOB_SCAN_LIMIT } from './workspace-jobs';
 
 /**
  * Job data for failed jobs in the dead letter queue
@@ -107,16 +108,17 @@ export async function addToDeadLetterQueue(data: {
 }
 
 /**
- * Manually retry a job from the dead letter queue
+ * Manually retry a workspace's job from the dead letter queue
  */
 export async function retryDeadLetterJob(
-  dlqJobId: string
+  dlqJobId: string,
+  workspaceId: string
 ): Promise<{ success: boolean; newJobId?: string; error?: string }> {
   const queue = initDeadLetterQueue();
 
   try {
     const job = await queue.getJob(dlqJobId);
-    if (!job) {
+    if (!job || !belongsToWorkspace(job.data, workspaceId)) {
       return { success: false, error: 'Dead letter job not found' };
     }
 
@@ -158,23 +160,30 @@ export async function retryDeadLetterJob(
 }
 
 /**
- * Get all jobs in the dead letter queue
+ * Get a workspace's jobs in the dead letter queue
  */
 export async function getDeadLetterJobs(options: {
+  workspaceId: string;
   start?: number;
   end?: number;
 }): Promise<Array<Job<DeadLetterJobData>>> {
   const queue = initDeadLetterQueue();
-  const { start = 0, end = 99 } = options;
+  const { workspaceId, start = 0, end = 99 } = options;
 
-  const jobs = await queue.getJobs(['waiting', 'active', 'completed', 'failed'], start, end);
-  return jobs as Array<Job<DeadLetterJobData>>;
+  const jobs = await queue.getJobs(
+    ['waiting', 'active', 'completed', 'failed'],
+    0,
+    WORKSPACE_JOB_SCAN_LIMIT - 1
+  );
+  return (jobs as Array<Job<DeadLetterJobData>>)
+    .filter((job) => job && belongsToWorkspace(job.data, workspaceId))
+    .slice(start, end + 1);
 }
 
 /**
- * Get dead letter queue statistics
+ * Get a workspace's dead letter queue statistics
  */
-export async function getDeadLetterStats(): Promise<{
+export async function getDeadLetterStats(workspaceId: string): Promise<{
   total: number;
   byQueue: Record<string, number>;
   byJobName: Record<string, number>;
@@ -186,9 +195,11 @@ export async function getDeadLetterStats(): Promise<{
     failedAt: Date;
   }>;
 }> {
-  const queue = initDeadLetterQueue();
-
-  const jobs = await getDeadLetterJobs({ start: 0, end: 999 });
+  const jobs = await getDeadLetterJobs({
+    workspaceId,
+    start: 0,
+    end: WORKSPACE_JOB_SCAN_LIMIT - 1,
+  });
 
   const byQueue: Record<string, number> = {};
   const byJobName: Record<string, number> = {};

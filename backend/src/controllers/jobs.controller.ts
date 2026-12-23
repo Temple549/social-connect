@@ -121,7 +121,7 @@ export async function getQueueMetricsHandler(req: Request, res: Response): Promi
 
 /**
  * GET /api/v1/jobs/queues/:queueName/jobs
- * Get recent jobs from a queue
+ * Get the current workspace's recent jobs from a queue
  */
 export async function getQueueJobs(req: Request, res: Response): Promise<void> {
   try {
@@ -148,6 +148,7 @@ export async function getQueueJobs(req: Request, res: Response): Promise<void> {
     const jobs = await getRecentJobs(
       queueName,
       status as 'waiting' | 'active' | 'completed' | 'failed' | 'delayed',
+      req.workspaceId!,
       Math.min(limit, 100) // Cap at 100
     );
 
@@ -183,7 +184,7 @@ export async function getJobDetailsHandler(req: Request, res: Response): Promise
       return undefined;
     }
     
-    const job = await getJobDetails(queueName, jobId);
+    const job = await getJobDetails(queueName, jobId, req.workspaceId!);
 
     if (!job) {
       res.status(404).json({
@@ -246,11 +247,11 @@ export async function getWorkspaceJobs(req: Request, res: Response): Promise<voi
 
 /**
  * GET /api/v1/jobs/dead-letter
- * Get dead letter queue statistics
+ * Get dead letter queue statistics for the current workspace
  */
 export async function getDeadLetterStats_Handler(req: Request, res: Response): Promise<void> {
   try {
-    const stats = await getDeadLetterStats();
+    const stats = await getDeadLetterStats(req.workspaceId!);
 
     res.json({
       success: true,
@@ -269,14 +270,14 @@ export async function getDeadLetterStats_Handler(req: Request, res: Response): P
 
 /**
  * GET /api/v1/jobs/dead-letter/jobs
- * Get jobs in the dead letter queue
+ * Get the current workspace's jobs in the dead letter queue
  */
 export async function getDeadLetterJobsHandler(req: Request, res: Response): Promise<void> {
   try {
     const start = parseInt(req.query.start as string) || 0;
     const end = parseInt(req.query.end as string) || 99;
 
-    const jobs = await getDeadLetterJobs({ start, end });
+    const jobs = await getDeadLetterJobs({ workspaceId: req.workspaceId!, start, end });
 
     res.json({
       success: true,
@@ -317,7 +318,7 @@ export async function retryDeadLetterJobHandler(req: Request, res: Response): Pr
       return undefined;
     }
     
-    const result = await retryDeadLetterJob(jobId);
+    const result = await retryDeadLetterJob(jobId, req.workspaceId!);
 
     if (!result.success) {
       res.status(400).json({

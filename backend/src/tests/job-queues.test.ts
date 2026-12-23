@@ -125,14 +125,14 @@ describe('Job Queue System', () => {
       originalQueue: 'test-queue',
       originalJobId: 'test-123',
       originalJobName: 'test-job',
-      originalJobData: { test: 'data' },
+      originalJobData: { test: 'data', workspaceId: 'dlq-workspace' },
       failureReason: 'Test failure',
       attemptsMade: 3,
     });
 
     assert.ok(dlqJobId, 'DLQ job ID should be returned');
 
-    const stats = await getDeadLetterStats();
+    const stats = await getDeadLetterStats('dlq-workspace');
     assert.ok(stats.total > 0, 'DLQ should have jobs');
   });
 
@@ -144,12 +144,12 @@ describe('Job Queue System', () => {
       originalQueue: 'test-queue',
       originalJobId: 'retry-test-123',
       originalJobName: 'test-job',
-      originalJobData: { test: 'retry-data' },
+      originalJobData: { test: 'retry-data', workspaceId: 'dlq-workspace' },
       failureReason: 'Test failure',
       attemptsMade: 3,
     });
 
-    const result = await retryDeadLetterJob(dlqJobId);
+    const result = await retryDeadLetterJob(dlqJobId, 'dlq-workspace');
     assert.ok(result.success, 'Job should be retried successfully');
     assert.ok(result.newJobId, 'New job ID should be returned');
   });

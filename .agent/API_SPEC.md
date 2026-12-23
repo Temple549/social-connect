@@ -172,6 +172,29 @@ authenticate → requireWorkspace → controller/service
 ## Error contract
 The project is moving toward centralized application errors. Until standardized, preserve clear HTTP status behavior and do not leak sensitive provider details.
 
+## Background jobs
+
+All routes require authentication.
+
+Limited to the authenticated workspace. A job from another workspace gets the
+same response as a job that does not exist:
+- GET /jobs/workspace
+- GET /jobs/workspace/rate-limits
+- GET /jobs/queues/:queueName/jobs?status=&limit=
+- GET /jobs/queues/:queueName/jobs/:jobId
+- GET /jobs/dead-letter
+- GET /jobs/dead-letter/jobs?start=&end=
+- POST /jobs/dead-letter/:jobId/retry
+
+System-wide, limited to user IDs in `OPERATOR_USER_IDS` (403 otherwise; nobody
+by default):
+- GET /jobs/health
+- GET /jobs/metrics
+- GET /jobs/queues
+- GET /jobs/queues/:queueName
+
+Workspace lists examine at most the newest 1,000 jobs in a queue state.
+
 ## Insights
 Planned route:
 - GET /content/:id/insights?platform=facebook|instagram
