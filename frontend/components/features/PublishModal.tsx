@@ -28,7 +28,7 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
 
   const token = getToken();
 
-  const { data: accountsData, isLoading: accountsLoading } = useQuery({
+  const { data: accounts = [], isLoading: accountsLoading } = useQuery({
     queryKey: ['meta-accounts'],
     queryFn: () => getMetaAccounts(token!),
     enabled: !!token,
@@ -57,7 +57,6 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
     setScheduledTime(format(now, 'HH:mm'));
   }, []);
 
-  const accounts = accountsData?.accounts || [];
   const connectedAccounts = accounts.filter((acc) => acc.status === 'connected');
   const facebookAccount = connectedAccounts.find((acc) => acc.platform === 'facebook');
   const instagramAccount = connectedAccounts.find((acc) => acc.platform === 'instagram');
@@ -101,8 +100,8 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
     let scheduledAt: string;
 
     if (mode === 'now') {
-      // Schedule for immediate execution (current time)
-      scheduledAt = new Date().toISOString();
+      // The server decides the time, so a slow request or wrong clock cannot make it "past"
+      scheduledAt = 'now';
     } else {
       // Use the selected date and time
       if (!scheduledDate || !scheduledTime) {

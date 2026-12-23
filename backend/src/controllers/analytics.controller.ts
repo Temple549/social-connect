@@ -1,6 +1,10 @@
 import { NextFunction, Request, Response } from 'express';
 import { Types } from 'mongoose';
+import { endpoints } from '../contracts';
+import { queryOf } from '../middleware/validation.middleware';
 import { listMetrics } from '../services/analytics.service';
+import { respond } from '../utils/respond';
+import { toMetric } from '../utils/serializers';
 
 export async function listMetricsController(
   req: Request,
@@ -8,29 +12,16 @@ export async function listMetricsController(
   next: NextFunction
 ): Promise<void> {
   try {
-    if (!req.workspaceId) {
-      res.status(401).json({ message: 'Workspace is required.' });
-      return;
-    }
-
-    const platform = req.query.platform;
-    if (platform !== undefined && platform !== 'facebook' && platform !== 'instagram') {
-      res.status(400).json({ message: 'platform must be facebook or instagram.' });
-      return;
-    }
-
-    const contentId = req.query.contentId;
-    if (contentId !== undefined && (typeof contentId !== 'string' || !Types.ObjectId.isValid(contentId))) {
-      res.status(400).json({ message: 'contentId must be a valid content ID.' });
-      return;
-    }
-
-    const metrics = await listMetrics({
-      workspaceId: new Types.ObjectId(req.workspaceId),
-      platform: platform as 'facebook' | 'instagram' | undefined,
-      contentId: typeof contentId === 'string' ? new Types.ObjectId(contentId) : undefined,
-    });
-    res.status(200).json(metrics);
+    const { platform, contentId, ...page } = queryOf(req, endpoints.listMetrics);
+    const { items, pagination } = await listMetrics(
+      {
+        workspaceId: new Types.ObjectId(req.workspaceId),
+        platform,
+        contentId: contentId ? new Types.ObjectId(contentId) : undefined,
+      },
+      page
+    );
+    respond(res, endpoints.listMetrics, { data: items.map(toMetric), pagination });
   } catch (error) {
     next(error);
   }

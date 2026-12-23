@@ -5,29 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { getToken } from '@/lib/auth/session';
-import { apiRequest } from '@/lib/api/client';
-
-interface DiscoveredPage {
-  pageId: string;
-  pageName: string;
-  instagramAccount: {
-    id: string;
-    username: string;
-  } | null;
-}
-
-interface DiscoveredAdAccount {
-  id: string;
-  name: string;
-  accountId: string;
-}
-
-interface CallbackResponse {
-  message: string;
-  connectionId: string;
-  pages: DiscoveredPage[];
-  adAccounts: DiscoveredAdAccount[];
-}
+import { completeMetaConnect } from '@/lib/api/social-accounts';
 
 function CallbackContent() {
   const router = useRouter();
@@ -68,13 +46,7 @@ function CallbackContent() {
         }
 
         // Call backend callback endpoint
-        const response = await apiRequest<CallbackResponse>(
-          `/social-accounts/meta/callback?code=${code}&state=${state}`,
-          {
-            method: 'GET',
-            token,
-          }
-        );
+        const response = await completeMetaConnect(code, state);
 
         // Store connection data and redirect to selection page
         sessionStorage.setItem('meta_connection', JSON.stringify(response));

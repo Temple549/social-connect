@@ -1,382 +1,223 @@
-import { Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
+import { endpoints } from '../contracts';
+import { AppError, NotFoundError } from '../errors';
+import { queryOf } from '../middleware/validation.middleware';
+import { getDeadLetterJobs, getDeadLetterStats, retryDeadLetterJob } from '../queues/dead-letter.queue';
 import {
-  getSystemMetrics,
   getAllQueueMetrics,
+  getJobDetails,
   getQueueMetrics,
   getRecentJobs,
-  getJobDetails,
+  getSystemMetrics,
   getWorkspaceJobMetrics,
+  JobDetails,
 } from '../queues/job-metrics.service';
-import {
-  getDeadLetterStats,
-  getDeadLetterJobs,
-  retryDeadLetterJob,
-} from '../queues/dead-letter.queue';
 import { healthCheck } from '../queues/queue-factory';
 import { getWorkspaceRateLimitStatus } from '../queues/workspace-rate-limiter';
-import { log } from '../config/logger';
+import { pageOfArray } from '../utils/pagination';
+import { respond } from '../utils/respond';
 
-/**
- * GET /api/v1/jobs/health
- * Health check for all job queues
- */
-export async function getJobsHealth(req: Request, res: Response): Promise<void> {
+function toJob(job: JobDetails) {
+  return {
+    ...job,
+    timestamp: job.timestamp.toISOString(),
+    processedOn: job.processedOn?.toISOString() ?? null,
+    finishedOn: job.finishedOn?.toISOString() ?? null,
+    failedReason: job.failedReason ?? null,
+    delay: job.delay ?? null,
+  };
+}
+
+// Job data is stored as JSON, so dates come back from Redis as strings.
+const toIsoDate = (value: Date | string) => new Date(value).toISOString();
+
+export async function getJobsHealth(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
     const health = await healthCheck();
-
-    res.status(health.healthy ? 200 : 503).json({
-      success: health.healthy,
-      data: health,
-    });
-  } catch (error) {
-    log.error('Failed to get jobs health', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    res.status(500).json({
-      success: false,
-      error: 'Failed to retrieve job queue health',
-    });
-  }
-}
-
-/**
- * GET /api/v1/jobs/metrics
- * Get system-wide job metrics
- */
-export async function getJobsMetrics(req: Request, res: Response): Promise<void> {
-  try {
-    const metrics = await getSystemMetrics();
-
-    res.json({
-      success: true,
-      data: metrics,
-    });
-  } catch (error) {
-    log.error('Failed to get jobs metrics', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    res.status(500).json({
-      success: false,
-      error: 'Failed to retrieve job metrics',
-    });
-  }
-}
-
-/**
- * GET /api/v1/jobs/queues
- * Get metrics for all queues
- */
-export async function getAllQueuesMetrics(req: Request, res: Response): Promise<void> {
-  try {
-    const metrics = await getAllQueueMetrics();
-
-    res.json({
-      success: true,
-      data: metrics,
-    });
-  } catch (error) {
-    log.error('Failed to get all queues metrics', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    res.status(500).json({
-      success: false,
-      error: 'Failed to retrieve queue metrics',
-    });
-  }
-}
-
-/**
- * GET /api/v1/jobs/queues/:queueName
- * Get metrics for a specific queue
- */
-export async function getQueueMetricsHandler(req: Request, res: Response): Promise<void> {
-  try {
-    const { queueName } = req.params;
-    
-    if (Array.isArray(queueName)) {
-      res.status(400).json({
-        success: false,
-        error: 'Invalid queue name parameter',
-      });
-      return undefined;
+    if (!health.healthy) {
+      throw new AppError('Job queues are unhealthy.', 'SERVICE_UNAVAILABLE', 503);
     }
-    
-    const metrics = await getQueueMetrics(queueName);
-
-    res.json({
-      success: true,
-      data: metrics,
+    respond(res, endpoints.getJobsHealth, {
+      data: {
+        healthy: health.healthy,
+        queues: health.queues.map((queue) => ({ ...queue, jobCounts: queue.jobCounts ?? null })),
+      },
     });
   } catch (error) {
-    log.error('Failed to get queue metrics', {
-      queueName: req.params.queueName,
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    res.status(500).json({
-      success: false,
-      error: 'Failed to retrieve queue metrics',
-    });
+    next(error);
   }
 }
 
-/**
- * GET /api/v1/jobs/queues/:queueName/jobs
- * Get the current workspace's recent jobs from a queue
- */
-export async function getQueueJobs(req: Request, res: Response): Promise<void> {
+export async function getJobsMetrics(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
-    const { queueName } = req.params;
-    const status = (req.query.status as string) || 'active';
-    const limit = parseInt(req.query.limit as string) || 50;
+    respond(res, endpoints.getJobsMetrics, { data: await getSystemMetrics() });
+  } catch (error) {
+    next(error);
+  }
+}
 
-    if (Array.isArray(queueName)) {
-      res.status(400).json({
-        success: false,
-        error: 'Invalid queue name parameter',
-      });
-      return undefined;
-    }
+export async function getAllQueuesMetrics(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    respond(res, endpoints.listQueueMetrics, { data: await getAllQueueMetrics() });
+  } catch (error) {
+    next(error);
+  }
+}
 
-    if (!['waiting', 'active', 'completed', 'failed', 'delayed'].includes(status)) {
-      res.status(400).json({
-        success: false,
-        error: 'Invalid status. Must be one of: waiting, active, completed, failed, delayed',
-      });
-      return undefined;
-    }
+export async function getQueueMetricsHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    respond(res, endpoints.getQueueMetrics, {
+      data: await getQueueMetrics(req.params.queueName as string),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
 
-    const jobs = await getRecentJobs(
-      queueName,
-      status as 'waiting' | 'active' | 'completed' | 'failed' | 'delayed',
+export async function getQueueJobs(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { status, ...page } = queryOf(req, endpoints.listQueueJobs);
+    const { items, pagination } = await getRecentJobs(
+      req.params.queueName as string,
+      status,
       req.workspaceId!,
-      Math.min(limit, 100) // Cap at 100
+      page
     );
-
-    res.json({
-      success: true,
-      data: jobs,
-    });
+    respond(res, endpoints.listQueueJobs, { data: items.map(toJob), pagination });
   } catch (error) {
-    log.error('Failed to get queue jobs', {
-      queueName: req.params.queueName,
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    res.status(500).json({
-      success: false,
-      error: 'Failed to retrieve queue jobs',
-    });
+    next(error);
   }
 }
 
-/**
- * GET /api/v1/jobs/queues/:queueName/jobs/:jobId
- * Get details for a specific job
- */
-export async function getJobDetailsHandler(req: Request, res: Response): Promise<void> {
+export async function getJobDetailsHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
-    const { queueName, jobId } = req.params;
-    
-    if (Array.isArray(queueName) || Array.isArray(jobId)) {
-      res.status(400).json({
-        success: false,
-        error: 'Invalid parameter',
-      });
-      return undefined;
-    }
-    
-    const job = await getJobDetails(queueName, jobId, req.workspaceId!);
-
+    const job = await getJobDetails(
+      req.params.queueName as string,
+      req.params.jobId as string,
+      req.workspaceId!
+    );
     if (!job) {
-      res.status(404).json({
-        success: false,
-        error: 'Job not found',
-      });
-      return undefined;
+      throw new NotFoundError('Job not found.', 'Job');
     }
-
-    res.json({
-      success: true,
-      data: job,
-    });
+    respond(res, endpoints.getQueueJob, { data: toJob(job) });
   } catch (error) {
-    log.error('Failed to get job details', {
-      queueName: req.params.queueName,
-      jobId: req.params.jobId,
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    res.status(500).json({
-      success: false,
-      error: 'Failed to retrieve job details',
-    });
+    next(error);
   }
 }
 
-/**
- * GET /api/v1/jobs/workspace
- * Get job metrics for the current workspace
- */
-export async function getWorkspaceJobs(req: Request, res: Response): Promise<void> {
+export async function getWorkspaceJobs(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
-    const workspaceId = (req as any).workspaceId;
-
-    if (!workspaceId) {
-      res.status(401).json({
-        success: false,
-        error: 'Workspace context required',
-      });
-      return undefined;
-    }
-
-    const metrics = await getWorkspaceJobMetrics(workspaceId);
-
-    res.json({
-      success: true,
-      data: metrics,
-    });
+    respond(res, endpoints.getWorkspaceJobs, { data: await getWorkspaceJobMetrics(req.workspaceId!) });
   } catch (error) {
-    log.error('Failed to get workspace jobs', {
-      workspaceId: (req as any).workspaceId,
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    res.status(500).json({
-      success: false,
-      error: 'Failed to retrieve workspace job metrics',
-    });
+    next(error);
   }
 }
 
-/**
- * GET /api/v1/jobs/dead-letter
- * Get dead letter queue statistics for the current workspace
- */
-export async function getDeadLetterStats_Handler(req: Request, res: Response): Promise<void> {
+export async function getDeadLetterStats_Handler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
     const stats = await getDeadLetterStats(req.workspaceId!);
-
-    res.json({
-      success: true,
-      data: stats,
+    respond(res, endpoints.getDeadLetterStats, {
+      data: {
+        ...stats,
+        recent: stats.recent.map((job) => ({ ...job, failedAt: toIsoDate(job.failedAt) })),
+      },
     });
   } catch (error) {
-    log.error('Failed to get dead letter stats', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    res.status(500).json({
-      success: false,
-      error: 'Failed to retrieve dead letter queue statistics',
-    });
+    next(error);
   }
 }
 
-/**
- * GET /api/v1/jobs/dead-letter/jobs
- * Get the current workspace's jobs in the dead letter queue
- */
-export async function getDeadLetterJobsHandler(req: Request, res: Response): Promise<void> {
+export async function getDeadLetterJobsHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
-    const start = parseInt(req.query.start as string) || 0;
-    const end = parseInt(req.query.end as string) || 99;
-
-    const jobs = await getDeadLetterJobs({ workspaceId: req.workspaceId!, start, end });
-
-    res.json({
-      success: true,
-      data: jobs.map((job) => ({
-        id: job.id,
+    const jobs = await getDeadLetterJobs({ workspaceId: req.workspaceId! });
+    const { items, pagination } = pageOfArray(jobs, queryOf(req, endpoints.listDeadLetterJobs));
+    respond(res, endpoints.listDeadLetterJobs, {
+      data: items.map((job) => ({
+        id: job.id!,
         originalQueue: job.data.originalQueue,
         originalJobId: job.data.originalJobId,
         originalJobName: job.data.originalJobName,
         failureReason: job.data.failureReason,
-        failedAt: job.data.failedAt,
+        failedAt: toIsoDate(job.data.failedAt),
         attemptsMade: job.data.attemptsMade,
       })),
+      pagination,
     });
   } catch (error) {
-    log.error('Failed to get dead letter jobs', {
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    res.status(500).json({
-      success: false,
-      error: 'Failed to retrieve dead letter queue jobs',
-    });
+    next(error);
   }
 }
 
-/**
- * POST /api/v1/jobs/dead-letter/:jobId/retry
- * Retry a job from the dead letter queue
- */
-export async function retryDeadLetterJobHandler(req: Request, res: Response): Promise<void> {
+export async function retryDeadLetterJobHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
-    const { jobId } = req.params;
-    
-    if (Array.isArray(jobId)) {
-      res.status(400).json({
-        success: false,
-        error: 'Invalid job ID parameter',
-      });
-      return undefined;
+    const result = await retryDeadLetterJob(req.params.jobId as string, req.workspaceId!);
+    if (!result.success || !result.newJobId) {
+      throw new NotFoundError(result.error ?? 'Dead letter job not found', 'Job');
     }
-    
-    const result = await retryDeadLetterJob(jobId, req.workspaceId!);
-
-    if (!result.success) {
-      res.status(400).json({
-        success: false,
-        error: result.error || 'Failed to retry job',
-      });
-      return undefined;
-    }
-
-    res.json({
-      success: true,
-      data: {
-        newJobId: result.newJobId,
-        message: 'Job successfully moved back to original queue',
-      },
+    respond(res, endpoints.retryDeadLetterJob, {
+      data: { message: 'Job successfully moved back to original queue', newJobId: result.newJobId },
     });
   } catch (error) {
-    log.error('Failed to retry dead letter job', {
-      jobId: req.params.jobId,
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    res.status(500).json({
-      success: false,
-      error: 'Failed to retry job',
-    });
+    next(error);
   }
 }
 
-/**
- * GET /api/v1/jobs/workspace/rate-limits
- * Get rate limit status for the current workspace
- */
-export async function getWorkspaceRateLimits(req: Request, res: Response): Promise<void> {
+export async function getWorkspaceRateLimits(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   try {
-    const workspaceId = (req as any).workspaceId;
-
-    if (!workspaceId) {
-      res.status(401).json({
-        success: false,
-        error: 'Workspace context required',
-      });
-      return undefined;
-    }
-
-    const rateLimits = await getWorkspaceRateLimitStatus(workspaceId);
-
-    res.json({
-      success: true,
-      data: rateLimits,
+    const limits = await getWorkspaceRateLimitStatus(req.workspaceId!);
+    respond(res, endpoints.getWorkspaceRateLimits, {
+      data: Object.fromEntries(
+        Object.entries(limits).map(([queue, limit]) => [
+          queue,
+          { ...limit, resetAt: limit.resetAt.toISOString() },
+        ])
+      ),
     });
   } catch (error) {
-    log.error('Failed to get workspace rate limits', {
-      workspaceId: (req as any).workspaceId,
-      error: error instanceof Error ? error.message : 'Unknown error',
-    });
-    res.status(500).json({
-      success: false,
-      error: 'Failed to retrieve rate limit status',
-    });
+    next(error);
   }
 }

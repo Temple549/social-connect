@@ -1,23 +1,11 @@
 import { NextFunction, Request, Response } from 'express';
 import { Types } from 'mongoose';
+import { endpoints } from '../contracts';
+import { queryOf } from '../middleware/validation.middleware';
 import { replyToComment, syncFacebookComments, syncInstagramComments } from '../services/comment.service';
-
-function sendCommentError(error: unknown, res: Response, next: NextFunction): void {
-  if (typeof error !== 'object' || error === null || !('status' in error) || typeof error.status !== 'number') {
-    next(error);
-    return;
-  }
-
-  const status = error.status;
-  if (status === 400 || status === 404 || status === 409) {
-    res.status(status).json({ message: error instanceof Error ? error.message : 'Invalid comment request.' });
-    return;
-  }
-
-  res.status(status >= 500 && status < 600 ? 502 : 500).json({
-    message: 'Comment provider request failed.',
-  });
-}
+import { pageOfArray } from '../utils/pagination';
+import { respond } from '../utils/respond';
+import { toComment } from '../utils/serializers';
 
 export async function getCommentsController(
   req: Request,
@@ -25,31 +13,16 @@ export async function getCommentsController(
   next: NextFunction
 ): Promise<void> {
   try {
-    const contentId = req.params.id;
-    if (typeof contentId !== 'string' || !Types.ObjectId.isValid(contentId)) {
-      res.status(400).json({ message: 'Valid content ID is required.' });
-      return;
-    }
-
-    if (!req.workspaceId) {
-      res.status(401).json({ message: 'Workspace is required.' });
-      return;
-    }
-
-    const platform = req.query.platform;
-    if (platform !== 'facebook' && platform !== 'instagram') {
-      res.status(400).json({ message: 'platform=facebook or platform=instagram is required.' });
-      return;
-    }
-
+    const { platform, ...page } = queryOf(req, endpoints.listComments);
     const syncComments = platform === 'facebook' ? syncFacebookComments : syncInstagramComments;
     const comments = await syncComments(
-      new Types.ObjectId(contentId),
+      new Types.ObjectId(req.params.id as string),
       new Types.ObjectId(req.workspaceId)
     );
-    res.status(200).json(comments);
+    const { items, pagination } = pageOfArray(comments, page);
+    respond(res, endpoints.listComments, { data: items.map(toComment), pagination });
   } catch (error) {
-    sendCommentError(error, res, next);
+    next(error);
   }
 }
 
@@ -59,30 +32,14 @@ export async function replyToCommentController(
   next: NextFunction
 ): Promise<void> {
   try {
-    const commentId = req.params.commentId;
-    if (typeof commentId !== 'string' || !Types.ObjectId.isValid(commentId)) {
-      res.status(400).json({ message: 'Valid comment ID is required.' });
-      return;
-    }
-
-    if (!req.workspaceId) {
-      res.status(401).json({ message: 'Workspace is required.' });
-      return;
-    }
-
-    const body = req.body as { message?: unknown } | undefined;
-    if (typeof body?.message !== 'string') {
-      res.status(400).json({ message: 'Reply message is required.' });
-      return;
-    }
-
+    const { message } = req.body as { message: string };
     const reply = await replyToComment({
-      commentId: new Types.ObjectId(commentId),
+      commentId: new Types.ObjectId(req.params.commentId as string),
       workspaceId: new Types.ObjectId(req.workspaceId),
-      message: body.message,
+      message,
     });
-    res.status(201).json(reply);
+    respond(res, endpoints.replyToComment, { data: toComment(reply) });
   } catch (error) {
-    sendCommentError(error, res, next);
+    next(error);
   }
 }

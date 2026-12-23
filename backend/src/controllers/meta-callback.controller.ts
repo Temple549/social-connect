@@ -1,4 +1,9 @@
 import { NextFunction, Request, Response } from 'express';
+import { log } from '../config/logger';
+import { endpoints } from '../contracts';
+import { AppError, ExternalServiceError, ValidationError } from '../errors';
+import { queryOf } from '../middleware/validation.middleware';
+import { respond } from '../utils/respond';
 import {
   createPendingMetaConnection,
   exchangeCodeForUserToken,
@@ -8,9 +13,7 @@ import {
   verifyMetaOAuthState,
 } from '../services/meta.service';
 
-function getQueryString(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value : undefined;
-}
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : 'Unknown error');
 
 async function handleSocialMetaCallback(oauthState: { userId: string; workspaceId: string }, userToken: { accessToken: string }) {
   const pages = await getManagedPages(userToken.accessToken);
@@ -29,9 +32,9 @@ async function handleSocialMetaCallback(oauthState: { userId: string; workspaceI
       return result.value;
     }
 
-    console.error('Meta Instagram account discovery failed for Page:', {
+    log.warn('Instagram account discovery failed for a Page', {
       pageId: pages[index].id,
-      error: result.reason,
+      error: errorMessage(result.reason),
     });
     return {
       pageId: pages[index].id,
@@ -47,7 +50,7 @@ async function handleSocialMetaCallback(oauthState: { userId: string; workspaceI
   try {
     adAccounts = await getAdAccounts(userToken.accessToken);
   } catch (adAccountError) {
-    console.warn('Ad account discovery failed or no permission:', adAccountError);
+    log.warn('Ad account discovery failed or no permission', { error: errorMessage(adAccountError) });
   }
 
   const connectionId = await createPendingMetaConnection(
@@ -60,7 +63,15 @@ async function handleSocialMetaCallback(oauthState: { userId: string; workspaceI
   return {
     message: 'Meta accounts discovered. Select an account to continue.',
     connectionId,
-    pages: pendingPages,
+    pages: pendingPages.map((page) => ({
+      pageId: page.pageId,
+      pageName: page.pageName,
+      instagramAccount: page.instagramAccount && {
+        id: page.instagramAccount.id,
+        username: page.instagramAccount.username ?? null,
+        name: page.instagramAccount.name ?? null,
+      },
+    })),
     adAccounts,
   };
 }
@@ -70,7 +81,7 @@ async function handleAdsMetaCallback(oauthState: { userId: string; workspaceId: 
   try {
     adAccounts = await getAdAccounts(userToken.accessToken);
   } catch (adAccountError) {
-    console.warn('Ad account discovery failed or no permission:', adAccountError);
+    log.warn('Ad account discovery failed or no permission', { error: errorMessage(adAccountError) });
   }
 
   const connectionId = await createPendingMetaConnection(
@@ -88,55 +99,39 @@ async function handleAdsMetaCallback(oauthState: { userId: string; workspaceId: 
   };
 }
 
+/** The caller only needs to know whether to try again, not which step failed. */
+function toCallbackError(error: unknown): unknown {
+  const status = (error as { status?: unknown } | null)?.status;
+  if (error instanceof AppError || typeof status !== 'number') {
+    return error;
+  }
+  return status < 500
+    ? new ValidationError('Meta connection could not be completed.')
+    : new ExternalServiceError('Meta connection could not be completed.');
+}
+
 export async function metaCallbackController(
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> {
-  const error = getQueryString(req.query.error);
-  const errorDescription = getQueryString(req.query.error_description);
-
-  if (error) {
-    console.warn('Meta authorization was denied.');
-    res.status(400).json({
-      message: 'Meta authorization was not completed.',
-    });
-    return;
-  }
-
-  const code = getQueryString(req.query.code);
-  const state = getQueryString(req.query.state);
-
-  if (!code || !state) {
-    res.status(400).json({ message: 'Meta callback requires code and state.' });
-    return;
-  }
-
   try {
+    const { code, state, error } = queryOf(req, endpoints.metaCallback);
+    if (error) {
+      throw new ValidationError('Meta authorization was not completed.');
+    }
+    if (!code || !state) {
+      throw new ValidationError('Meta callback requires code and state.');
+    }
+
     const oauthState = await verifyMetaOAuthState(state);
     const userToken = await exchangeCodeForUserToken(code);
-    const callbackPayload =
+    const discovery =
       oauthState.purpose === 'ads'
         ? await handleAdsMetaCallback(oauthState, userToken)
         : await handleSocialMetaCallback(oauthState, userToken);
-
-    res.status(200).json(callbackPayload);
-  } catch (callbackError) {
-    const status =
-      typeof callbackError === 'object' &&
-      callbackError !== null &&
-      'status' in callbackError &&
-      typeof callbackError.status === 'number'
-        ? callbackError.status
-        : undefined;
-
-    console.error('Meta OAuth callback failed.', { status: status ?? 500 });
-
-    if (status) {
-      res.status(status).json({ message: 'Meta connection could not be completed.' });
-      return;
-    }
-
-    next(callbackError);
+    respond(res, endpoints.metaCallback, { data: discovery });
+  } catch (error) {
+    next(toCallbackError(error));
   }
 }

@@ -1,70 +1,49 @@
 import { NextFunction, Request, Response } from 'express';
-import { z, ZodSchema } from 'zod';
+import { z } from 'zod';
+import type { EndpointContract } from '../contracts';
 import { ValidationError } from '../errors';
 
-/**
- * Validation targets for request data
- */
-type ValidationTarget = 'body' | 'query' | 'params';
-
-/**
- * Creates a validation middleware for a Zod schema
- * 
- * @param schema - Zod schema to validate against
- * @param target - Which part of the request to validate (body, query, or params)
- * @returns Express middleware function
- * 
- * @example
- * router.post('/login', validate(loginSchema), loginController);
- */
-export function validate(
-	schema: ZodSchema,
-	target: ValidationTarget = 'body'
-) {
-	return (req: Request, _res: Response, next: NextFunction): void => {
-		try {
-			const dataToValidate = req[target];
-			const validated = schema.parse(dataToValidate);
-			
-			// Replace request data with validated & typed data
-			req[target] = validated;
-			
-			next();
-		} catch (error) {
-			if (error instanceof z.ZodError) {
-				// Extract field-level errors for better client feedback
-				const fieldErrors: Record<string, string> = {};
-				error.issues.forEach((err: z.ZodIssue) => {
-					const field = err.path.join('.');
-					fieldErrors[field] = err.message;
-				});
-
-				throw new ValidationError('Validation failed.', { fields: fieldErrors });
-			}
-			
-			// Pass other errors to error handler
-			next(error);
-		}
-	};
+function parse(schema: z.ZodType, value: unknown, fields: Record<string, string>): unknown {
+  const result = schema.safeParse(value);
+  if (result.success) {
+    return result.data;
+  }
+  for (const issue of result.error.issues) {
+    fields[issue.path.join('.') || 'body'] ??= issue.message;
+  }
+  return undefined;
 }
 
 /**
- * Convenience middleware for body validation
+ * Validate a request against its endpoint contract and replace params, query and
+ * body with the parsed values. Read a typed query with `queryOf`.
  */
-export function validateBody(schema: ZodSchema) {
-	return validate(schema, 'body');
+export function validateRequest(endpoint: EndpointContract) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const fields: Record<string, string> = {};
+    const params = endpoint.params && parse(endpoint.params, req.params, fields);
+    const query = endpoint.query && parse(endpoint.query, req.query, fields);
+    const body = endpoint.body && parse(endpoint.body, req.body ?? {}, fields);
+
+    if (Object.keys(fields).length > 0) {
+      next(new ValidationError('Validation failed.', { fields }));
+      return;
+    }
+
+    if (endpoint.params) req.params = params as Request['params'];
+    if (endpoint.body) req.body = body;
+    if (endpoint.query) {
+      // Express 5 defines req.query as a getter, so plain assignment fails.
+      Object.defineProperty(req, 'query', { value: query, configurable: true, enumerable: true });
+    }
+    next();
+  };
 }
 
-/**
- * Convenience middleware for query validation
- */
-export function validateQuery(schema: ZodSchema) {
-	return validate(schema, 'query');
-}
-
-/**
- * Convenience middleware for params validation
- */
-export function validateParams(schema: ZodSchema) {
-	return validate(schema, 'params');
+/** The query of a request that passed `validateRequest(endpoint)`. */
+export function queryOf<E extends EndpointContract & { query: z.ZodType }>(
+  req: Request,
+  _endpoint: E
+): z.output<E['query']> {
+  return req.query as z.output<E['query']>;
 }

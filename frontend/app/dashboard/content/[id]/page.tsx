@@ -55,7 +55,7 @@ export default function ContentDetailPage() {
 
   const handleSave = () => {
     setServerError(null);
-    updateMutation.mutate({ caption: caption.trim() || undefined });
+    updateMutation.mutate({ caption: caption.trim() });
   };
 
   const handleCancel = () => {

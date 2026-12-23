@@ -15,7 +15,7 @@ import {
 	ExternalServiceError,
 	RateLimitError,
 } from '../errors';
-import { registerSchema, loginSchema } from '../schemas/auth.schema';
+import { registerSchema, loginSchema } from '../contracts';
 
 describe('Centralized Error Model', () => {
 	it('should create AppError with proper properties', () => {

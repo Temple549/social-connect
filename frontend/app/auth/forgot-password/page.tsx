@@ -4,7 +4,7 @@ import { FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { apiRequest, APIError } from '@/lib/api/client';
+import { APIError, endpoints, request } from '@/lib/api/client';
 
 export default function ForgotPasswordPage() {
 	const [email, setEmail] = useState('');
@@ -18,10 +18,7 @@ export default function ForgotPasswordPage() {
 		setIsSubmitting(true);
 
 		try {
-			await apiRequest<{ message: string }>('/auth/forgot-password', {
-				method: 'POST',
-				body: JSON.stringify({ email }),
-			});
+			await request(endpoints.forgotPassword, { body: { email } });
 			setIsSubmitted(true);
 		} catch (requestError) {
 			setError(

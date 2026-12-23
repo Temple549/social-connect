@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getToken } from '@/lib/auth/session';
+import { describeMetric, totalsByMetric } from '@/lib/analytics/totals';
 import { getMetrics } from '@/lib/api/analytics';
 import { MetricCard } from './MetricCard';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
@@ -11,21 +12,11 @@ import { EmptyState } from '@/components/ui/EmptyState';
 
 type Platform = 'all' | 'facebook' | 'instagram';
 
-interface AggregatedMetrics {
-  likes: number;
-  comments: number;
-  shares: number;
-  impressions: number;
-  reach: number;
-  engagement: number;
-  [key: string]: number;
-}
-
 export function AnalyticsOverview() {
   const [selectedPlatform, setSelectedPlatform] = useState<Platform>('all');
   const token = getToken();
 
-  const { data: metrics, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['analytics-metrics', selectedPlatform],
     queryFn: () => {
       const query = selectedPlatform !== 'all' ? { platform: selectedPlatform } : {};
@@ -33,6 +24,8 @@ export function AnalyticsOverview() {
     },
     enabled: !!token,
   });
+
+  const metrics = data?.metrics;
 
   if (isLoading) {
     return (
@@ -60,15 +53,7 @@ export function AnalyticsOverview() {
     );
   }
 
-  // Aggregate metrics by type
-  const aggregated = metrics.reduce<AggregatedMetrics>(
-    (acc, metric) => {
-      const key = metric.metricType.toLowerCase();
-      acc[key] = (acc[key] || 0) + metric.value;
-      return acc;
-    },
-    { likes: 0, comments: 0, shares: 0, impressions: 0, reach: 0, engagement: 0 }
-  );
+  const totals = totalsByMetric(metrics);
 
   const platformConfig = {
     all: { name: 'All Platforms', icon: '📊' },
@@ -108,55 +93,24 @@ export function AnalyticsOverview() {
 
       {/* Metric Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {aggregated.likes > 0 && (
-          <MetricCard
-            title="Total Likes"
-            value={aggregated.likes}
-            icon="❤️"
-            platform={selectedPlatform !== 'all' ? selectedPlatform : undefined}
-          />
-        )}
-        {aggregated.comments > 0 && (
-          <MetricCard
-            title="Total Comments"
-            value={aggregated.comments}
-            icon="💬"
-            platform={selectedPlatform !== 'all' ? selectedPlatform : undefined}
-          />
-        )}
-        {aggregated.shares > 0 && (
-          <MetricCard
-            title="Total Shares"
-            value={aggregated.shares}
-            icon="🔄"
-            platform={selectedPlatform !== 'all' ? selectedPlatform : undefined}
-          />
-        )}
-        {aggregated.impressions > 0 && (
-          <MetricCard
-            title="Total Impressions"
-            value={aggregated.impressions}
-            icon="👁️"
-            platform={selectedPlatform !== 'all' ? selectedPlatform : undefined}
-          />
-        )}
-        {aggregated.reach > 0 && (
-          <MetricCard
-            title="Total Reach"
-            value={aggregated.reach}
-            icon="📈"
-            platform={selectedPlatform !== 'all' ? selectedPlatform : undefined}
-          />
-        )}
-        {aggregated.engagement > 0 && (
-          <MetricCard
-            title="Total Engagement"
-            value={aggregated.engagement}
-            icon="⚡"
-            platform={selectedPlatform !== 'all' ? selectedPlatform : undefined}
-          />
-        )}
+        {totals.map(({ name, value }) => {
+          const { label, icon } = describeMetric(name);
+          return (
+            <MetricCard
+              key={name}
+              title={`Total ${label}`}
+              value={value}
+              icon={icon}
+              platform={selectedPlatform !== 'all' ? selectedPlatform : undefined}
+            />
+          );
+        })}
       </div>
+      {data && !data.complete && (
+        <p className="mt-4 text-sm text-gray-500">
+          Totals use the {metrics.length} most recent readings. Older readings are not included.
+        </p>
+      )}
 
       {/* Metrics Table */}
       <div className="mt-8">
@@ -176,7 +130,7 @@ export function AnalyticsOverview() {
                     Value
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Retrieved At
+                    Measured
                   </th>
                 </tr>
               </thead>
@@ -184,7 +138,7 @@ export function AnalyticsOverview() {
                 {metrics.slice(0, 10).map((metric) => (
                   <tr key={metric.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      {metric.metricType}
+                      {describeMetric(metric.name).label}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       <span className="inline-flex items-center gap-1">
@@ -196,7 +150,7 @@ export function AnalyticsOverview() {
                       {metric.value.toLocaleString()}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {new Date(metric.retrievedAt).toLocaleDateString()}
+                      {new Date(metric.measuredAt).toLocaleDateString()}
                     </td>
                   </tr>
                 ))}

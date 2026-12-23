@@ -11,6 +11,11 @@ function serviceError(message: string, status = 404): Error & { status: number }
   return Object.assign(new Error(message), { status });
 }
 
+function parseProviderDate(value?: string): Date | undefined {
+  const date = value ? new Date(value) : undefined;
+  return date && !Number.isNaN(date.getTime()) ? date : undefined;
+}
+
 export async function syncFacebookComments(
   contentId: Types.ObjectId,
   workspaceId: Types.ObjectId
@@ -67,6 +72,7 @@ export async function syncFacebookComments(
           message: providerComment.message,
           status: 'active',
           canReply: providerComment.can_reply === true,
+          postedAt: parseProviderDate(providerComment.created_time),
         },
         $setOnInsert: {
           workspace: workspaceId,
@@ -141,6 +147,7 @@ export async function syncInstagramComments(
           message: providerComment.text,
           status: 'active',
           canReply: true,
+          postedAt: parseProviderDate(providerComment.timestamp),
         },
         $setOnInsert: {
           workspace: workspaceId,
@@ -220,6 +227,7 @@ export async function replyToComment(input: {
     status: 'active',
     canReply: false,
     repliedAt: new Date(),
+    postedAt: new Date(),
   });
 
   return reply;

@@ -1,11 +1,13 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { listContent } from '@/lib/api/content';
 import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Pager } from '@/components/ui/Pager';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { format } from 'date-fns';
 
@@ -14,10 +16,13 @@ export const dynamic = 'force-dynamic';
 
 export default function ContentListPage() {
   const router = useRouter();
-  const { data: content, isLoading, error, refetch } = useQuery({
-    queryKey: ['content'],
-    queryFn: listContent,
+  const [page, setPage] = useState(1);
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['content', 'list', page],
+    queryFn: () => listContent({ page }),
+    placeholderData: keepPreviousData,
   });
+  const content = data?.data;
 
   const handleCreate = () => {
     router.push('/dashboard/content/new');
@@ -115,6 +120,7 @@ export default function ContentListPage() {
           ))}
         </ul>
       </div>
+      {data && <Pager pagination={data.pagination} onPageChange={setPage} />}
     </div>
   );
 }

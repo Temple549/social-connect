@@ -1,0 +1,70 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { vi } from 'vitest';
+import type { z } from 'zod';
+import { endpoints, type EndpointContract, type EndpointName } from '@/lib/contracts';
+
+export const ID = {
+  workspace: 'a'.repeat(24),
+  user: 'b'.repeat(24),
+  content: 'c'.repeat(24),
+  facebook: 'd'.repeat(24),
+  instagram: 'e'.repeat(24),
+  publication: 'f'.repeat(24),
+  other: '1'.repeat(24),
+};
+export const DATE = '2026-12-01T10:00:00.000Z';
+export const dates = { createdAt: DATE, updatedAt: DATE };
+
+export interface SentRequest {
+  name: EndpointName;
+  url: URL;
+  body: unknown;
+}
+
+type Replies = {
+  [N in EndpointName]?:
+    | z.input<(typeof endpoints)[N]['response']>
+    | ((sent: SentRequest) => z.input<(typeof endpoints)[N]['response']>);
+};
+
+/**
+ * Stand in for the backend at the network boundary. Every reply is checked
+ * against the contract, so a test cannot pass using a shape the API never sends.
+ */
+export function stubApi(replies: Replies): SentRequest[] {
+  const sent: SentRequest[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const url = new URL(input);
+      const path = url.pathname.replace('/api/v1', '');
+      const match = (Object.entries(endpoints) as Array<[EndpointName, EndpointContract]>).find(
+        ([, endpoint]) =>
+          endpoint.method === (init?.method ?? 'GET') &&
+          new RegExp(`^${endpoint.path.replace(/:\w+/g, '[^/]+')}$`).test(path)
+      );
+      if (!match) throw new Error(`No endpoint for ${init?.method} ${path}`);
+      const [name, endpoint] = match;
+      const request = { name, url, body: init?.body ? JSON.parse(String(init.body)) : undefined };
+      if (endpoint.body) endpoint.body.parse(request.body);
+      if (endpoint.query) endpoint.query.parse(Object.fromEntries(url.searchParams));
+      sent.push(request);
+
+      const reply = replies[name] as unknown;
+      if (reply === undefined) throw new Error(`Unexpected request to ${name}`);
+      const body = typeof reply === 'function' ? reply(request) : reply;
+      return new Response(JSON.stringify(endpoint.response.parse(body)), {
+        status: endpoint.status,
+      });
+    })
+  );
+  return sent;
+}
+
+export function renderScreen(screen: ReactElement) {
+  localStorage.setItem('social_connect_token', 'test-token');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{screen}</QueryClientProvider>);
+}

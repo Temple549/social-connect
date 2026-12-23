@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { APIError, apiRequest } from '@/lib/api/client';
+import { APIError, endpoints, request } from '@/lib/api/client';
 
 const invalidLinkMessage = 'This reset link is invalid or has expired. Request a new one.';
 
@@ -54,10 +54,7 @@ export default function ResetPasswordPage() {
 
 		setIsSubmitting(true);
 		try {
-			await apiRequest<{ message: string }>('/auth/reset-password', {
-				method: 'POST',
-				body: JSON.stringify({ token, password }),
-			});
+			await request(endpoints.resetPassword, { body: { token, password } });
 			window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
 			setIsComplete(true);
 		} catch (requestError) {

@@ -1,68 +1,99 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
+import type { z } from 'zod';
+import { endpoints, errorResponseSchema, type EndpointContract, type ErrorCode } from '@/lib/contracts';
+import { clearSession } from '../auth/session';
+
+export { endpoints };
+
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
 
 export class APIError extends Error {
   constructor(
     message: string,
     public status: number,
-    public data?: unknown
+    public code?: ErrorCode,
+    /** Messages for individual form fields. */
+    public fields: Record<string, string> = {}
   ) {
     super(message);
     this.name = 'APIError';
   }
 }
 
-interface RequestOptions extends RequestInit {
+type Input<S> = S extends z.ZodType ? z.input<S> : never;
+
+export interface RequestOptions<E extends EndpointContract> {
   token?: string;
+  params?: Input<E['params']>;
+  query?: Input<E['query']>;
+  body?: Input<E['body']>;
 }
 
-export async function apiRequest<T>(
-  endpoint: string,
-  options: RequestOptions = {}
-): Promise<T> {
-  const { token, ...fetchOptions } = options;
+export function buildUrl(
+  endpoint: EndpointContract,
+  options: { params?: unknown; query?: unknown } = {}
+): string {
+  const params = (options.params ?? {}) as Record<string, string>;
+  const path = endpoint.path.replace(/:(\w+)/g, (_match, name: string) =>
+    encodeURIComponent(params[name])
+  );
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(options.query ?? {})) {
+    if (value !== undefined && value !== '') search.set(name, String(value));
+  }
+  const query = search.toString();
+  return `${API_BASE_URL}${path}${query ? `?${query}` : ''}`;
+}
 
-  const headers = new Headers(fetchOptions.headers || {});
-
-  // Only set Content-Type for JSON payloads
-  if (
-    options.body &&
-    typeof options.body === 'string' &&
-    !headers.has('Content-Type')
-  ) {
-    headers.set('Content-Type', 'application/json');
+/** Check a response against its contract, or throw an APIError. */
+export function readResponse<E extends EndpointContract>(
+  endpoint: E,
+  status: number,
+  text: string,
+  usedToken: boolean
+): z.output<E['response']> {
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    body = undefined;
   }
 
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
+  if (status >= 200 && status < 300) {
+    const parsed = endpoint.response.safeParse(body);
+    if (!parsed.success) {
+      console.error(`Unexpected response from ${endpoint.method} ${endpoint.path}`, parsed.error.issues);
+      throw new APIError('The server sent an unexpected response. Please try again.', status);
+    }
+    return parsed.data as z.output<E['response']>;
   }
 
-  const url = `${API_BASE_URL}${endpoint}`;
+  if (status === 401 && usedToken) {
+    // The token is missing, invalid or expired, so every further request would fail too.
+    clearSession();
+    window.location.assign('/auth/login?expired=1');
+  }
 
-  // Debug logging
-  console.log('API Request:', { url, method: options.method || 'GET', endpoint });
+  const parsed = errorResponseSchema.safeParse(body);
+  if (!parsed.success) {
+    throw new APIError(`Request failed with status ${status}`, status);
+  }
+  const { code, message, data } = parsed.data.error;
+  throw new APIError(message, status, code, data?.fields as Record<string, string> | undefined);
+}
 
-  const response = await fetch(url, {
-    ...fetchOptions,
+/** Call an endpoint. Paths, inputs and outputs all come from its contract. */
+export async function request<E extends EndpointContract>(
+  endpoint: E,
+  options: RequestOptions<E> = {}
+): Promise<z.output<E['response']>> {
+  const headers = new Headers();
+  if (options.body !== undefined) headers.set('Content-Type', 'application/json');
+  if (options.token) headers.set('Authorization', `Bearer ${options.token}`);
+
+  const response = await fetch(buildUrl(endpoint, options), {
+    method: endpoint.method,
     headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
-
-  let data: unknown;
-  const contentType = response.headers.get('content-type');
-  
-  if (contentType?.includes('application/json')) {
-    data = await response.json();
-  } else {
-    data = await response.text();
-  }
-
-  if (!response.ok) {
-    const message =
-      typeof data === 'object' && data !== null && 'message' in data
-        ? String((data as { message: unknown }).message)
-        : `Request failed with status ${response.status}`;
-
-    throw new APIError(message, response.status, data);
-  }
-
-  return data as T;
+  return readResponse(endpoint, response.status, await response.text(), Boolean(options.token));
 }

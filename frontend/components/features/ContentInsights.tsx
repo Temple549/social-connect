@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getToken } from '@/lib/auth/session';
+import { describeMetric, totalsByMetric } from '@/lib/analytics/totals';
 import { getContentInsights } from '@/lib/api/analytics';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
@@ -13,10 +14,6 @@ interface ContentInsightsProps {
 }
 
 type Platform = 'facebook' | 'instagram';
-
-interface AggregatedMetrics {
-  [key: string]: number;
-}
 
 export function ContentInsights({ contentId }: ContentInsightsProps) {
   const [selectedPlatform, setSelectedPlatform] = useState<Platform>('facebook');
@@ -63,12 +60,7 @@ export function ContentInsights({ contentId }: ContentInsightsProps) {
     );
   }
 
-  // Aggregate metrics by type
-  const aggregated = metrics.reduce<AggregatedMetrics>((acc, metric) => {
-    const key = metric.metricType.toLowerCase();
-    acc[key] = (acc[key] || 0) + metric.value;
-    return acc;
-  }, {});
+  const totals = totalsByMetric(metrics);
 
   const platformConfig = {
     facebook: {
@@ -85,17 +77,6 @@ export function ContentInsights({ contentId }: ContentInsightsProps) {
       bgColor: 'bg-pink-50',
       borderColor: 'border-pink-500',
     },
-  };
-
-  const metricLabels: Record<string, { label: string; icon: string }> = {
-    likes: { label: 'Likes', icon: '❤️' },
-    comments: { label: 'Comments', icon: '💬' },
-    shares: { label: 'Shares', icon: '🔄' },
-    impressions: { label: 'Impressions', icon: '👁️' },
-    reach: { label: 'Reach', icon: '📈' },
-    engagement: { label: 'Engagement', icon: '⚡' },
-    reactions: { label: 'Reactions', icon: '😊' },
-    views: { label: 'Views', icon: '▶️' },
   };
 
   return (
@@ -127,13 +108,12 @@ export function ContentInsights({ contentId }: ContentInsightsProps) {
 
       {/* Metrics Grid */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        {Object.entries(aggregated).map(([key, value]) => {
-          const metricInfo = metricLabels[key];
-          if (!metricInfo) return null;
+        {totals.map(({ name, value }) => {
+          const metricInfo = describeMetric(name);
 
           return (
             <div
-              key={key}
+              key={name}
               className="bg-gray-50 rounded-lg p-3 border border-gray-200"
             >
               <div className="flex items-center justify-between mb-1">
@@ -148,12 +128,6 @@ export function ContentInsights({ contentId }: ContentInsightsProps) {
         })}
       </div>
 
-      {Object.keys(aggregated).length === 0 && (
-        <EmptyState
-          title="No metrics"
-          description={`No ${selectedPlatform} metrics available yet.`}
-        />
-      )}
     </div>
   );
 }

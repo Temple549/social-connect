@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Pager } from '@/components/ui/Pager';
 import { format } from 'date-fns';
 
 interface CommentsProps {
@@ -18,6 +19,7 @@ type Platform = 'facebook' | 'instagram';
 
 export function Comments({ contentId }: CommentsProps) {
   const [selectedPlatform, setSelectedPlatform] = useState<Platform>('facebook');
+  const [page, setPage] = useState(1);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyMessage, setReplyMessage] = useState('');
   const [replyError, setReplyError] = useState<string | null>(null);
@@ -25,11 +27,13 @@ export function Comments({ contentId }: CommentsProps) {
   const queryClient = useQueryClient();
   const token = getToken();
 
-  const { data: comments, isLoading, error, refetch } = useQuery({
-    queryKey: ['comments', contentId, selectedPlatform],
-    queryFn: () => getComments(contentId, selectedPlatform, token!),
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['comments', contentId, selectedPlatform, page],
+    queryFn: () => getComments(contentId, { platform: selectedPlatform, page }, token!),
     enabled: !!token,
   });
+
+  const comments = data?.data;
 
   const replyMutation = useMutation({
     mutationFn: ({ commentId, message }: { commentId: string; message: string }) =>
@@ -92,7 +96,10 @@ export function Comments({ contentId }: CommentsProps) {
             return (
               <button
                 key={platform}
-                onClick={() => setSelectedPlatform(platform)}
+                onClick={() => {
+                  setSelectedPlatform(platform);
+                  setPage(1);
+                }}
                 className={`flex items-center gap-2 px-4 py-2 font-medium text-sm transition-colors border-b-2 -mb-px ${
                   isActive
                     ? `${config.color} ${config.borderColor}`
@@ -137,21 +144,22 @@ export function Comments({ contentId }: CommentsProps) {
                 {/* Comment Header */}
                 <div className="flex items-start justify-between mb-2">
                   <div>
-                    <p className="font-medium text-gray-900">{comment.authorName}</p>
-                    <p className="text-xs text-gray-500">
-                      {format(new Date(comment.createdTime), 'MMM d, yyyy h:mm a')}
+                    <p className="font-medium text-gray-900">
+                      {comment.authorName ?? 'Name not shared'}
                     </p>
+                    {comment.postedAt && (
+                      <p className="text-xs text-gray-500">
+                        {format(new Date(comment.postedAt), 'MMM d, yyyy h:mm a')}
+                      </p>
+                    )}
                   </div>
-                  {comment.likeCount !== undefined && comment.likeCount > 0 && (
-                    <span className="text-sm text-gray-500">❤️ {comment.likeCount}</span>
-                  )}
                 </div>
 
                 {/* Comment Message */}
                 <p className="text-gray-900 text-sm mb-3 whitespace-pre-wrap">{comment.message}</p>
 
                 {/* Reply Button */}
-                {replyingTo !== comment.id && (
+                {comment.canReply && replyingTo !== comment.id && (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -196,6 +204,7 @@ export function Comments({ contentId }: CommentsProps) {
                 )}
               </div>
             ))}
+            {data && <Pager pagination={data.pagination} onPageChange={setPage} />}
           </div>
         )}
       </div>

@@ -4,7 +4,7 @@ import { AuthenticationError } from '../errors';
 import { log } from '../config/logger';
 import { PasswordResetToken } from '../models/PasswordResetToken';
 import { User } from '../models/User';
-import { ForgotPasswordInput, ResetPasswordInput } from '../schemas/password-reset.schema';
+import { ForgotPasswordInput, ResetPasswordInput } from '../contracts';
 import { hashPassword } from './auth.service';
 import { passwordResetEmailSender } from './password-reset-email.service';
 

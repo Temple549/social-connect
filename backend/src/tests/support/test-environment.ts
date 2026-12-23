@@ -61,9 +61,12 @@ export function applyTestEnvironment(environment: NodeJS.ProcessEnv = process.en
   });
 }
 
-/** Connect to the test database, re-checking the URI in case setup was skipped. */
-export async function connectTestDatabase(): Promise<void> {
+/**
+ * Connect to the test database, re-checking the URI in case setup was skipped.
+ * Suites run in parallel, so one that drops its database must use its own name.
+ */
+export async function connectTestDatabase(databaseName?: `${string}_test`): Promise<void> {
   const uri = process.env.MONGODB_URI ?? '';
   assertSafeTestMongoUri(uri);
-  await mongoose.connect(uri);
+  await mongoose.connect(uri, databaseName ? { dbName: databaseName } : {});
 }

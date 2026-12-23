@@ -164,20 +164,17 @@ export async function retryDeadLetterJob(
  */
 export async function getDeadLetterJobs(options: {
   workspaceId: string;
-  start?: number;
-  end?: number;
 }): Promise<Array<Job<DeadLetterJobData>>> {
   const queue = initDeadLetterQueue();
-  const { workspaceId, start = 0, end = 99 } = options;
 
   const jobs = await queue.getJobs(
     ['waiting', 'active', 'completed', 'failed'],
     0,
     WORKSPACE_JOB_SCAN_LIMIT - 1
   );
-  return (jobs as Array<Job<DeadLetterJobData>>)
-    .filter((job) => job && belongsToWorkspace(job.data, workspaceId))
-    .slice(start, end + 1);
+  return (jobs as Array<Job<DeadLetterJobData>>).filter(
+    (job) => job && belongsToWorkspace(job.data, options.workspaceId)
+  );
 }
 
 /**
@@ -195,11 +192,7 @@ export async function getDeadLetterStats(workspaceId: string): Promise<{
     failedAt: Date;
   }>;
 }> {
-  const jobs = await getDeadLetterJobs({
-    workspaceId,
-    start: 0,
-    end: WORKSPACE_JOB_SCAN_LIMIT - 1,
-  });
+  const jobs = await getDeadLetterJobs({ workspaceId });
 
   const byQueue: Record<string, number> = {};
   const byJobName: Record<string, number> = {};

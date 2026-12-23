@@ -1,8 +1,10 @@
 import { NextFunction, Request, Response } from 'express';
+import { endpoints } from '../contracts';
 import {
   buildMetaAuthorizationUrl,
   createMetaOAuthState,
 } from '../services/meta.service';
+import { respond } from '../utils/respond';
 
 export const META_OAUTH_PERMISSIONS = [
   'pages_show_list',
@@ -20,18 +22,13 @@ export async function connectMetaController(
   next: NextFunction
 ): Promise<void> {
   try {
-    if (!req.userId || !req.workspaceId) {
-      res.status(401).json({ message: 'Authentication and workspace are required.' });
-      return;
-    }
-
-    const state = await createMetaOAuthState(req.userId, req.workspaceId, 'social');
+    const state = await createMetaOAuthState(req.userId!, req.workspaceId!, 'social');
     const authorizationUrl = buildMetaAuthorizationUrl(
       state,
       [...META_OAUTH_PERMISSIONS]
     );
 
-    res.status(200).json({ url: authorizationUrl });
+    respond(res, endpoints.connectMeta, { data: { url: authorizationUrl } });
   } catch (error) {
     next(error);
   }
@@ -43,18 +40,13 @@ export async function connectMetaAdsController(
   next: NextFunction
 ): Promise<void> {
   try {
-    if (!req.userId || !req.workspaceId) {
-      res.status(401).json({ message: 'Authentication and workspace are required.' });
-      return;
-    }
-
-    const state = await createMetaOAuthState(req.userId, req.workspaceId, 'ads');
+    const state = await createMetaOAuthState(req.userId!, req.workspaceId!, 'ads');
     const authorizationUrl = buildMetaAuthorizationUrl(
       state,
       [...META_ADS_OAUTH_PERMISSIONS]
     );
 
-    res.status(200).json({ url: authorizationUrl });
+    respond(res, endpoints.connectMetaAds, { data: { url: authorizationUrl } });
   } catch (error) {
     next(error);
   }

@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { endpoints } from '../contracts';
+import { validateRequest } from '../middleware/validation.middleware';
 import { selectAdAccountController } from '../controllers/ad-account-select.controller';
 import { disconnectAdAccountController, listAdAccountsController } from '../controllers/ad-account-status.controller';
 import { connectMetaAdsController, connectMetaController } from '../controllers/meta-connect.controller';
@@ -15,13 +17,44 @@ const metaConnectRouter = Router();
 metaConnectRouter.get('/meta', authenticate, requireWorkspace, getMetaConnectionStatusController);
 metaConnectRouter.get('/meta/connect', authenticate, requireWorkspace, oauthRateLimiter, connectMetaController);
 metaConnectRouter.get('/meta/connect-ads', authenticate, requireWorkspace, oauthRateLimiter, connectMetaAdsController);
-metaConnectRouter.get('/meta/callback', oauthRateLimiter, metaCallbackController);
-metaConnectRouter.post('/meta/select', authenticate, requireWorkspace, oauthRateLimiter, selectMetaAccountController);
-metaConnectRouter.post('/meta/select-ad-account', authenticate, requireWorkspace, oauthRateLimiter, selectAdAccountController);
-metaConnectRouter.delete('/meta/:accountId', authenticate, requireWorkspace, disconnectMetaAccountController);
+metaConnectRouter.get(
+  '/meta/callback',
+  oauthRateLimiter,
+  validateRequest(endpoints.metaCallback),
+  metaCallbackController
+);
+metaConnectRouter.post(
+  '/meta/select',
+  authenticate,
+  requireWorkspace,
+  oauthRateLimiter,
+  validateRequest(endpoints.selectSocialAccount),
+  selectMetaAccountController
+);
+metaConnectRouter.post(
+  '/meta/select-ad-account',
+  authenticate,
+  requireWorkspace,
+  oauthRateLimiter,
+  validateRequest(endpoints.selectAdAccount),
+  selectAdAccountController
+);
+metaConnectRouter.delete(
+  '/meta/:accountId',
+  authenticate,
+  requireWorkspace,
+  validateRequest(endpoints.disconnectSocialAccount),
+  disconnectMetaAccountController
+);
 
 // Ad account management routes
 metaConnectRouter.get('/ad-accounts', authenticate, requireWorkspace, listAdAccountsController);
-metaConnectRouter.delete('/ad-accounts/:id', authenticate, requireWorkspace, disconnectAdAccountController);
+metaConnectRouter.delete(
+  '/ad-accounts/:id',
+  authenticate,
+  requireWorkspace,
+  validateRequest(endpoints.disconnectAdAccount),
+  disconnectAdAccountController
+);
 
 export default metaConnectRouter;

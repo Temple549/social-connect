@@ -1,5 +1,8 @@
 import { NextFunction, Request, Response } from 'express';
+import { endpoints } from '../contracts';
 import { getMetaConnectionStatuses } from '../services/meta.service';
+import { respond } from '../utils/respond';
+import { toSocialAccount } from '../utils/serializers';
 
 export async function getMetaConnectionStatusController(
   req: Request,
@@ -7,25 +10,9 @@ export async function getMetaConnectionStatusController(
   next: NextFunction
 ): Promise<void> {
   try {
-    if (!req.workspaceId) {
-      res.status(401).json({ message: 'Authentication and workspace are required.' });
-      return;
-    }
-
-    const accounts = await getMetaConnectionStatuses(req.workspaceId);
-    res.status(200).json(accounts);
+    const accounts = await getMetaConnectionStatuses(req.workspaceId!);
+    respond(res, endpoints.listSocialAccounts, { data: accounts.map(toSocialAccount) });
   } catch (error) {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'status' in error &&
-      typeof error.status === 'number'
-    ) {
-      const serviceError = error as Error & { status: number };
-      res.status(serviceError.status).json({ message: serviceError.message });
-      return;
-    }
-
     next(error);
   }
 }

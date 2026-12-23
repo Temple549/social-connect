@@ -8,6 +8,7 @@ import {
 } from 'node:crypto';
 import { Types } from 'mongoose';
 import env from '../config/env';
+import { log } from '../config/logger';
 import { AdAccount } from '../models/AdAccount';
 import { MetaOAuthConnection } from '../models/MetaOAuthConnection';
 import { MetaOAuthState as MetaOAuthStateModel } from '../models/MetaOAuthState';
@@ -223,11 +224,17 @@ async function getMetaJson<T>(url: URL, accessToken?: string): Promise<T> {
   }
 
   if (!response.ok) {
-    const message =
-      typeof parsed === 'object' && parsed !== null && 'error' in parsed
-        ? JSON.stringify(parsed.error)
-        : `Meta request failed with HTTP ${response.status}.`;
-    throw createServiceError(`Meta request failed: ${message}`, response.status >= 400 && response.status < 500 ? 400 : 502);
+    // Meta's own text can hold account details, so it is neither logged nor returned.
+    const provider = (parsed as { error?: { code?: unknown; type?: unknown } } | null)?.error;
+    log.warn('Meta request failed', {
+      httpStatus: response.status,
+      providerCode: provider?.code,
+      providerType: provider?.type,
+    });
+    throw createServiceError(
+      'Meta did not accept the request.',
+      response.status >= 400 && response.status < 500 ? 400 : 502
+    );
   }
 
   return parsed as T;

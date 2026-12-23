@@ -86,7 +86,13 @@ test('lists metrics with workspace, platform, content, sort, and limit constrain
   const contentId = new Types.ObjectId();
   let query: unknown;
   let sort: unknown;
+  let skip: unknown;
   let limit: unknown;
+  let countQuery: unknown;
+  (Metric as any).countDocuments = async (requestedQuery: unknown) => {
+    countQuery = requestedQuery;
+    return 45;
+  };
 
   (Metric as any).find = (requestedQuery: unknown) => {
     query = requestedQuery;
@@ -94,18 +100,29 @@ test('lists metrics with workspace, platform, content, sort, and limit constrain
       sort(requestedSort: unknown) {
         sort = requestedSort;
         return {
-          limit(requestedLimit: number) {
-            limit = requestedLimit;
-            return { lean: async () => [] };
+          skip(requestedSkip: number) {
+            skip = requestedSkip;
+            return {
+              limit(requestedLimit: number) {
+                limit = requestedLimit;
+                return { lean: async () => [] };
+              },
+            };
           },
         };
       },
     };
   };
 
-  await listMetrics({ workspaceId, contentId, platform: 'facebook' });
+  const result = await listMetrics(
+    { workspaceId, contentId, platform: 'facebook' },
+    { page: 3, limit: 20 }
+  );
 
   assert.deepEqual(query, { workspace: workspaceId, platform: 'facebook', content: contentId });
-  assert.deepEqual(sort, { measuredAt: -1, name: 1 });
-  assert.equal(limit, 500);
+  assert.deepEqual(sort, { measuredAt: -1, name: 1, _id: 1 });
+  assert.deepEqual(countQuery, query);
+  assert.equal(skip, 40);
+  assert.equal(limit, 20);
+  assert.deepEqual(result.pagination, { page: 3, limit: 20, total: 45, totalPages: 3 });
 });

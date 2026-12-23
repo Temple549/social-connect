@@ -175,7 +175,7 @@ test('listCampaigns filters by workspace', async () => {
     findQuery = query;
     return {
       sort: () => ({
-        limit: async () => [
+        skip: () => ({ limit: async () => [
           {
             _id: new Types.ObjectId(),
             workspace: ownWorkspaceId,
@@ -186,17 +186,24 @@ test('listCampaigns filters by workspace', async () => {
             createdAt: new Date(),
             updatedAt: new Date(),
           },
-        ],
+        ] }),
       }),
     };
   };
+  let countQuery: unknown;
+  (AdCampaign as any).countDocuments = async (query: unknown) => {
+    countQuery = query;
+    return 1;
+  };
 
-  const result = await listCampaigns(ownWorkspaceId.toString());
+  const { items, pagination } = await listCampaigns(ownWorkspaceId.toString(), { page: 1, limit: 20 });
 
   // The service converts workspace string to ObjectId internally
   assert.equal((findQuery as any).workspace.toString(), ownWorkspaceId.toString());
-  assert.equal(result.length, 1);
-  assert.equal(result[0].campaignId, 'campaign_123');
+  assert.equal((countQuery as any).workspace.toString(), ownWorkspaceId.toString());
+  assert.equal(pagination.total, 1);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].campaignId, 'campaign_123');
 });
 
 test('listCampaigns with adAccountId verifies workspace ownership of ad account', async () => {
@@ -208,7 +215,7 @@ test('listCampaigns with adAccountId verifies workspace ownership of ad account'
   };
 
   await assert.rejects(
-    listCampaigns(ownWorkspaceId.toString(), adAccountId.toString()),
+    listCampaigns(ownWorkspaceId.toString(), { page: 1, limit: 20 }, adAccountId.toString()),
     (error: { status?: number }) => error.status === 404
   );
 

@@ -10,7 +10,7 @@ import { errorHandler } from '../middleware/error-handler.middleware';
 import { PasswordResetToken } from '../models/PasswordResetToken';
 import { User } from '../models/User';
 import { Workspace } from '../models/Workspace';
-import { resetPasswordSchema } from '../schemas/password-reset.schema';
+import { resetPasswordSchema } from '../contracts';
 import { hashPassword, login, register } from '../services/auth.service';
 import { buildPasswordResetEmailMessage, passwordResetEmailSender, PasswordResetEmail } from '../services/password-reset-email.service';
 import { requestPasswordReset, resetPassword } from '../services/password-reset.service';
@@ -184,7 +184,7 @@ test('forgot-password responses do not reveal whether an account exists', async 
 	assert.equal(existingResponse.status, 200);
 	assert.equal(unknownResponse.status, 200);
 	assert.equal(existingBody, unknownBody);
-	assert.equal(JSON.parse(existingBody).message, "If an account exists for this email, we've sent instructions to reset your password.");
+	assert.equal(JSON.parse(existingBody).data.message, "If an account exists for this email, we've sent instructions to reset your password.");
 	await waitForCapturedEmail(1);
 	assert.equal(capturedEmails[0].to, user.email);
 });
@@ -209,7 +209,8 @@ test('HTTP reset flow updates the password and preserves JWT authentication', as
 		body: JSON.stringify({ token, password: 'NewPassword123' }),
 	});
 	assert.equal(resetResponse.status, 200);
-	const resetResponseBody = await resetResponse.json() as Record<string, unknown>;
+	const { data: resetResponseBody, ...rest } = await resetResponse.json() as { data: Record<string, unknown> };
+	assert.deepEqual(rest, {});
 	assert.deepEqual(Object.keys(resetResponseBody), ['message']);
 	assert.equal(resetResponseBody.token, undefined);
 	assert.equal(resetResponseBody.password, undefined);
@@ -228,7 +229,7 @@ test('HTTP reset flow updates the password and preserves JWT authentication', as
 		body: JSON.stringify({ email: user.email, password: 'NewPassword123' }),
 	});
 	assert.equal(loginResponse.status, 200);
-	const loginBody = await loginResponse.json() as { accessToken: string };
+	const { data: loginBody } = await loginResponse.json() as { data: { accessToken: string } };
 	const protectedResponse = await fetch(`${baseUrl}/protected`, {
 		headers: { ...headers, Authorization: `Bearer ${loginBody.accessToken}` },
 	});

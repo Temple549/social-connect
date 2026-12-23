@@ -1,32 +1,36 @@
-import { apiRequest } from './client';
-import { Metric } from '@/types/api';
+import type { Metric, Platform } from '@/types/api';
+import { endpoints, request } from './client';
 
-export interface MetricsQuery {
-  platform?: 'facebook' | 'instagram';
-  contentId?: string;
-}
+const PAGE_SIZE = 100;
+const MAX_PAGES = 5;
 
-export async function getMetrics(query: MetricsQuery, token: string): Promise<Metric[]> {
-  const params = new URLSearchParams();
-  if (query.platform) params.append('platform', query.platform);
-  if (query.contentId) params.append('contentId', query.contentId);
-
-  const queryString = params.toString();
-  const endpoint = `/analytics/metrics${queryString ? `?${queryString}` : ''}`;
-
-  return apiRequest<Metric[]>(endpoint, {
-    method: 'GET',
-    token,
-  });
+/** Load recent readings, up to 500. `complete` is false when older ones were left out. */
+export async function getMetrics(
+  query: { platform?: Platform; contentId?: string },
+  token: string
+): Promise<{ metrics: Metric[]; complete: boolean }> {
+  const metrics: Metric[] = [];
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const { data, pagination } = await request(endpoints.listMetrics, {
+      token,
+      query: { ...query, page, limit: PAGE_SIZE },
+    });
+    metrics.push(...data);
+    if (page >= pagination.totalPages) return { metrics, complete: true };
+  }
+  return { metrics, complete: false };
 }
 
 export async function getContentInsights(
   contentId: string,
-  platform: 'facebook' | 'instagram',
+  platform: Platform,
   token: string
 ): Promise<Metric[]> {
-  return apiRequest<Metric[]>(`/content/${contentId}/insights?platform=${platform}`, {
-    method: 'GET',
-    token,
-  });
+  return (
+    await request(endpoints.getContentInsights, {
+      token,
+      params: { id: contentId },
+      query: { platform },
+    })
+  ).data;
 }

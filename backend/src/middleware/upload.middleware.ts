@@ -1,4 +1,5 @@
 import multer from 'multer';
+import { ValidationError } from '../errors';
 
 // Align with Instagram and Facebook image limits
 // Instagram: 8MB for images, Facebook: similar
@@ -24,7 +25,7 @@ const upload = multer({
   },
   fileFilter: (_req, file, callback) => {
     if (!ALLOWED_MEDIA_TYPES.has(file.mimetype)) {
-      callback(new Error('Only supported image and video files are allowed.'));
+      callback(new ValidationError('Only supported image and video files are allowed.'));
       return;
     }
 

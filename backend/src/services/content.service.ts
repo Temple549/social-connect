@@ -4,6 +4,7 @@ import { SocialAccount } from '../models/SocialAccount';
 import { PublicationService } from './PublicationService';
 import { NotFoundError, ConflictError, ValidationError } from '../errors';
 import { scheduleContentPublication } from '../queues/scheduled-publishing.queue';
+import { describePage, Page, PageRequest } from '../utils/pagination';
 
 export interface CreateContentInput {
   caption?: string;
@@ -19,34 +20,20 @@ export interface ScheduleTarget {
   socialAccountId: Types.ObjectId;
 }
 
-export interface ContentResult {
-  id: Types.ObjectId;
-  workspace: Types.ObjectId;
-  createdBy: Types.ObjectId;
-  caption?: string;
-  status: IContent['status'];
-  scheduledAt?: Date;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
 export async function getContentsByWorkspace(
-  workspaceId: Types.ObjectId
-): Promise<ContentResult[]> {
-  const contentDocuments = await Content.find({
-    workspace: workspaceId,
-  }).sort({ createdAt: -1 });
-
-  return contentDocuments.map((content) => ({
-    id: content._id,
-    workspace: content.workspace,
-    createdBy: content.createdBy,
-    caption: content.caption,
-    status: content.status,
-    scheduledAt: content.scheduledAt,
-    createdAt: content.createdAt,
-    updatedAt: content.updatedAt,
-  }));
+  workspaceId: Types.ObjectId,
+  pageRequest: PageRequest,
+  status?: IContent['status']
+): Promise<Page<IContent>> {
+  const filter = { workspace: workspaceId, ...(status ? { status } : {}) };
+  const [items, total] = await Promise.all([
+    Content.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((pageRequest.page - 1) * pageRequest.limit)
+      .limit(pageRequest.limit),
+    Content.countDocuments(filter),
+  ]);
+  return { items, pagination: describePage(pageRequest, total) };
 }
 
 export async function createContent(
@@ -58,10 +45,6 @@ export async function createContent(
     createdBy: context.userId,
     caption: input.caption?.trim() || undefined,
   });
-}
-
-export async function listContent(workspaceId: string): Promise<IContent[]> {
-  return Content.find({ workspace: workspaceId }).sort({ createdAt: -1 });
 }
 
 export async function getContentById(
@@ -145,13 +128,14 @@ export async function scheduleContent(
     }
   }
 
-  const parsedDate = typeof scheduledAt === 'string' ? new Date(scheduledAt) : scheduledAt;
+  const publishNow = scheduledAt === 'now';
+  const parsedDate = publishNow ? new Date() : new Date(scheduledAt);
 
-  if (!(parsedDate instanceof Date) || Number.isNaN(parsedDate.getTime())) {
+  if (Number.isNaN(parsedDate.getTime())) {
     throw new ValidationError('Scheduled time must be a valid ISO 8601 date.');
   }
 
-  if (parsedDate.getTime() <= Date.now()) {
+  if (!publishNow && parsedDate.getTime() <= Date.now()) {
     throw new ValidationError('Scheduled time must be in the future.');
   }
 

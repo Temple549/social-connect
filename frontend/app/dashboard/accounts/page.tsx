@@ -76,7 +76,7 @@ function AccountsContent() {
     );
   }
 
-  const accounts = data?.accounts || [];
+  const accounts = data ?? [];
   const facebookAccount = accounts.find((acc) => acc.platform === 'facebook');
   const instagramAccount = accounts.find((acc) => acc.platform === 'instagram');
 

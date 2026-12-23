@@ -7,31 +7,11 @@ import { Card } from '@/components/ui/Card';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { getToken } from '@/lib/auth/session';
-import { apiRequest } from '@/lib/api/client';
+import { selectAdAccount, selectMetaAccount } from '@/lib/api/social-accounts';
+import type { MetaDiscovery } from '@/types/api';
 
 // Account selection requires authentication and cannot be statically generated
 export const dynamic = 'force-dynamic';
-
-interface DiscoveredPage {
-  pageId: string;
-  pageName: string;
-  instagramAccount: {
-    id: string;
-    username: string;
-  } | null;
-}
-
-interface DiscoveredAdAccount {
-  id: string;
-  name: string;
-  accountId: string;
-}
-
-interface ConnectionData {
-  connectionId: string;
-  pages: DiscoveredPage[];
-  adAccounts: DiscoveredAdAccount[];
-}
 
 interface SelectionState {
   facebook?: string;
@@ -41,7 +21,7 @@ interface SelectionState {
 
 export default function SelectAccountsPage() {
   const router = useRouter();
-  const [connectionData, setConnectionData] = useState<ConnectionData | null>(null);
+  const [connectionData, setConnectionData] = useState<MetaDiscovery | null>(null);
   const [selection, setSelection] = useState<SelectionState>({});
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +34,7 @@ export default function SelectAccountsPage() {
     }
 
     try {
-      const data = JSON.parse(stored) as ConnectionData;
+      const data = JSON.parse(stored) as MetaDiscovery;
       setConnectionData(data);
     } catch {
       router.push('/dashboard/accounts');
@@ -82,18 +62,10 @@ export default function SelectAccountsPage() {
     try {
       // Connect Facebook if selected
       if (selection.facebook) {
-        await apiRequest('/social-accounts/meta/select', {
-          method: 'POST',
-          token,
-          body: JSON.stringify({
-            connectionId: connectionData.connectionId,
-            pageId: selection.facebook,
-            platform: 'facebook',
-          }),
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        });
+        await selectMetaAccount(
+          { connectionId: connectionData.connectionId, pageId: selection.facebook, platform: 'facebook' },
+          token
+        );
       }
 
       // Connect Instagram if selected
@@ -102,34 +74,19 @@ export default function SelectAccountsPage() {
           (p) => p.instagramAccount?.id === selection.instagram
         );
         if (page) {
-          await apiRequest('/social-accounts/meta/select', {
-            method: 'POST',
-            token,
-            body: JSON.stringify({
-              connectionId: connectionData.connectionId,
-              pageId: page.pageId,
-              platform: 'instagram',
-            }),
-            headers: {
-              'Content-Type': 'application/json',
-            },
-          });
+          await selectMetaAccount(
+            { connectionId: connectionData.connectionId, pageId: page.pageId, platform: 'instagram' },
+            token
+          );
         }
       }
 
       // Connect ad account if selected
       if (selection.adAccount) {
-        await apiRequest('/social-accounts/meta/select-ad-account', {
-          method: 'POST',
-          token,
-          body: JSON.stringify({
-            connectionId: connectionData.connectionId,
-            adAccountId: selection.adAccount,
-          }),
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        });
+        await selectAdAccount(
+          { connectionId: connectionData.connectionId, adAccountId: selection.adAccount },
+          token
+        );
       }
 
       // Clear session storage and redirect
@@ -218,7 +175,9 @@ export default function SelectAccountsPage() {
                         className="w-4 h-4 text-pink-600 focus:ring-pink-500"
                       />
                       <span className="ml-3 text-gray-900 font-medium">
-                        @{page.instagramAccount!.username}
+                        {page.instagramAccount!.username
+                          ? `@${page.instagramAccount!.username}`
+                          : page.instagramAccount!.name ?? 'Instagram account'}
                       </span>
                       <span className="ml-2 text-sm text-gray-500">
                         (via {page.pageName})

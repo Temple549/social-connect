@@ -1,30 +1,23 @@
-import { apiRequest } from './client';
-import { Campaign, CampaignInsights, AdAccount } from '@/types/api';
+import type { AdAccount, Campaign, CampaignInsights, Pagination } from '@/types/api';
+import { endpoints, request } from './client';
 
-export async function getAdAccounts(token: string): Promise<{ adAccounts: AdAccount[] }> {
-  return apiRequest<{ adAccounts: AdAccount[] }>('/social-accounts/ad-accounts', {
-    method: 'GET',
-    token,
-  });
+export async function getAdAccounts(token: string): Promise<AdAccount[]> {
+  return (await request(endpoints.listAdAccounts, { token })).data;
 }
 
-export async function syncCampaigns(adAccountId: string, token: string): Promise<{ message: string; syncedCount: number }> {
-  return apiRequest<{ message: string; syncedCount: number }>('/campaigns/sync', {
-    method: 'POST',
-    body: JSON.stringify({ adAccountId }),
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    token,
-  });
+/** `adAccountId` is our AdAccount.id, not Meta's act_... ID. */
+export async function syncCampaigns(
+  adAccountId: string,
+  token: string
+): Promise<{ message: string; syncedCount: number }> {
+  return (await request(endpoints.syncCampaigns, { token, body: { adAccountId } })).data;
 }
 
-export async function getCampaigns(adAccountId: string | undefined, token: string): Promise<{ campaigns: Campaign[] }> {
-  const endpoint = adAccountId ? `/campaigns?adAccountId=${adAccountId}` : '/campaigns';
-  return apiRequest<{ campaigns: Campaign[] }>(endpoint, {
-    method: 'GET',
-    token,
-  });
+export async function getCampaigns(
+  query: { adAccountId?: string; page?: number },
+  token: string
+): Promise<{ data: Campaign[]; pagination: Pagination }> {
+  return request(endpoints.listCampaigns, { token, query });
 }
 
 export async function getCampaignInsights(
@@ -32,12 +25,12 @@ export async function getCampaignInsights(
   dateStart: string,
   dateStop: string,
   token: string
-): Promise<{ insights: CampaignInsights }> {
-  return apiRequest<{ insights: CampaignInsights }>(
-    `/campaigns/${campaignId}/insights?dateStart=${dateStart}&dateStop=${dateStop}`,
-    {
-      method: 'GET',
+): Promise<CampaignInsights> {
+  return (
+    await request(endpoints.getCampaignInsights, {
       token,
-    }
-  );
+      params: { id: campaignId },
+      query: { dateStart, dateStop },
+    })
+  ).data;
 }

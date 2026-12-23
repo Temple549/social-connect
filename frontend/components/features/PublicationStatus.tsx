@@ -30,6 +30,11 @@ const statusConfig = {
     color: 'bg-yellow-100 text-yellow-800',
     icon: '⏳',
   },
+  publishing: {
+    label: 'Publishing',
+    color: 'bg-blue-100 text-blue-800',
+    icon: '⏳',
+  },
   published: {
     label: 'Published',
     color: 'bg-green-100 text-green-800',
@@ -49,9 +54,11 @@ export function PublicationStatus({ contentId }: PublicationStatusProps) {
     queryKey: ['publications', contentId],
     queryFn: () => getContentPublications(contentId, token!),
     enabled: !!token,
-    // Poll every 10 seconds for pending publications
+    // Poll every 10 seconds while an outcome is still expected
     refetchInterval: (query) => {
-      const hasPending = query.state.data?.some((p) => p.status === 'pending');
+      const hasPending = query.state.data?.some(
+        (p) => p.status === 'pending' || p.status === 'publishing' || p.nextAttemptAt !== null
+      );
       return hasPending ? 10000 : false;
     },
   });
@@ -101,17 +108,17 @@ export function PublicationStatus({ contentId }: PublicationStatusProps) {
                     </p>
                   )}
 
-                  {publication.status === 'pending' && publication.nextAttemptAt && (
+                  {publication.nextAttemptAt && (
                     <p className="text-xs text-gray-500 mt-1">
                       Next attempt {format(new Date(publication.nextAttemptAt), 'MMM d, h:mm a')}
                     </p>
                   )}
 
-                  {publication.status === 'failed' && publication.failureReason && (
-                    <p className="text-xs text-red-600 mt-1">{publication.failureReason}</p>
+                  {publication.status === 'failed' && publication.error && (
+                    <p className="text-xs text-red-600 mt-1">{publication.error.message}</p>
                   )}
 
-                  {publication.status === 'pending' && publication.attempts > 0 && (
+                  {publication.nextAttemptAt && publication.attempts > 0 && (
                     <p className="text-xs text-gray-500 mt-1">
                       Attempt {publication.attempts} of 3
                     </p>

@@ -10,10 +10,12 @@ import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Pager } from '@/components/ui/Pager';
 import { format } from 'date-fns';
 
 export function CampaignsList() {
   const [selectedAdAccount, setSelectedAdAccount] = useState<string>('');
+  const [page, setPage] = useState(1);
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
   const [syncSuccess, setSyncSuccess] = useState<string | null>(null);
 
@@ -21,23 +23,22 @@ export function CampaignsList() {
   const token = getToken();
 
   // Fetch ad accounts
-  const { data: adAccountsData, isLoading: adAccountsLoading } = useQuery({
+  const { data: adAccounts = [], isLoading: adAccountsLoading } = useQuery({
     queryKey: ['ad-accounts'],
     queryFn: () => getAdAccounts(token!),
     enabled: !!token,
   });
 
-  const adAccounts = adAccountsData?.adAccounts || [];
   const connectedAdAccounts = adAccounts.filter((acc) => acc.status === 'connected');
 
   // Fetch campaigns
   const { data: campaignsData, isLoading: campaignsLoading, error } = useQuery({
-    queryKey: ['campaigns', selectedAdAccount],
-    queryFn: () => getCampaigns(selectedAdAccount || undefined, token!),
+    queryKey: ['campaigns', selectedAdAccount, page],
+    queryFn: () => getCampaigns({ adAccountId: selectedAdAccount || undefined, page }, token!),
     enabled: !!token && connectedAdAccounts.length > 0,
   });
 
-  const campaigns = campaignsData?.campaigns || [];
+  const campaigns = campaignsData?.data ?? [];
 
   // Sync mutation
   const syncMutation = useMutation({
@@ -60,7 +61,7 @@ export function CampaignsList() {
     if (selectedAdAccount) {
       syncMutation.mutate(selectedAdAccount);
     } else if (connectedAdAccounts.length > 0) {
-      syncMutation.mutate(connectedAdAccounts[0].adAccountId);
+      syncMutation.mutate(connectedAdAccounts[0].id);
     }
   };
 
@@ -116,12 +117,15 @@ export function CampaignsList() {
           </label>
           <select
             value={selectedAdAccount}
-            onChange={(e) => setSelectedAdAccount(e.target.value)}
+            onChange={(e) => {
+              setSelectedAdAccount(e.target.value);
+              setPage(1);
+            }}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           >
             <option value="">All Ad Accounts</option>
             {connectedAdAccounts.map((account) => (
-              <option key={account.id} value={account.adAccountId}>
+              <option key={account.id} value={account.id}>
                 {account.accountName}
               </option>
             ))}
@@ -253,6 +257,10 @@ export function CampaignsList() {
         </div>
       )}
 
+      {campaignsData && (
+        <Pager pagination={campaignsData.pagination} onPageChange={setPage} />
+      )}
+
       {/* Campaign Detail Modal */}
       {selectedCampaign && (
         <CampaignDetailModal
@@ -276,13 +284,11 @@ function CampaignDetailModal({ campaign, onClose }: CampaignDetailModalProps) {
     end: format(new Date(), 'yyyy-MM-dd'),
   });
 
-  const { data: insightsData, isLoading, error } = useQuery({
+  const { data: insights, isLoading, error } = useQuery({
     queryKey: ['campaign-insights', campaign.id, dateRange],
     queryFn: () => getCampaignInsights(campaign.id, dateRange.start, dateRange.end, token!),
     enabled: !!token,
   });
-
-  const insights = insightsData?.insights;
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
@@ -360,7 +366,7 @@ function CampaignDetailModal({ campaign, onClose }: CampaignDetailModalProps) {
 
         {insights && !isLoading && !error && (
           <div className="grid grid-cols-2 gap-4">
-            {insights.impressions !== undefined && (
+            {insights.impressions !== null && (
               <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
                 <p className="text-xs font-medium text-gray-600">Impressions</p>
                 <p className="text-2xl font-semibold text-gray-900 mt-1">
@@ -368,7 +374,7 @@ function CampaignDetailModal({ campaign, onClose }: CampaignDetailModalProps) {
                 </p>
               </div>
             )}
-            {insights.clicks !== undefined && (
+            {insights.clicks !== null && (
               <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
                 <p className="text-xs font-medium text-gray-600">Clicks</p>
                 <p className="text-2xl font-semibold text-gray-900 mt-1">
@@ -376,7 +382,7 @@ function CampaignDetailModal({ campaign, onClose }: CampaignDetailModalProps) {
                 </p>
               </div>
             )}
-            {insights.reach !== undefined && (
+            {insights.reach !== null && (
               <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
                 <p className="text-xs font-medium text-gray-600">Reach</p>
                 <p className="text-2xl font-semibold text-gray-900 mt-1">
@@ -384,7 +390,7 @@ function CampaignDetailModal({ campaign, onClose }: CampaignDetailModalProps) {
                 </p>
               </div>
             )}
-            {insights.spend !== undefined && (
+            {insights.spend !== null && (
               <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
                 <p className="text-xs font-medium text-gray-600">Spend</p>
                 <p className="text-2xl font-semibold text-gray-900 mt-1">

@@ -1,15 +1,12 @@
-import { apiRequest } from './client';
-import { Comment } from '@/types/api';
+import type { Comment, Pagination, Platform } from '@/types/api';
+import { endpoints, request } from './client';
 
 export async function getComments(
   contentId: string,
-  platform: 'facebook' | 'instagram',
+  query: { platform: Platform; page?: number },
   token: string
-): Promise<Comment[]> {
-  return apiRequest<Comment[]>(`/content/${contentId}/comments?platform=${platform}`, {
-    method: 'GET',
-    token,
-  });
+): Promise<{ data: Comment[]; pagination: Pagination }> {
+  return request(endpoints.listComments, { token, params: { id: contentId }, query });
 }
 
 export async function replyToComment(
@@ -18,12 +15,11 @@ export async function replyToComment(
   message: string,
   token: string
 ): Promise<Comment> {
-  return apiRequest<Comment>(`/content/${contentId}/comments/${commentId}/replies`, {
-    method: 'POST',
-    body: JSON.stringify({ message }),
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    token,
-  });
+  return (
+    await request(endpoints.replyToComment, {
+      token,
+      params: { id: contentId, commentId },
+      body: { message },
+    })
+  ).data;
 }

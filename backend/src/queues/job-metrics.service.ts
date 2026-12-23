@@ -1,6 +1,8 @@
 import { Queue, Job } from 'bullmq';
 import { getQueue, getAllQueueNames } from './queue-factory';
 import { log } from '../config/logger';
+import { NotFoundError } from '../errors';
+import { Page, pageOfArray, PageRequest } from '../utils/pagination';
 import { belongsToWorkspace, WORKSPACE_JOB_SCAN_LIMIT } from './workspace-jobs';
 
 /**
@@ -79,7 +81,7 @@ export interface JobDetails {
 export async function getQueueJobCounts(queueName: string): Promise<QueueJobCounts> {
   const queue = getQueue(queueName);
   if (!queue) {
-    throw new Error(`Queue '${queueName}' not found`);
+    throw new NotFoundError('Queue not found.', 'Queue');
   }
 
   const counts = await queue.getJobCounts();
@@ -175,7 +177,7 @@ async function calculateFailureRate(queue: Queue): Promise<number> {
 export async function getQueueMetrics(queueName: string): Promise<QueueMetrics> {
   const queue = getQueue(queueName);
   if (!queue) {
-    throw new Error(`Queue '${queueName}' not found`);
+    throw new NotFoundError('Queue not found.', 'Queue');
   }
 
   const [jobCounts, isPaused, processingRate, averageLatency, failureRate] =
@@ -305,7 +307,7 @@ export async function getJobDetails(
 ): Promise<JobDetails | null> {
   const queue = getQueue(queueName);
   if (!queue) {
-    throw new Error(`Queue '${queueName}' not found`);
+    throw new NotFoundError('Queue not found.', 'Queue');
   }
 
   const job = await queue.getJob(jobId);
@@ -343,24 +345,25 @@ export async function getRecentJobs(
   queueName: string,
   status: 'waiting' | 'active' | 'completed' | 'failed' | 'delayed',
   workspaceId: string,
-  limit: number = 50
-): Promise<JobDetails[]> {
+  pageRequest: PageRequest
+): Promise<Page<JobDetails>> {
   const queue = getQueue(queueName);
   if (!queue) {
-    throw new Error(`Queue '${queueName}' not found`);
+    throw new NotFoundError('Queue not found.', 'Queue');
   }
 
   const scannedJobs = await queue.getJobs([status], 0, WORKSPACE_JOB_SCAN_LIMIT - 1);
-  const jobs = scannedJobs
-    .filter((job) => job && belongsToWorkspace(job.data, workspaceId))
-    .slice(0, limit);
-  
-  const detailsPromises = jobs.map((job) => 
+  const { items, pagination } = pageOfArray(
+    scannedJobs.filter((job) => job && belongsToWorkspace(job.data, workspaceId)),
+    pageRequest
+  );
+
+  const detailsPromises = items.map((job) => 
     getJobDetails(queueName, job.id!, workspaceId).catch(() => null)
   );
   
   const details = await Promise.all(detailsPromises);
-  return details.filter((d): d is JobDetails => d !== null);
+  return { items: details.filter((d): d is JobDetails => d !== null), pagination };
 }
 
 /**

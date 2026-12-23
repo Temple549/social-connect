@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
+import { RateLimitError } from '../errors';
 
 interface RateLimitStore {
   [key: string]: {
@@ -55,8 +56,7 @@ export function createRateLimiter(options: RateLimitOptions) {
     // Check if limit exceeded
     if (store[key].count > max) {
       const retryAfter = Math.ceil((store[key].resetAt - now) / 1000);
-      res.set('Retry-After', String(retryAfter));
-      res.status(429).json({ message });
+      next(new RateLimitError(message, retryAfter));
       return;
     }
 

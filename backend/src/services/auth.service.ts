@@ -4,6 +4,7 @@ import mongoose, { Types } from 'mongoose';
 import { User } from '../models/User';
 import { Workspace } from '../models/Workspace';
 import env from '../config/env';
+import type { LoginInput, RegisterInput } from '../contracts';
 import {
   ConflictError,
   AuthenticationError,
@@ -13,19 +14,6 @@ import {
 import { log } from '../config/logger';
 import { sendVerificationEmail } from './email-verification.service';
 
-export interface RegisterInput {
-  email: string;
-  password: string;
-  firstName: string;
-  lastName: string;
-  workspaceName: string;
-}
-
-export interface LoginInput {
-  email: string;
-  password: string;
-}
-
 export interface AuthResult {
   accessToken: string;
   user: {
@@ -33,12 +21,12 @@ export interface AuthResult {
     email: string;
     firstName: string;
     lastName: string;
-    status: string;
+    status: 'active' | 'suspended';
   };
   workspace: {
     id: Types.ObjectId;
     name: string;
-    status: string;
+    status: 'active' | 'suspended';
   };
 }
 

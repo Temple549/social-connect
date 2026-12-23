@@ -4,12 +4,31 @@ import { Types } from 'mongoose';
 import { selectMetaAccountController } from '../controllers/meta-account.controller';
 import { metaCallbackController } from '../controllers/meta-callback.controller';
 import { connectMetaAdsController, connectMetaController } from '../controllers/meta-connect.controller';
-import { disconnectMetaAccountController } from '../controllers/meta-disconnect.controller';
-import { getMetaConnectionStatusController } from '../controllers/meta-status.controller';
 import { MetaOAuthConnection } from '../models/MetaOAuthConnection';
 import { MetaOAuthState } from '../models/MetaOAuthState';
 import { SocialAccount } from '../models/SocialAccount';
 import * as metaService from '../services/meta.service';
+import { endpoints } from '../contracts';
+import { AuthenticationError, ValidationError } from '../errors';
+import { errorHandler } from '../middleware/error-handler.middleware';
+import { validateRequest } from '../middleware/validation.middleware';
+import { requireWorkspace } from '../middleware/workspace.middleware';
+
+/** Run the callback the way Express does, including the error handler. */
+async function runCallback(query: Record<string, string>): Promise<{ status?: number; body: any }> {
+  const result: { status?: number; body: any } = { body: undefined };
+  const response = {
+    status(statusCode: number) {
+      result.status = statusCode;
+      return { json: (body: unknown) => { result.body = body; } };
+    },
+  } as any;
+  const request = { query, method: 'GET', url: '/callback' } as any;
+  await metaCallbackController(request, response, (error?: unknown) =>
+    errorHandler(error, request, response, () => undefined)
+  );
+  return result;
+}
 
 const userId = new Types.ObjectId().toHexString();
 const workspaceId = new Types.ObjectId().toHexString();
@@ -105,7 +124,7 @@ test('initiates a dedicated Meta ads OAuth flow from authenticated workspace con
   assert.equal(receivedUserId, userId);
   assert.equal(receivedWorkspaceId, workspaceId);
   assert.equal(responseStatus, 200);
-  assert.deepEqual(responseBody, { url: 'https://example.test/oauth?state=ads-signed-state&scope=ads_read' });
+  assert.deepEqual(responseBody, { data: { url: 'https://example.test/oauth?state=ads-signed-state&scope=ads_read' } });
 });
 
 test('persists OAuth state with authenticated user and workspace ownership', async () => {
@@ -158,85 +177,40 @@ test('initiates OAuth only from authenticated workspace context', async () => {
   assert.equal(receivedUserId, userId);
   assert.equal(receivedWorkspaceId, workspaceId);
   assert.equal(responseStatus, 200);
-  assert.deepEqual(responseBody, { url: 'https://example.test/oauth?state=signed-state' });
+  assert.deepEqual(responseBody, { data: { url: 'https://example.test/oauth?state=signed-state' } });
 });
 
-test('rejects OAuth initiation without workspace context', async () => {
-  let responseStatus: number | undefined;
-
-  const response = {
-    status(statusCode: number) {
-      responseStatus = statusCode;
-      return { json: () => undefined };
-    },
-  };
-
-  await connectMetaController(
-    { userId } as any,
-    response as any,
-    () => undefined
-  );
-
-  assert.equal(responseStatus, 401);
+test('rejects OAuth initiation and status requests without workspace context', async () => {
+  let received: unknown;
+  await requireWorkspace({} as any, {} as any, (error?: unknown) => { received = error; });
+  assert.ok(received instanceof AuthenticationError);
 });
 
 test('rejects denied or malformed OAuth callbacks without provider calls', async () => {
-  let nextCalled = false;
-  let responseStatus: number | undefined;
-  let responseBody: unknown;
-  const response = {
-    status(statusCode: number) {
-      responseStatus = statusCode;
-      return { json: (body: unknown) => { responseBody = body; } };
-    },
-  };
+  const denied = await runCallback({ error: 'access_denied', error_description: 'User declined' });
+  assert.equal(denied.status, 400);
+  assert.equal(denied.body.error.message, 'Meta authorization was not completed.');
 
-  await metaCallbackController(
-    { query: { error: 'access_denied', error_description: 'User declined' } } as any,
-    response as any,
-    () => { nextCalled = true; }
-  );
-  assert.equal(responseStatus, 400);
-  assert.deepEqual(responseBody, { message: 'Meta authorization was not completed.' });
-  assert.equal(nextCalled, false);
-
-  responseStatus = undefined;
-  responseBody = undefined;
-  await metaCallbackController(
-    { query: { code: 'missing-state' } } as any,
-    response as any,
-    () => { nextCalled = true; }
-  );
-  assert.equal(responseStatus, 400);
-  assert.deepEqual(responseBody, { message: 'Meta callback requires code and state.' });
+  const malformed = await runCallback({ code: 'missing-state' });
+  assert.equal(malformed.status, 400);
+  assert.equal(malformed.body.error.message, 'Meta callback requires code and state.');
 });
 
 test('handles state failure without exposing provider details', async () => {
-  let responseStatus: number | undefined;
-  let responseBody: unknown;
   (metaService as any).verifyMetaOAuthState = async () => {
     throw Object.assign(new Error('provider state detail'), { status: 400 });
   };
 
-  const response = {
-    status(statusCode: number) {
-      responseStatus = statusCode;
-      return { json: (body: unknown) => { responseBody = body; } };
-    },
-  };
+  const { status, body } = await runCallback({ code: 'authorization-code', state: 'invalid-state' });
 
-  await metaCallbackController(
-    { query: { code: 'authorization-code', state: 'invalid-state' } } as any,
-    response as any,
-    () => undefined
-  );
-
-  assert.equal(responseStatus, 400);
-  assert.deepEqual(responseBody, { message: 'Meta connection could not be completed.' });
-  assert.equal(JSON.stringify(responseBody).includes('provider state detail'), false);
+  assert.equal(status, 400);
+  assert.deepEqual(body, {
+    error: { code: 'VALIDATION_ERROR', message: 'Meta connection could not be completed.' },
+  });
 });
 
 test('discovers accounts and does not return Page access tokens', async () => {
+  const connectionId = new Types.ObjectId().toHexString();
   let pendingConnectionInput: unknown;
   let responseStatus: number | undefined;
   let responseBody: any;
@@ -261,7 +235,7 @@ test('discovers accounts and does not return Page access tokens', async () => {
     pages: unknown
   ) => {
     pendingConnectionInput = { requestedUserId, requestedWorkspaceId, userToken, pages };
-    return 'connection-1';
+    return connectionId;
   };
 
   const response = {
@@ -278,9 +252,9 @@ test('discovers accounts and does not return Page access tokens', async () => {
   );
 
   assert.equal(responseStatus, 200);
-  assert.equal(responseBody.connectionId, 'connection-1');
-  assert.equal(responseBody.pages[0].pageId, 'page-1');
-  assert.equal('pageAccessToken' in responseBody.pages[0], false);
+  assert.equal(responseBody.data.connectionId, connectionId);
+  assert.equal(responseBody.data.pages[0].pageId, 'page-1');
+  assert.equal(JSON.stringify(responseBody).includes('server-only'), false);
   assert.deepEqual(pendingConnectionInput, {
     requestedUserId: userId,
     requestedWorkspaceId: workspaceId,
@@ -339,7 +313,16 @@ test('selection controller uses authenticated workspace context', async () => {
   };
   (metaService as any).createSocialAccount = async (requestedWorkspaceId: string) => {
     accountContext = requestedWorkspaceId;
-    return { id: 'social-account-1' };
+    return {
+      id: new Types.ObjectId().toHexString(),
+      platform: 'facebook',
+      platformAccountId: 'page-1',
+      accountName: 'Example Page',
+      pageId: 'page-1',
+      status: 'connected',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
   };
 
   let responseStatus: number | undefined;
@@ -475,22 +458,14 @@ test('does not disconnect a SocialAccount from another workspace', async () => {
   assert.equal(deleteQuery?.workspace, workspaceId);
 });
 
-test('rejects disconnect requests with an invalid account ID', async () => {
-  let responseStatus: number | undefined;
-  const response = {
-    status(statusCode: number) {
-      responseStatus = statusCode;
-      return { json: () => undefined };
-    },
-  };
-
-  await disconnectMetaAccountController(
-    { params: { accountId: 'invalid' }, workspaceId } as any,
-    response as any,
-    () => undefined
+test('rejects disconnect requests with an invalid account ID', () => {
+  let received: unknown;
+  validateRequest(endpoints.disconnectSocialAccount)(
+    { params: { accountId: 'invalid' } } as any,
+    {} as any,
+    (error?: unknown) => { received = error; }
   );
-
-  assert.equal(responseStatus, 400);
+  assert.ok(received instanceof ValidationError);
 });
 
 test('lists workspace-scoped connection status without encrypted credentials', async () => {
@@ -526,20 +501,3 @@ test('lists workspace-scoped connection status without encrypted credentials', a
   assert.equal(result[0]?.id, accountId.toHexString());
 });
 
-test('requires workspace context for connection status', async () => {
-  let responseStatus: number | undefined;
-  const response = {
-    status(statusCode: number) {
-      responseStatus = statusCode;
-      return { json: () => undefined };
-    },
-  };
-
-  await getMetaConnectionStatusController(
-    {} as any,
-    response as any,
-    () => undefined
-  );
-
-  assert.equal(responseStatus, 401);
-});

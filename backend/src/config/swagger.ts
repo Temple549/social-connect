@@ -1,278 +1,164 @@
-import swaggerJsdoc from 'swagger-jsdoc';
-import { zodToJsonSchema } from 'zod-to-json-schema';
-import { registerSchema, loginSchema } from '../schemas/auth.schema';
-import { createContentSchema, updateContentSchema } from '../schemas/content.schema';
+import { z } from 'zod';
+import {
+
+  adAccountSchema,
+  authResultSchema,
+  campaignInsightsSchema,
+  campaignSchema,
+  commentSchema,
+  contentSchema,
+  EndpointContract,
+  endpoints,
+  errorResponseSchema,
+  mediaSchema,
+  metricSchema,
+  paginationSchema,
+  publicationSchema,
+  socialAccountSchema,
+} from '../contracts';
 import env from './env';
 
-/**
- * Convert Zod schemas to OpenAPI-compatible JSON schemas
- */
-const registerJsonSchema = zodToJsonSchema(registerSchema as any, 'RegisterInput');
-const loginJsonSchema = zodToJsonSchema(loginSchema as any, 'LoginInput');
-const createContentJsonSchema = zodToJsonSchema(createContentSchema as any, 'CreateContentInput');
-const updateContentJsonSchema = zodToJsonSchema(updateContentSchema as any, 'UpdateContentInput');
+type JsonSchema = Record<string, unknown>;
 
-// Extract definitions safely
-const getDefinition = (schema: any, name: string) => {
-	return schema?.definitions?.[name] || {};
+function toJsonSchema(schema: z.ZodType, io: 'input' | 'output'): JsonSchema {
+  const { $schema: _dialect, ...json } = z.toJSONSchema(schema, { target: 'openapi-3.0', io }) as JsonSchema;
+  return json;
+}
+
+/** Shown under "Schemas" in Swagger UI for reference. */
+const documentedSchemas: Record<string, z.ZodType> = {
+  AdAccount: adAccountSchema,
+  AuthResult: authResultSchema,
+  Campaign: campaignSchema,
+  CampaignInsights: campaignInsightsSchema,
+  Comment: commentSchema,
+  Content: contentSchema,
+  Media: mediaSchema,
+  Metric: metricSchema,
+  Pagination: paginationSchema,
+  Publication: publicationSchema,
+  SocialAccount: socialAccountSchema,
 };
 
-/**
- * OpenAPI 3.0 specification for Social Connect API
- */
-const swaggerDefinition = {
-	openapi: '3.0.0',
-	info: {
-		title: 'Social Connect API',
-		version: '1.0.0',
-		description: 'Multi-tenant social media management platform API for scheduling content, managing social accounts, and monitoring campaigns across Facebook and Instagram.',
-		contact: {
-			name: 'Social Connect',
-		},
-	},
-	servers: [
-		{
-			url: `http://localhost:${env.PORT}/api/${env.API_VERSION}`,
-			description: 'Development server',
-		},
-		{
-			url: `https://api.socialconnect.com/api/${env.API_VERSION}`,
-			description: 'Production server',
-		},
-	],
-	tags: [
-		{ name: 'Authentication', description: 'User registration and login' },
-		{ name: 'Content', description: 'Content creation, scheduling, and management' },
-		{ name: 'Media', description: 'Media upload and management for content' },
-		{ name: 'Social Accounts', description: 'Connect and manage Facebook/Instagram accounts' },
-		{ name: 'Comments', description: 'Retrieve and reply to social media comments' },
-		{ name: 'Analytics', description: 'Dashboard analytics and insights' },
-		{ name: 'Campaigns', description: 'Ad campaign monitoring and metrics' },
-	],
-	components: {
-		securitySchemes: {
-			bearerAuth: {
-				type: 'http',
-				scheme: 'bearer',
-				bearerFormat: 'JWT',
-				description: 'JWT access token obtained from /auth/login or /auth/register',
-			},
-		},
-		schemas: {
-			// Request schemas from Zod
-			RegisterInput: getDefinition(registerJsonSchema, 'RegisterInput'),
-			LoginInput: getDefinition(loginJsonSchema, 'LoginInput'),
-			CreateContentInput: getDefinition(createContentJsonSchema, 'CreateContentInput'),
-			UpdateContentInput: getDefinition(updateContentJsonSchema, 'UpdateContentInput'),
-			
-			// Response schemas
-			Error: {
-				type: 'object',
-				properties: {
-					error: {
-						type: 'object',
-						properties: {
-							code: {
-								type: 'string',
-								description: 'Machine-readable error code',
-								example: 'VALIDATION_ERROR',
-							},
-							message: {
-								type: 'string',
-								description: 'Human-readable error message',
-								example: 'Validation failed.',
-							},
-							data: {
-								type: 'object',
-								description: 'Additional error context (field-level validation errors, etc.)',
-								example: { fields: { email: 'Invalid email address.' } },
-							},
-						},
-						required: ['code', 'message'],
-					},
-				},
-			},
-			AuthResponse: {
-				type: 'object',
-				properties: {
-					accessToken: {
-						type: 'string',
-						description: 'JWT access token for authentication',
-					},
-					user: {
-						type: 'object',
-						properties: {
-							id: { type: 'string' },
-							email: { type: 'string' },
-							firstName: { type: 'string' },
-							lastName: { type: 'string' },
-							status: { type: 'string', enum: ['active', 'inactive'] },
-						},
-					},
-					workspace: {
-						type: 'object',
-						properties: {
-							id: { type: 'string' },
-							name: { type: 'string' },
-							status: { type: 'string', enum: ['active', 'inactive'] },
-						},
-					},
-				},
-			},
-			Content: {
-				type: 'object',
-				properties: {
-					id: { type: 'string', description: 'Content ID' },
-					workspace: { type: 'string', description: 'Workspace ID' },
-					createdBy: { type: 'string', description: 'User ID who created the content' },
-					caption: { type: 'string', description: 'Content caption (max 2200 chars)' },
-					status: {
-						type: 'string',
-						enum: ['draft', 'scheduled', 'published', 'failed'],
-						description: 'Content status',
-					},
-					scheduledAt: {
-						type: 'string',
-						format: 'date-time',
-						description: 'Scheduled publication time (ISO 8601)',
-					},
-					createdAt: { type: 'string', format: 'date-time' },
-					updatedAt: { type: 'string', format: 'date-time' },
-				},
-			},
-			Media: {
-				type: 'object',
-				properties: {
-					id: { type: 'string' },
-					content: { type: 'string', description: 'Content ID this media belongs to' },
-					workspace: { type: 'string' },
-					uploadedBy: { type: 'string' },
-					type: { type: 'string', enum: ['image', 'video'] },
-					url: { type: 'string', description: 'Cloudinary media URL' },
-					publicId: { type: 'string', description: 'Cloudinary public ID' },
-					fileName: { type: 'string' },
-					mimeType: { type: 'string' },
-					size: { type: 'number', description: 'File size in bytes' },
-					createdAt: { type: 'string', format: 'date-time' },
-					updatedAt: { type: 'string', format: 'date-time' },
-				},
-			},
-		},
-		responses: {
-			UnauthorizedError: {
-				description: 'Authentication failed or token missing',
-				content: {
-					'application/json': {
-						schema: { $ref: '#/components/schemas/Error' },
-						example: {
-							error: {
-								code: 'AUTHENTICATION_ERROR',
-								message: 'Authentication failed.',
-							},
-						},
-					},
-				},
-			},
-			ForbiddenError: {
-				description: 'Insufficient permissions or cross-workspace access denied',
-				content: {
-					'application/json': {
-						schema: { $ref: '#/components/schemas/Error' },
-						example: {
-							error: {
-								code: 'AUTHORIZATION_ERROR',
-								message: 'You do not have permission to access this resource.',
-							},
-						},
-					},
-				},
-			},
-			NotFoundError: {
-				description: 'Resource not found',
-				content: {
-					'application/json': {
-						schema: { $ref: '#/components/schemas/Error' },
-						example: {
-							error: {
-								code: 'NOT_FOUND',
-								message: 'Resource not found.',
-								data: { resourceType: 'Content' },
-							},
-						},
-					},
-				},
-			},
-			ValidationError: {
-				description: 'Request validation failed',
-				content: {
-					'application/json': {
-						schema: { $ref: '#/components/schemas/Error' },
-						example: {
-							error: {
-								code: 'VALIDATION_ERROR',
-								message: 'Validation failed.',
-								data: {
-									fields: {
-										email: 'Invalid email address.',
-										password: 'Password must be at least 8 characters long.',
-									},
-								},
-							},
-						},
-					},
-				},
-			},
-			ConflictError: {
-				description: 'Resource conflict (e.g., duplicate email, invalid state)',
-				content: {
-					'application/json': {
-						schema: { $ref: '#/components/schemas/Error' },
-						example: {
-							error: {
-								code: 'CONFLICT',
-								message: 'An account with that email already exists.',
-							},
-						},
-					},
-				},
-			},
-			RateLimitError: {
-				description: 'Too many requests',
-				content: {
-					'application/json': {
-						schema: { $ref: '#/components/schemas/Error' },
-						example: {
-							error: {
-								code: 'RATE_LIMIT_EXCEEDED',
-								message: 'Too many requests. Please try again later.',
-								data: { retryAfter: 60 },
-							},
-						},
-					},
-				},
-			},
-			InternalServerError: {
-				description: 'Internal server error',
-				content: {
-					'application/json': {
-						schema: { $ref: '#/components/schemas/Error' },
-						example: {
-							error: {
-								code: 'INTERNAL_SERVER_ERROR',
-								message: 'Internal server error.',
-							},
-						},
-					},
-				},
-			},
-		},
-	},
-};
+const errorDescriptions = {
+  400: 'The request is not valid. Field errors are in error.data.fields.',
+  401: 'The access token is missing, invalid or expired',
+  403: 'Not allowed',
+  404: 'Not found in this workspace',
+  409: 'Conflicts with the current state',
+  413: 'The upload is too large',
+  429: 'Too many requests. Wait error.data.retryAfter seconds.',
+  502: 'Meta or another outside service failed',
+} as const;
 
-const options: swaggerJsdoc.Options = {
-	definition: swaggerDefinition,
-	// Path to API route files for JSDoc comments
-	apis: ['./src/routes/*.ts', './src/controllers/*.ts'],
-};
+function describeParameters(schema: z.ZodType | undefined, location: 'path' | 'query') {
+  if (!schema) return [];
+  const { properties = {}, required = [] } = toJsonSchema(schema, 'input') as {
+    properties?: Record<string, JsonSchema>;
+    required?: string[];
+  };
+  return Object.entries(properties).map(([name, property]) => ({
+    name,
+    in: location,
+    required: location === 'path' || required.includes(name),
+    schema: property,
+  }));
+}
 
-export const swaggerSpec = swaggerJsdoc(options);
+function describeOperation(operationId: string, endpoint: EndpointContract) {
+  const isProtected = endpoint.access !== 'public';
+  const hasInput = Boolean(endpoint.params || endpoint.query || endpoint.body || endpoint.upload);
+  const errorStatuses: Array<keyof typeof errorDescriptions> = [
+    ...(hasInput ? ([400] as const) : []),
+    ...(isProtected || endpoint.tag === 'Authentication' ? ([401] as const) : []),
+    ...(isProtected ? ([403] as const) : []),
+    ...(endpoint.params ? ([404] as const) : []),
+    ...(endpoint.method !== 'GET' && endpoint.method !== 'DELETE' ? ([409] as const) : []),
+    ...(endpoint.upload ? ([413] as const) : []),
+    ...(endpoint.access === 'public' || endpoint.upload ? ([429] as const) : []),
+    ...(['Accounts', 'Comments', 'Analytics'].includes(endpoint.tag) || endpoint.upload
+      ? ([502] as const)
+      : []),
+  ];
+
+  return {
+    operationId,
+    tags: [endpoint.tag],
+    summary: endpoint.summary,
+    ...(endpoint.access === 'operator' && {
+      description: 'Limited to user IDs listed in OPERATOR_USER_IDS.',
+    }),
+    ...(isProtected && { security: [{ bearerAuth: [] }] }),
+    parameters: [
+      ...describeParameters(endpoint.params, 'path'),
+      ...describeParameters(endpoint.query, 'query'),
+    ],
+    ...(endpoint.body && {
+      requestBody: {
+        required: true,
+        content: { 'application/json': { schema: toJsonSchema(endpoint.body, 'input') } },
+      },
+    }),
+    ...(endpoint.upload && {
+      requestBody: {
+        required: true,
+        content: {
+          'multipart/form-data': {
+            schema: {
+              type: 'object',
+              required: ['file'],
+              properties: { file: { type: 'string', format: 'binary' } },
+            },
+          },
+        },
+      },
+    }),
+    responses: {
+      [endpoint.status]: {
+        description: 'Success',
+        content: { 'application/json': { schema: toJsonSchema(endpoint.response, 'output') } },
+      },
+      ...Object.fromEntries(
+        errorStatuses.map((status) => [
+          status,
+          {
+            description: errorDescriptions[status],
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
+          },
+        ])
+      ),
+    },
+  };
+}
+
+const paths: Record<string, Record<string, unknown>> = {};
+for (const [name, endpoint] of Object.entries(endpoints)) {
+  const path = endpoint.path.replace(/:(\w+)/g, '{$1}');
+  paths[path] = { ...paths[path], [endpoint.method.toLowerCase()]: describeOperation(name, endpoint) };
+}
+
+/** OpenAPI document generated from src/contracts, so it cannot drift from the API. */
+export const swaggerSpec = {
+  openapi: '3.0.3',
+  info: {
+    title: 'Social Connect API',
+    version: '1.0.0',
+    description:
+      'Success: { data } or, for growing lists, { data, pagination }. ' +
+      'Errors: { error: { code, message, data? } }. Dates are ISO 8601 in UTC; missing values are null.',
+  },
+  servers: [{ url: `/api/${env.API_VERSION}` }],
+  tags: [...new Set(Object.values(endpoints).map(({ tag }) => tag))].map((name) => ({ name })),
+  paths,
+  components: {
+    securitySchemes: {
+      bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+    },
+    schemas: {
+      Error: toJsonSchema(errorResponseSchema, 'output'),
+      ...Object.fromEntries(
+        Object.entries(documentedSchemas).map(([name, schema]) => [name, toJsonSchema(schema, 'output')])
+      ),
+    },
+  },
+};

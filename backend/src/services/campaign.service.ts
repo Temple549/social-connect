@@ -1,9 +1,11 @@
 import { Types } from 'mongoose';
 import env from '../config/env';
+import { log } from '../config/logger';
 import { AdAccount } from '../models/AdAccount';
 import { AdCampaign } from '../models/AdCampaign';
 import { AdCampaignMetric } from '../models/AdCampaignMetric';
 import { decryptToken } from './meta.service';
+import { describePage, Page, PageRequest } from '../utils/pagination';
 
 const META_GRAPH_HOST = 'https://graph.facebook.com';
 
@@ -25,12 +27,15 @@ async function getMetaJson<T>(url: URL, accessToken: string): Promise<T> {
   }
 
   if (!response.ok) {
-    const message =
-      typeof parsed === 'object' && parsed !== null && 'error' in parsed
-        ? JSON.stringify(parsed.error)
-        : `Meta request failed with HTTP ${response.status}.`;
+    // Meta's own text can hold account details, so it is neither logged nor returned.
+    const provider = (parsed as { error?: { code?: unknown; type?: unknown } } | null)?.error;
+    log.warn('Meta request failed', {
+      httpStatus: response.status,
+      providerCode: provider?.code,
+      providerType: provider?.type,
+    });
     throw createServiceError(
-      `Meta request failed: ${message}`,
+      'Meta did not accept the request.',
       response.status >= 400 && response.status < 500 ? 400 : 502
     );
   }
@@ -168,8 +173,9 @@ export async function syncCampaigns(
  */
 export async function listCampaigns(
   workspaceId: string,
+  pageRequest: PageRequest,
   adAccountId?: string
-): Promise<Array<{
+): Promise<Page<{
   id: string;
   campaignId: string;
   name: string;
@@ -204,9 +210,15 @@ export async function listCampaigns(
     filter.adAccountId = adAccount.adAccountId;
   }
 
-  const campaigns = await AdCampaign.find(filter).sort({ updatedAt: -1 }).limit(100);
+  const [campaigns, total] = await Promise.all([
+    AdCampaign.find(filter)
+      .sort({ updatedAt: -1, _id: -1 })
+      .skip((pageRequest.page - 1) * pageRequest.limit)
+      .limit(pageRequest.limit),
+    AdCampaign.countDocuments(filter),
+  ]);
 
-  return campaigns.map((campaign) => ({
+  const items = campaigns.map((campaign) => ({
     id: campaign._id.toString(),
     campaignId: campaign.campaignId,
     name: campaign.name,
@@ -216,6 +228,7 @@ export async function listCampaigns(
     endTime: campaign.endTime,
     lastSyncedAt: campaign.lastSyncedAt,
   }));
+  return { items, pagination: describePage(pageRequest, total) };
 }
 
 /**

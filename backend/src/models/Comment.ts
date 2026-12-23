@@ -14,6 +14,8 @@ export interface IComment {
   status: 'active' | 'deleted';
   canReply: boolean;
   repliedAt?: Date;
+  /** When the comment was posted on the platform. */
+  postedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -76,6 +78,9 @@ const commentSchema = new Schema<IComment>({
     default: false,
   },
   repliedAt: {
+    type: Date,
+  },
+  postedAt: {
     type: Date,
   },
 }, { timestamps: true });

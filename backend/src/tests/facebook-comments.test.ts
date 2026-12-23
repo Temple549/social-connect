@@ -123,6 +123,7 @@ test('syncs only a published Facebook publication in the authenticated workspace
         message: 'Hello',
         status: 'active',
         canReply: true,
+        postedAt: undefined,
       },
       $setOnInsert: {
         workspace: workspaceId,
@@ -262,6 +263,7 @@ test('replies to a Facebook comment and persists a child Comment', async () => {
     status: 'active',
     canReply: false,
     repliedAt: (createdInput as any).repliedAt,
+    postedAt: (createdInput as any).postedAt,
   });
 });
 
