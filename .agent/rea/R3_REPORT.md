@@ -2,10 +2,31 @@
 
 - Date: 2026-12-24
 - Branch: `feat/r3-reliable-publishing`, on top of R2, with `feat/r2.2-publishing-reliability` merged in (not pushed; `main` untouched)
-- Status: **Built and tested with Meta simulated. The live test waits for the owner's approval.**
+- Status: **PASS. One approved post was published to a real Facebook Page and checked. Instagram publishing is untested live. Waiting for owner approval before R4.**
 - Specification: [R3_SPEC.md](R3_SPEC.md). Architecture and state transitions: [PUBLISHING.md](../PUBLISHING.md)
 
-**Nothing was sent to the real Facebook Page or Instagram account.** Whether publishing works on the real platforms is still unproven.
+**Proven live: one text post, published now, to Facebook.** Everything else in this report was tested with Meta simulated.
+
+## Live evidence (2026-12-24)
+
+The owner approved the text, the Page and the action. Code: `a9aa98f`, in a temporary copy with a throwaway database.
+
+| Check | Result |
+|---|---|
+| Text | `Social Connect test post. Please ignore. (R3-FB-1)` |
+| Page | Home of inspiration and laughter |
+| Post ID | `466975039828573_122240593574578086` |
+| Requests that publish | One; Meta answered 200 |
+| Seen on Facebook, through the stored link | Yes, same text and Page |
+| Database | `published`, 1 attempt, lease released |
+| Same job run again | Skipped; nothing sent |
+| Reading its comments from Meta | Worked; 0 comments |
+| Deleting it in Social Connect | Refused, as designed |
+| Tokens, codes or signatures in the log | None |
+
+A lock in the temporary copy allowed only that text, to that Page, once. It also refused a second post, "testing if it is working", which had been created in the same copy. That post never reached Meta and was cancelled. The temporary copy and its tokens were removed. **The test post stays on the Page until the owner deletes it.**
+
+Not tried live: Instagram, images, a scheduled time, and Meta's own errors.
 
 ## Where the work came from
 
@@ -69,7 +90,8 @@ Publishing, account choice, review and cancelling were also used in the browser.
 | Docker images | NOT RUN after the merge; built in R2.2 |
 | GitHub Actions | NOT RUN: nothing was pushed |
 | Playwright | NOT RUN: still broken (H9, R6) |
-| Real publishing | **NOT RUN: waits for approval** |
+| Real publishing, Facebook text post | **PASS** |
+| Real publishing, Instagram or images | **NOT RUN** |
 
 ## Encryption key
 
@@ -90,9 +112,9 @@ Publishing, account choice, review and cancelling were also used in the browser.
 - Real Meta may behave differently from its documentation. The live test is meant to show this.
 - While the Meta app is unpublished, posts may be visible only to people with a role on it, and become visible when it goes live.
 
-## Proposed live test
+## Live tests
 
-Needs explicit approval. Each step is one post, published once.
+Each is one post, published once, with its own approval. Facebook is done; Instagram is not approved.
 
 | | Facebook | Instagram |
 |---|---|---|

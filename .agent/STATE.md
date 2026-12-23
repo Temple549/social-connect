@@ -3,11 +3,11 @@
 Updated: 2026-12-23
 
 ## Current phase
-REA milestone R3 (Reliable Publishing) built and tested with Meta simulated, on
-`feat/r3-reliable-publishing`, which includes R2.2. **The live test and R4 both wait for the
-owner's approval.** See rea/R3_REPORT.md and PUBLISHING.md.
+REA milestone R3 (Reliable Publishing) complete on
+`feat/r3-reliable-publishing`, which includes R2.2. **Waiting for owner approval before R4.**
+One text post was published to a real Facebook Page on 2026-12-24. See rea/R3_REPORT.md and PUBLISHING.md.
 A real Facebook Page and Instagram account were connected and checked on 2026-12-23.
-Live publishing, comments, insights and ads have not been tried, nor Cloudinary,
+Live Instagram publishing, images, replies, insights and ads have not been tried, nor Cloudinary,
 Resend or Atlas.
 
 ## Correction to earlier status

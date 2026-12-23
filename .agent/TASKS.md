@@ -1,7 +1,7 @@
 # Master Task Queue
 
 > **Current queue: [rea/ROADMAP.md](rea/ROADMAP.md).** R0, R1, R2 and R2.2 are done; R3 is
-> built and waits for its live test and approval. The phases below are history. Several [done] items were found not to work end to
+> done; R4 waits for approval. The phases below are history. Several [done] items were found not to work end to
 > end; see rea/DISCOVERY_REPORT.md.
 
 Legend:
