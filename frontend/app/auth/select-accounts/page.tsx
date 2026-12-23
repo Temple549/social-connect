@@ -62,7 +62,10 @@ export default function SelectAccountsPage() {
   }, [router]);
 
   const handleConnect = async () => {
-    if (!connectionData || (!selection.facebook && !selection.instagram)) {
+    if (
+      !connectionData ||
+      (!selection.facebook && !selection.instagram && !selection.adAccount)
+    ) {
       setError('Please select at least one account to connect.');
       return;
     }
@@ -147,9 +150,10 @@ export default function SelectAccountsPage() {
     );
   }
 
-  const hasPages = connectionData.pages.length > 0;
-  const hasInstagram = connectionData.pages.some((p) => p.instagramAccount);
-  const hasAdAccounts = connectionData.adAccounts.length > 0;
+  const pages = connectionData.pages ?? [];
+  const hasPages = pages.length > 0;
+  const hasInstagram = pages.some((p) => p.instagramAccount);
+  const hasAdAccounts = (connectionData.adAccounts ?? []).length > 0;
 
   return (
     <div className="min-h-screen bg-gray-50 py-8 px-4">
@@ -172,7 +176,7 @@ export default function SelectAccountsPage() {
           <div className="mb-6">
             <h2 className="text-lg font-semibold text-gray-900 mb-3">Facebook Pages</h2>
             <div className="space-y-3">
-              {connectionData.pages.map((page) => (
+              {pages.map((page) => (
                 <Card key={page.pageId}>
                   <label className="flex items-center p-4 cursor-pointer hover:bg-gray-50">
                     <input
@@ -198,7 +202,7 @@ export default function SelectAccountsPage() {
           <div className="mb-6">
             <h2 className="text-lg font-semibold text-gray-900 mb-3">Instagram Accounts</h2>
             <div className="space-y-3">
-              {connectionData.pages
+              {pages
                 .filter((p) => p.instagramAccount)
                 .map((page) => (
                   <Card key={page.instagramAccount!.id}>
@@ -283,7 +287,7 @@ export default function SelectAccountsPage() {
           </Button>
           <Button
             onClick={handleConnect}
-            disabled={isLoading || (!selection.facebook && !selection.instagram)}
+            disabled={isLoading || (!selection.facebook && !selection.instagram && !selection.adAccount)}
             isLoading={isLoading}
             className="flex-1"
           >

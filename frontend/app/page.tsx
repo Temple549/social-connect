@@ -1,25 +1,28 @@
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen overflow-x-hidden bg-white">
       {/* Navigation */}
-      <nav className="border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center">
-              <h1 className="text-xl font-bold text-gray-900">Social Connect</h1>
+      <nav className="sticky top-0 z-50 border-b border-gray-200 bg-white/95 backdrop-blur-sm">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:py-0 sm:h-16">
+            <div className="flex items-center justify-center gap-2 sm:justify-start">
+              <svg className="h-8 w-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              <span className="text-lg font-semibold text-gray-900 sm:text-xl">Social Connect</span>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center justify-center gap-2 sm:justify-end">
               <a
                 href="/auth/login"
-                className="text-sm font-medium text-gray-700 hover:text-gray-900 transition"
+                className="px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:text-gray-900 sm:px-4"
               >
-                Log In
+                Log in
               </a>
               <a
                 href="/auth/register"
-                className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
               >
-                Get Started
+                Get started
               </a>
             </div>
           </div>
@@ -28,30 +31,29 @@ export default function HomePage() {
 
       {/* Hero Section */}
       <section className="relative overflow-hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-16 sm:pt-24 sm:pb-20">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-24">
+          <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-12">
             {/* Left Column - Text Content */}
             <div className="text-center lg:text-left animate-fade-in-up">
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 tracking-tight">
-                Manage Facebook and Instagram
-                <span className="block text-blue-600 mt-2">from one workspace</span>
+              <h1 className="max-w-xl text-balance text-4xl font-bold tracking-tight text-gray-900 sm:text-5xl lg:max-w-none lg:text-6xl">
+                Manage Facebook and Instagram from one workspace
               </h1>
-              <p className="mt-6 text-lg sm:text-xl text-gray-600">
-                Create content, schedule posts, reply to comments, and monitor performance.
-                All your social media activity in a single dashboard.
+              <p className="mt-6 max-w-xl text-lg text-gray-600 leading-relaxed sm:text-xl lg:max-w-none">
+                Schedule posts, upload media, reply to comments, and track performance. 
+                Built for content creators and small businesses who need simple, effective social media management.
               </p>
-              <div className="mt-10 flex flex-col sm:flex-row justify-center lg:justify-start gap-4">
+              <div className="mt-8 flex w-full flex-col justify-center gap-4 sm:w-auto sm:flex-row lg:justify-start">
                 <a
                   href="/auth/register"
-                  className="px-6 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 hover:scale-105 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                  className="inline-flex w-full items-center justify-center rounded-lg bg-blue-600 px-6 py-3 font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 sm:w-auto"
                 >
-                  Get Started Free
+                  Get started free
                 </a>
                 <a
-                  href="#features"
-                  className="px-6 py-3 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500"
+                  href="#how-it-works"
+                  className="inline-flex w-full items-center justify-center rounded-lg border border-gray-300 px-6 py-3 font-medium text-gray-700 transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 sm:w-auto"
                 >
-                  See How It Works
+                  See how it works
                 </a>
               </div>
             </div>
@@ -116,48 +118,163 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Product Preview Section */}
-      <section className="bg-gray-50 py-16 sm:py-20">
+      {/* Problem Statement */}
+      <section className="bg-gray-50 border-y border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+          <div className="max-w-3xl animate-fade-in-up">
+            <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">
+              Managing multiple social accounts shouldn&apos;t require multiple apps
+            </h2>
+            <p className="mt-4 text-lg text-gray-600 leading-relaxed">
+              Switching between the Facebook Creator Studio, Instagram app, and Meta Ads Manager 
+              wastes time and makes it harder to see the full picture of your social presence. 
+              Social Connect brings everything into one unified workspace.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Product Interface Preview */}
+      <section className="py-16 sm:py-20 lg:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-12 animate-fade-in-up">
+            <h2 className="text-3xl sm:text-4xl font-bold text-gray-900">
+              Your social media dashboard
+            </h2>
+            <p className="mt-4 text-lg text-gray-600">
+              See content, accounts, and performance in one place
+            </p>
+          </div>
+          
+          {/* Dashboard Preview with Browser Chrome */}
           <div className="relative animate-fade-in-up">
-            {/* Browser Chrome */}
-            <div className="bg-white rounded-t-lg shadow-xl border border-gray-200 transform hover:scale-[1.02] transition-transform duration-300">
-              <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-200">
+            <div className="bg-white rounded-lg shadow-2xl border border-gray-200 overflow-hidden transform hover:scale-[1.01] transition-transform duration-300">
+              {/* Browser Chrome */}
+              <div className="flex items-center gap-2 px-4 py-3 bg-gray-50 border-b border-gray-200">
                 <div className="flex gap-1.5">
-                  <div className="w-3 h-3 rounded-full bg-red-400"></div>
-                  <div className="w-3 h-3 rounded-full bg-yellow-400"></div>
-                  <div className="w-3 h-3 rounded-full bg-green-400"></div>
+                  <div className="w-3 h-3 rounded-full bg-gray-300"></div>
+                  <div className="w-3 h-3 rounded-full bg-gray-300"></div>
+                  <div className="w-3 h-3 rounded-full bg-gray-300"></div>
                 </div>
-                <div className="flex-1 ml-4">
-                  <div className="bg-gray-100 rounded px-3 py-1 text-xs text-gray-600 max-w-md">
-                    socialconnect.com/dashboard
+                <div className="flex-1 mx-4">
+                  <div className="bg-white rounded px-3 py-1.5 text-xs text-gray-500 max-w-xs border border-gray-200">
+                    app.socialconnect.com/dashboard
                   </div>
                 </div>
               </div>
               
-              {/* Dashboard Preview */}
-              <div className="p-6 bg-gray-50">
-                <div className="mb-6">
-                  <h2 className="text-2xl font-bold text-gray-900">Dashboard</h2>
+              {/* Dashboard Content */}
+              <div className="p-6 bg-white">
+                {/* Dashboard Header */}
+                <div className="mb-8">
+                  <h3 className="text-2xl font-bold text-gray-900">Content</h3>
+                  <p className="text-sm text-gray-600 mt-1">Manage your posts and scheduled content</p>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-200">
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-lg font-medium text-gray-900">Content</h3>
+
+                {/* Content Cards Grid */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {/* Draft Post Card */}
+                  <div className="border border-gray-200 rounded-lg p-5 hover:border-gray-300 transition-colors">
+                    <div className="flex items-start justify-between mb-3">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800">
+                        Draft
+                      </span>
+                      <div className="text-xs text-gray-500">2 hours ago</div>
                     </div>
-                    <p className="text-sm text-gray-600">Create drafts and schedule posts</p>
+                    <p className="text-gray-900 text-sm mb-4 line-clamp-3">
+                      New product launch next week! 🚀 Check out what we&apos;ve been working on...
+                    </p>
+                    <div className="flex items-center gap-4 text-xs text-gray-500">
+                      <div className="flex items-center gap-1">
+                        <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 24 24">
+                          <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                        </svg>
+                        <span>Facebook</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        <span>2 images</span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-200">
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-lg font-medium text-gray-900">Accounts</h3>
+
+                  {/* Scheduled Post Card */}
+                  <div className="border border-gray-200 rounded-lg p-5 hover:border-gray-300 transition-colors">
+                    <div className="flex items-start justify-between mb-3">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                        Scheduled
+                      </span>
+                      <div className="text-xs text-gray-500">Tomorrow at 10:00 AM</div>
                     </div>
-                    <p className="text-sm text-gray-600">Connect Facebook and Instagram</p>
+                    <p className="text-gray-900 text-sm mb-4 line-clamp-3">
+                      Behind the scenes look at our creative process. Swipe to see the journey →
+                    </p>
+                    <div className="flex items-center gap-4 text-xs text-gray-500">
+                      <div className="flex items-center gap-1">
+                        <svg className="w-4 h-4" fill="url(#instagram-gradient)" viewBox="0 0 24 24">
+                          <defs>
+                            <linearGradient id="instagram-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                              <stop offset="0%" stopColor="#833AB4" />
+                              <stop offset="50%" stopColor="#E1306C" />
+                              <stop offset="100%" stopColor="#FD1D1D" />
+                            </linearGradient>
+                          </defs>
+                          <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
+                        </svg>
+                        <span>Instagram</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        <span>3 images</span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-200">
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-lg font-medium text-gray-900">Comments</h3>
+
+                  {/* Published Post Card */}
+                  <div className="border border-gray-200 rounded-lg p-5 hover:border-gray-300 transition-colors">
+                    <div className="flex items-start justify-between mb-3">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">
+                        Published
+                      </span>
+                      <div className="text-xs text-gray-500">2 days ago</div>
                     </div>
-                    <p className="text-sm text-gray-600">Review conversations in one place</p>
+                    <p className="text-gray-900 text-sm mb-4 line-clamp-3">
+                      Thank you for 10K followers! Here&apos;s to the next milestone together 🎉
+                    </p>
+                    <div className="flex items-center gap-4 text-xs text-gray-500">
+                      <div className="flex items-center gap-1">
+                        <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 24 24">
+                          <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                        </svg>
+                        <span>Facebook</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                        </svg>
+                        <span>342 likes</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                        </svg>
+                        <span>28 comments</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Action Card */}
+                  <div className="border-2 border-dashed border-gray-300 rounded-lg p-5 flex items-center justify-center hover:border-gray-400 transition-colors cursor-pointer">
+                    <div className="text-center">
+                      <svg className="w-8 h-8 text-gray-400 mx-auto mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                      </svg>
+                      <span className="text-sm font-medium text-gray-600">Create new post</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -166,197 +283,272 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Features Section */}
-      <section id="features" className="py-16 sm:py-20">
+      {/* Core Workflow - How it Works */}
+      <section id="how-it-works" className="bg-gray-50 border-y border-gray-200 py-16 sm:py-20 lg:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
+          <div className="text-center mb-16 animate-fade-in-up">
             <h2 className="text-3xl sm:text-4xl font-bold text-gray-900">
-              Everything you need for social media management
+              How Social Connect works
             </h2>
             <p className="mt-4 text-lg text-gray-600">
-              Purpose-built for content creators and small businesses
+              Three steps to unified social media management
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-            {/* Content Creation */}
-            <div className="stagger-1">
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-blue-100 mb-4 transition-transform hover:scale-110 duration-200">
-                <svg className="w-6 h-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
+            {/* Step 1 */}
+            <div className="relative stagger-1">
+              <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-blue-600 text-white font-bold text-xl mb-6">
+                1
               </div>
-              <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                Create and organize content
-              </h3>
-              <p className="text-gray-600">
-                Write captions, upload images and videos, and manage drafts. All your content in one place, ready to publish.
-              </p>
-            </div>
-
-            {/* Scheduling */}
-            <div className="stagger-2">
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-blue-100 mb-4 transition-transform hover:scale-110 duration-200">
-                <svg className="w-6 h-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-              </div>
-              <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                Schedule posts in advance
-              </h3>
-              <p className="text-gray-600">
-                Plan your content calendar and schedule posts to Facebook and Instagram. Automatic publishing at your chosen time.
-              </p>
-            </div>
-
-            {/* Connected Accounts */}
-            <div className="stagger-3">
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-blue-100 mb-4 transition-transform hover:scale-110 duration-200">
-                <svg className="w-6 h-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
-              </div>
-              <h3 className="text-xl font-semibold text-gray-900 mb-2">
+              <h3 className="text-xl font-semibold text-gray-900 mb-3">
                 Connect your accounts
               </h3>
-              <p className="text-gray-600">
-                Securely connect your Facebook Pages and Instagram Business accounts. Manage connection status and permissions.
+              <p className="text-gray-600 leading-relaxed">
+                Link Facebook Pages and Instagram Business accounts through secure OAuth. 
+                Your credentials stay with Meta—we never see your password.
+              </p>
+            </div>
+
+            {/* Step 2 */}
+            <div className="relative stagger-2">
+              <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-blue-600 text-white font-bold text-xl mb-6">
+                2
+              </div>
+              <h3 className="text-xl font-semibold text-gray-900 mb-3">
+                Create and schedule content
+              </h3>
+              <p className="text-gray-600 leading-relaxed">
+                Write captions, upload images or videos, and choose when to publish. 
+                Schedule to one platform or both at the same time.
+              </p>
+            </div>
+
+            {/* Step 3 */}
+            <div className="relative stagger-3">
+              <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-blue-600 text-white font-bold text-xl mb-6">
+                3
+              </div>
+              <h3 className="text-xl font-semibold text-gray-900 mb-3">
+                Monitor and engage
+              </h3>
+              <p className="text-gray-600 leading-relaxed">
+                See all comments in one feed, reply directly from Social Connect, 
+                and track post performance with real-time metrics.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Key Features - What You Can Do */}
+      <section className="py-16 sm:py-20 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-3xl mb-16 animate-fade-in-up">
+            <h2 className="text-3xl sm:text-4xl font-bold text-gray-900">
+              Everything you need to manage social media
+            </h2>
+            <p className="mt-4 text-lg text-gray-600">
+              Purpose-built for small teams and solo creators
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-16">
+            {/* Content Management */}
+            <div className="stagger-1">
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-blue-50 mb-4 transition-transform hover:scale-110 duration-200">
+                <svg className="w-6 h-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+              </div>
+              <h3 className="text-xl font-semibold text-gray-900 mb-2">
+                Draft, schedule, and publish
+              </h3>
+              <p className="text-gray-600 leading-relaxed">
+                Create posts as drafts, schedule them for later, or publish immediately. 
+                All your content organized by status with clear visibility into what&apos;s live, what&apos;s pending, and what needs work.
+              </p>
+            </div>
+
+            {/* Media Upload */}
+            <div className="stagger-2">
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-blue-50 mb-4 transition-transform hover:scale-110 duration-200">
+                <svg className="w-6 h-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <h3 className="text-xl font-semibold text-gray-900 mb-2">
+                Upload images and videos
+              </h3>
+              <p className="text-gray-600 leading-relaxed">
+                Add media to your posts with drag-and-drop upload. 
+                Images and videos are validated, resized if needed, and stored securely in the cloud.
+              </p>
+            </div>
+
+            {/* Account Management */}
+            <div className="stagger-3">
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-blue-50 mb-4 transition-transform hover:scale-110 duration-200">
+                <svg className="w-6 h-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+              </div>
+              <h3 className="text-xl font-semibold text-gray-900 mb-2">
+                Manage connected accounts
+              </h3>
+              <p className="text-gray-600 leading-relaxed">
+                See which Facebook Pages and Instagram accounts are connected, check token expiration status, 
+                and reconnect or disconnect accounts as needed.
               </p>
             </div>
 
             {/* Comments */}
             <div className="stagger-4">
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-blue-100 mb-4 transition-transform hover:scale-110 duration-200">
-                <svg className="w-6 h-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-blue-50 mb-4 transition-transform hover:scale-110 duration-200">
+                <svg className="w-6 h-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                 </svg>
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                Reply to comments
+                Read and reply to comments
               </h3>
-              <p className="text-gray-600">
-                View and respond to comments from both platforms. Keep conversations in one place without switching apps.
+              <p className="text-gray-600 leading-relaxed">
+                View comments from both Facebook and Instagram in a unified feed. 
+                Reply directly without switching apps or platforms.
               </p>
             </div>
 
             {/* Analytics */}
             <div className="stagger-5">
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-blue-100 mb-4 transition-transform hover:scale-110 duration-200">
-                <svg className="w-6 h-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-blue-50 mb-4 transition-transform hover:scale-110 duration-200">
+                <svg className="w-6 h-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                 </svg>
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                Track performance
+                Track performance metrics
               </h3>
-              <p className="text-gray-600">
-                Monitor likes, comments, and engagement. See which content performs best on each platform.
+              <p className="text-gray-600 leading-relaxed">
+                Monitor likes, comments, shares, and reach. 
+                See which content performs best and understand your audience engagement patterns.
               </p>
             </div>
 
             {/* Campaign Monitoring */}
             <div className="stagger-6">
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-blue-100 mb-4 transition-transform hover:scale-110 duration-200">
-                <svg className="w-6 h-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-blue-50 mb-4 transition-transform hover:scale-110 duration-200">
+                <svg className="w-6 h-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
                 </svg>
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                Monitor ad campaigns
+                Monitor ad campaign performance
               </h3>
-              <p className="text-gray-600">
-                View your Meta ad campaigns, track spend, impressions, and results. Keep advertising insights alongside organic content.
+              <p className="text-gray-600 leading-relaxed">
+                If you run Meta ads, view campaign status, spend, impressions, and results 
+                alongside your organic content for a complete picture of your social presence.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Workflow Section */}
-      <section className="bg-gray-50 py-16 sm:py-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl sm:text-4xl font-bold text-gray-900">
-              Simple workflow, powerful results
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-600 text-white text-2xl font-bold mb-4">
-                1
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                Connect accounts
-              </h3>
-              <p className="text-gray-600">
-                Link your Facebook and Instagram accounts through secure OAuth.
-              </p>
-            </div>
-
-            <div className="text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-600 text-white text-2xl font-bold mb-4">
-                2
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                Create content
-              </h3>
-              <p className="text-gray-600">
-                Write captions, add media, and schedule posts for one or both platforms.
-              </p>
-            </div>
-
-            <div className="text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-600 text-white text-2xl font-bold mb-4">
-                3
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                Engage and monitor
-              </h3>
-              <p className="text-gray-600">
-                Respond to comments, track performance, and refine your strategy.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="py-16 sm:py-20">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-6">
-            Start managing your social media today
+      {/* Final CTA */}
+      <section className="bg-gray-900 py-16 sm:py-20 lg:py-24">
+        <div className="mx-auto max-w-4xl px-4 text-center animate-fade-in-up sm:px-6 lg:px-8">
+          <h2 className="mb-6 text-3xl font-bold text-white sm:text-4xl">
+            Ready to streamline your social media?
           </h2>
-          <p className="text-lg text-gray-600 mb-8">
-            Create your workspace and connect your accounts in minutes.
+          <p className="mb-8 text-lg text-gray-300 sm:text-xl">
+            Create your workspace and start managing Facebook and Instagram in one place.
           </p>
           <a
             href="/auth/register"
-            className="inline-block px-8 py-4 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+            className="inline-flex w-full items-center justify-center rounded-lg bg-blue-600 px-8 py-4 text-lg font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-gray-900 sm:w-auto"
           >
-            Get Started Free
+            Get started free
           </a>
+          <p className="mt-6 text-sm text-gray-400">
+            No credit card required
+          </p>
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-gray-200 bg-gray-50">
+      <footer className="bg-white border-t border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="text-center">
-            <h3 className="text-lg font-bold text-gray-900 mb-4">Social Connect</h3>
-            <p className="text-sm text-gray-600 mb-6">
-              Professional social media management for content creators and businesses
-            </p>
-            <div className="flex justify-center gap-8 text-sm">
-              <a href="/auth/login" className="text-gray-600 hover:text-gray-900 transition">
-                Log In
-              </a>
-              <a href="/auth/register" className="text-gray-600 hover:text-gray-900 transition">
-                Sign Up
-              </a>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            {/* Brand */}
+            <div>
+              <div className="flex items-center gap-2 mb-4">
+                <svg className="w-8 h-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                <span className="text-lg font-semibold text-gray-900">Social Connect</span>
+              </div>
+              <p className="text-sm text-gray-600">
+                Professional social media management for content creators and small businesses.
+              </p>
             </div>
-            <p className="mt-8 text-xs text-gray-500">
-              © {new Date().getFullYear()} Social Connect. All rights reserved.
+
+            {/* Quick Links */}
+            <div>
+              <h3 className="text-sm font-semibold text-gray-900 mb-4">Product</h3>
+              <ul className="space-y-3">
+                <li>
+                  <a href="#how-it-works" className="text-sm text-gray-600 hover:text-gray-900 transition-colors">
+                    How it works
+                  </a>
+                </li>
+                <li>
+                  <a href="/auth/register" className="text-sm text-gray-600 hover:text-gray-900 transition-colors">
+                    Get started
+                  </a>
+                </li>
+                <li>
+                  <a href="/auth/login" className="text-sm text-gray-600 hover:text-gray-900 transition-colors">
+                    Log in
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            {/* Supported Platforms */}
+            <div>
+              <h3 className="text-sm font-semibold text-gray-900 mb-4">Supported platforms</h3>
+              <ul className="space-y-3">
+                <li className="flex items-center gap-2 text-sm text-gray-600">
+                  <svg className="w-5 h-5 text-blue-600" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                  </svg>
+                  Facebook Pages
+                </li>
+                <li className="flex items-center gap-2 text-sm text-gray-600">
+                  <svg className="w-5 h-5" fill="url(#instagram-gradient-footer)" viewBox="0 0 24 24">
+                    <defs>
+                      <linearGradient id="instagram-gradient-footer" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stopColor="#833AB4" />
+                        <stop offset="50%" stopColor="#E1306C" />
+                        <stop offset="100%" stopColor="#FD1D1D" />
+                      </linearGradient>
+                    </defs>
+                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
+                  </svg>
+                  Instagram Business
+                </li>
+                <li className="flex items-center gap-2 text-sm text-gray-600">
+                  <svg className="w-5 h-5 text-blue-600" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                  </svg>
+                  Meta Ads (monitoring)
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="mt-12 pt-8 border-t border-gray-200 text-center">
+            <p className="text-sm text-gray-500">
+              © {new Date().getFullYear()} Social Connect. Built for content creators and small businesses.
             </p>
           </div>
         </div>

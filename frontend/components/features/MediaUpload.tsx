@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useState, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { uploadMedia, validateMediaFile } from '@/lib/api/media';
@@ -131,9 +132,12 @@ export function MediaUpload({ contentId, onSuccess }: MediaUploadProps) {
           <div className="border rounded-lg p-4 bg-gray-50">
             <div className="flex items-start gap-4">
               {selectedFile.type.startsWith('image/') ? (
-                <img
+                <Image
                   src={preview}
                   alt="Preview"
+                  width={128}
+                  height={128}
+                  unoptimized
                   className="w-32 h-32 object-cover rounded"
                 />
               ) : (

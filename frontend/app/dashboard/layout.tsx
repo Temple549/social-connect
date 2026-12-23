@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { isAuthenticated, getUser, getWorkspace, clearSession } from '@/lib/auth/session';
 import { LoadingPage } from '@/components/ui/LoadingSpinner';
+import type { User, Workspace } from '@/types/api';
 
 export default function DashboardLayout({
   children,
@@ -12,8 +14,8 @@ export default function DashboardLayout({
 }) {
   const router = useRouter();
   const [isChecking, setIsChecking] = useState(true);
-  const [user, setUser] = useState<any>(null);
-  const [workspace, setWorkspace] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
 
   useEffect(() => {
     if (!isAuthenticated()) {
@@ -46,42 +48,42 @@ export default function DashboardLayout({
                 <h1 className="text-xl font-bold text-gray-900">Social Connect</h1>
               </div>
               <div className="hidden sm:ml-6 sm:flex sm:space-x-8">
-                <a
+                <Link
                   href="/dashboard"
                   className="border-transparent text-gray-900 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium"
                 >
                   Dashboard
-                </a>
-                <a
+                </Link>
+                <Link
                   href="/dashboard/content"
                   className="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium"
                 >
                   Content
-                </a>
-                <a
+                </Link>
+                <Link
                   href="/dashboard/accounts"
                   className="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium"
                 >
                   Accounts
-                </a>
-                <a
+                </Link>
+                <Link
                   href="/dashboard/comments"
                   className="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium"
                 >
                   Comments
-                </a>
-                <a
+                </Link>
+                <Link
                   href="/dashboard/analytics"
                   className="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium"
                 >
                   Analytics
-                </a>
-                <a
+                </Link>
+                <Link
                   href="/dashboard/ads"
                   className="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium"
                 >
                   Ads
-                </a>
+                </Link>
               </div>
             </div>
             <div className="flex items-center">
@@ -107,12 +109,12 @@ export default function DashboardLayout({
           </div>
           <div className="sm:hidden border-t border-gray-200">
             <div className="flex gap-5 overflow-x-auto py-3" aria-label="Mobile navigation">
-              <a href="/dashboard" className="flex-shrink-0 text-sm font-medium text-gray-700">Dashboard</a>
-              <a href="/dashboard/content" className="flex-shrink-0 text-sm font-medium text-gray-700">Content</a>
-              <a href="/dashboard/accounts" className="flex-shrink-0 text-sm font-medium text-gray-700">Accounts</a>
-              <a href="/dashboard/comments" className="flex-shrink-0 text-sm font-medium text-gray-700">Comments</a>
-              <a href="/dashboard/analytics" className="flex-shrink-0 text-sm font-medium text-gray-700">Analytics</a>
-              <a href="/dashboard/ads" className="flex-shrink-0 text-sm font-medium text-gray-700">Ads</a>
+              <Link href="/dashboard" className="flex-shrink-0 text-sm font-medium text-gray-700">Dashboard</Link>
+              <Link href="/dashboard/content" className="flex-shrink-0 text-sm font-medium text-gray-700">Content</Link>
+              <Link href="/dashboard/accounts" className="flex-shrink-0 text-sm font-medium text-gray-700">Accounts</Link>
+              <Link href="/dashboard/comments" className="flex-shrink-0 text-sm font-medium text-gray-700">Comments</Link>
+              <Link href="/dashboard/analytics" className="flex-shrink-0 text-sm font-medium text-gray-700">Analytics</Link>
+              <Link href="/dashboard/ads" className="flex-shrink-0 text-sm font-medium text-gray-700">Ads</Link>
             </div>
           </div>
         </div>

@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getToken } from '@/lib/auth/session';
 import { getMetrics } from '@/lib/api/analytics';
-import { Metric } from '@/types/api';
 import { MetricCard } from './MetricCard';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';

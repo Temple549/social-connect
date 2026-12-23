@@ -63,7 +63,7 @@ export async function uploadMedia(
         try {
           const data = JSON.parse(xhr.responseText);
           resolve(data);
-        } catch (error) {
+        } catch {
           reject(new Error('Invalid response from server'));
         }
       } else {

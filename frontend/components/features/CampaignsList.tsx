@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getToken } from '@/lib/auth/session';
 import { getAdAccounts, getCampaigns, syncCampaigns, getCampaignInsights } from '@/lib/api/campaigns';
+import { initiateMetaAdsConnect } from '@/lib/api/social-accounts';
 import { Campaign } from '@/types/api';
 import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
@@ -45,6 +46,13 @@ export function CampaignsList() {
       queryClient.invalidateQueries({ queryKey: ['campaigns'] });
       setSyncSuccess(`Successfully synced ${data.syncedCount} campaign(s)`);
       setTimeout(() => setSyncSuccess(null), 5000);
+    },
+  });
+
+  const adsConnectMutation = useMutation({
+    mutationFn: () => initiateMetaAdsConnect(token!),
+    onSuccess: (data) => {
+      window.location.href = data.url;
     },
   });
 
@@ -90,8 +98,8 @@ export function CampaignsList() {
         title="No ad accounts connected"
         description="Connect an ad account to view and monitor your advertising campaigns"
         action={
-          <Button onClick={() => (window.location.href = '/dashboard/accounts')}>
-            Connect Ad Account
+          <Button onClick={() => adsConnectMutation.mutate()} disabled={adsConnectMutation.isPending}>
+            {adsConnectMutation.isPending ? 'Connecting...' : 'Connect Ad Account'}
           </Button>
         }
       />
