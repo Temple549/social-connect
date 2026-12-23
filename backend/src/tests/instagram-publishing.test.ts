@@ -5,6 +5,7 @@ import { Content } from '../models/Content';
 import { Media } from '../models/Media';
 import { SocialAccount } from '../models/SocialAccount';
 import * as metaService from '../services/meta.service';
+import { publishingConfig } from '../config/publishing';
 import { publishInstagramContent } from '../services/instagram.service';
 
 const workspaceId = new Types.ObjectId();
@@ -15,6 +16,7 @@ const originalSocialAccountFindOne = SocialAccount.findOne;
 const originalMediaFind = Media.find;
 const originalGetToken = metaService.getSocialAccountAccessToken;
 const originalFetch = globalThis.fetch;
+publishingConfig.containerPollMs = 1;
 
 afterEach(() => {
   Content.findOne = originalContentFindOne;
@@ -106,7 +108,7 @@ test('rejects non-JPEG, missing, or multiple Instagram media before provider cal
   assert.equal(fetchCalled, false);
 });
 
-test('fails safely when Instagram container processing errors', async () => {
+test('does not publish while the Instagram container has no usable status', async () => {
   (Content as any).findOne = () => mockLeanFindOne({ _id: contentId, workspace: workspaceId });
   (SocialAccount as any).findOne = () => mockLeanFindOne(mockAccount());
   (Media as any).find = () => mockMediaFind([{
@@ -119,6 +121,6 @@ test('fails safely when Instagram container processing errors', async () => {
 
   await assert.rejects(
     publishInstagramContent({ workspaceId, contentId, socialAccountId: accountId }),
-    (error: { status?: number }) => error.status === 502
+    (error: { kind?: string }) => error.kind === 'retry'
   );
 });

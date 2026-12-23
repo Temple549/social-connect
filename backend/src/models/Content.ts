@@ -1,14 +1,14 @@
 import mongoose, {Schema, Types} from "mongoose";
+import { contentStatusSchema, type ContentStatus } from '../contracts';
 
 export interface IContent {
     _id: Types.ObjectId;
     workspace: Types.ObjectId;
     createdBy: Types.ObjectId; 
     caption?: string;
-    status: "draft" | "scheduled" | "published";
+    /** Follows from the publications; only PublicationService and content.service set it. */
+    status: ContentStatus;
     scheduledAt?: Date;
-    processingAt?: Date;
-    processingBy?: string;
     createdAt: Date;
     updatedAt: Date;
    
@@ -32,24 +32,16 @@ const contentSchema = new Schema<IContent>({
     },
     status: {
         type: String,
-        enum: ['draft', 'scheduled', 'published'],
+        enum: contentStatusSchema.options,
         default: 'draft',
     },
     scheduledAt: {
         type: Date,
-    },
-    processingAt: {
-        type: Date,
-    },
-    processingBy: {
-        type: String,
-        trim: true,
     },
 }, { timestamps: true });
 
 contentSchema.index({ workspace: 1 });
 
 contentSchema.index({ workspace: 1, status: 1, scheduledAt: 1 }); 
-contentSchema.index({ status: 1, scheduledAt: 1, processingAt: 1 });
 
 export const Content = mongoose.model<IContent>('Content', contentSchema);

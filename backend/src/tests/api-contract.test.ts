@@ -382,12 +382,12 @@ test('publishing: "now" is accepted and past times are refused', async () => {
   // No worker runs in this process, so the job is queued but nothing is published.
   const now = await call('scheduleContent', { token, params: { id }, body: { scheduledAt: 'now', targets } });
   assert.equal(now.status, 200);
-  assert.equal(now.body.data.status, 'scheduled');
+  assert.equal(now.body.data.status, 'queued');
   assert.ok(Math.abs(Date.parse(now.body.data.scheduledAt) - Date.now()) < 10_000);
 
   const publications = await call('listPublications', { token, params: { contentId: id } });
   assert.equal(publications.body.data.length, 1);
-  assert.equal(publications.body.data[0].status, 'pending');
+  assert.equal(publications.body.data[0].status, 'queued');
   assert.equal(publications.body.data[0].error, null);
   assert.equal((await call('scheduleContent', { token, params: { id }, body: { scheduledAt: 'now', targets } })).status, 409);
 

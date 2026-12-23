@@ -3,8 +3,8 @@
 Updated: 2026-12-23
 
 ## Current phase
-REA milestone R2 (Meta Connection) complete. **Waiting for owner approval before R3.**
-See rea/R2_REPORT.md for evidence and rea/ROADMAP.md for what follows.
+REA milestone R3 (Reliable Publishing) in progress on `feat/r3-reliable-publishing`,
+which includes R2.2. See rea/R3_SPEC.md and PUBLISHING.md.
 A real Facebook Page and Instagram account were connected and checked on 2026-12-23.
 Live publishing, comments, insights and ads have not been tried, nor Cloudinary,
 Resend or Atlas.

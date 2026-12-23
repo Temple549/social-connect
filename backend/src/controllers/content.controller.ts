@@ -5,6 +5,7 @@ import { NotFoundError } from '../errors';
 import { queryOf } from '../middleware/validation.middleware';
 import {
   createContent,
+  deleteContent,
   getContentById,
   getContentsByWorkspace,
   scheduleContent,
@@ -99,6 +100,19 @@ export async function scheduleContentController(
       }))
     );
     respond(res, endpoints.scheduleContent, { data: toContent(content) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteContentController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    await deleteContent(req.params.id as string, req.workspaceId!);
+    respond(res, endpoints.deleteContent, { data: { message: 'Post deleted.' } });
   } catch (error) {
     next(error);
   }

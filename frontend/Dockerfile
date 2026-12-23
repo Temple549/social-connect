@@ -22,6 +22,12 @@ COPY --from=deps /app/node_modules ./node_modules
 # Copy source code
 COPY . .
 
+# Next.js writes this address into the browser code during the build, so it cannot be
+# changed when the container starts. It must be reachable from the user's browser.
+ARG NEXT_PUBLIC_API_URL
+RUN test -n "$NEXT_PUBLIC_API_URL" || (echo 'Build argument NEXT_PUBLIC_API_URL is required' && exit 1)
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+
 # Build Next.js application
 # Output will be in .next directory
 RUN npm run build
@@ -32,6 +38,8 @@ FROM node:20-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
+# Without this the server listens only on the container's own host name
+ENV HOSTNAME=0.0.0.0
 
 # Create non-root user
 RUN addgroup -g 1001 -S nodejs && \
@@ -53,7 +61,7 @@ EXPOSE 3000
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
-  CMD node -e "require('http').get('http://localhost:3000/', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"
+  CMD node -e "require('http').get('http://127.0.0.1:3000/', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
 
 # Start Next.js
 CMD ["node", "server.js"]

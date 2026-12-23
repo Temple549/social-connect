@@ -3,6 +3,7 @@ import { endpoints } from '../contracts';
 import { validateRequest } from '../middleware/validation.middleware';
 import {
   createContentController,
+  deleteContentController,
   getContentsController,
   getContentController,
   scheduleContentController,
@@ -47,6 +48,14 @@ contentRouter.patch(
   requireWorkspace,
   validateRequest(endpoints.scheduleContent),
   scheduleContentController
+);
+
+contentRouter.delete(
+  '/:id',
+  authenticate,
+  requireWorkspace,
+  validateRequest(endpoints.deleteContent),
+  deleteContentController
 );
 
 export default contentRouter;

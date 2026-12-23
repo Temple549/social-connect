@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { getMetaAccounts } from '@/lib/api/social-accounts';
-import { scheduleContent, ScheduleTarget } from '@/lib/api/content';
+import { getContentPublications, scheduleContent, ScheduleTarget } from '@/lib/api/content';
 import { getToken } from '@/lib/auth/session';
 import { format } from 'date-fns';
 
@@ -34,6 +34,16 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
     enabled: !!token,
   });
 
+  // A platform that already has the post is not offered again
+  const { data: publications = [], isLoading: publicationsLoading } = useQuery({
+    queryKey: ['publications', contentId],
+    queryFn: () => getContentPublications(contentId, token!),
+    enabled: !!token,
+  });
+  const published = new Set(
+    publications.filter(({ status }) => status === 'published').map(({ platform }) => platform)
+  );
+
   const publishMutation = useMutation({
     mutationFn: async (data: { scheduledAt: string; targets: ScheduleTarget[] }) => {
       if (!token) throw new Error('Not authenticated');
@@ -58,10 +68,11 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
   }, []);
 
   const connectedAccounts = accounts.filter((acc) => acc.status === 'connected');
-  const facebookAccount = connectedAccounts.find((acc) => acc.platform === 'facebook');
-  const instagramAccount = connectedAccounts.find((acc) => acc.platform === 'instagram');
+  const offered = connectedAccounts.filter((acc) => !published.has(acc.platform));
+  const facebookAccount = offered.find((acc) => acc.platform === 'facebook');
+  const instagramAccount = offered.find((acc) => acc.platform === 'instagram');
 
-  const hasConnectedAccounts = connectedAccounts.length > 0;
+  const hasConnectedAccounts = offered.length > 0;
 
   const handleToggleAccount = (accountId: string) => {
     setSelectedAccounts((prev) => ({
@@ -122,7 +133,7 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
     publishMutation.mutate({ scheduledAt, targets });
   };
 
-  if (accountsLoading) {
+  if (accountsLoading || publicationsLoading) {
     return (
       <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
         <div className="bg-white rounded-lg max-w-md w-full p-6">
@@ -140,8 +151,9 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
         <div className="bg-white rounded-lg max-w-md w-full p-6">
           <h3 className="text-lg font-medium text-gray-900 mb-4">No Connected Accounts</h3>
           <p className="text-sm text-gray-600 mb-6">
-            You need to connect at least one social media account before you can publish
-            content.
+            {published.size > 0
+              ? 'This post is already published to your connected accounts. Connect another account to publish it there.'
+              : 'You need to connect at least one social media account before you can publish content.'}
           </p>
           <div className="flex gap-3">
             <Button variant="secondary" onClick={onClose} className="flex-1">

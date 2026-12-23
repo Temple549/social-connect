@@ -79,7 +79,12 @@ export async function register(input: RegisterInput): Promise<AuthResult> {
   const accessToken = generateAccessToken(user._id);
 
   // Send verification email (don't await - don't block registration)
-  void sendVerificationEmail(user._id, user.email);
+  sendVerificationEmail(user._id, user.email).catch((error: unknown) => {
+    log.error('Could not prepare a verification email', {
+      userId: user._id.toString(),
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+  });
 
   return {
     accessToken,

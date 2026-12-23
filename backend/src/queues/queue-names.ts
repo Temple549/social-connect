@@ -13,8 +13,7 @@ export const QUEUE_NAMES = {
  */
 export const JOB_NAMES = {
   // Scheduled publishing jobs
-  PUBLISH_CONTENT: 'publish-content',
-  RETRY_PUBLICATION: 'retry-publication',
+  PUBLISH_PUBLICATION: 'publish-publication',
 
   // Analytics sync jobs
   SYNC_FACEBOOK_INSIGHTS: 'sync-facebook-insights',

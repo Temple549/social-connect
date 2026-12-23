@@ -1,3 +1,5 @@
+> **Publishing changed in R2.2.** Where this file describes scheduled publishing, `.agent/PUBLISHING.md` applies instead.
+
 # Job Queue Architecture
 
 ## Overview

@@ -1,9 +1,20 @@
-import { Types } from 'mongoose';
-import { Content, IContent } from '../models/Content';
-import { SocialAccount } from '../models/SocialAccount';
-import { PublicationService } from './PublicationService';
+import mongoose, { Types } from 'mongoose';
+import { log } from '../config/logger';
+import { publishingConfig } from '../config/publishing';
+import type { Platform, PublicationStatus } from '../contracts';
 import { NotFoundError, ConflictError, ValidationError } from '../errors';
-import { scheduleContentPublication } from '../queues/scheduled-publishing.queue';
+import { Content, IContent } from '../models/Content';
+import { IMedia, Media } from '../models/Media';
+import { Publication } from '../models/Publication';
+import { PublicationAttempt } from '../models/PublicationAttempt';
+import { SocialAccount } from '../models/SocialAccount';
+import { QUEUE_NAMES } from '../queues/queue-names';
+import { ensurePublicationJob, removePublicationJob } from '../queues/scheduled-publishing.queue';
+import { enforceWorkspaceRateLimit, recordJobCreation } from '../queues/workspace-rate-limiter';
+import { deleteMediaAsset } from './cloudinary.service';
+import { PublicationService, StoredPublication } from './PublicationService';
+import { assertEditable, contentStatusFrom } from './publishing/state';
+import { within } from '../utils/within';
 import { describePage, Page, PageRequest } from '../utils/pagination';
 
 export interface CreateContentInput {
@@ -81,46 +92,53 @@ export async function updateContentCaption(
     return content;
   }
 
+  assertEditable(content.status);
   content.caption = newCaption.trim() || undefined;
   await content.save();
 
   return content;
 }
 
+const PLATFORM_NAMES: Record<Platform, string> = { facebook: 'Facebook', instagram: 'Instagram' };
+
+/** Why a publication cannot be scheduled again right now, or undefined if it can. */
+function schedulingObstacle(publication: StoredPublication): string | undefined {
+  const name = PLATFORM_NAMES[publication.platform];
+  switch (publication.status) {
+    case 'published':
+      return `This post is already published to ${name}.`;
+    case 'publishing':
+      return `This post is being published to ${name}. Wait for the result.`;
+    case 'needs_review':
+      return `First confirm whether this post was published to ${name}.`;
+    case 'queued':
+      // Waiting for a retry is fine; being about to start for the first time is not.
+      return publication.attempts === 0 ? `This post is about to be published to ${name}.` : undefined;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Schedule a draft, change the time of a scheduled post, or try a failed one again.
+ * MongoDB is updated in one transaction, so a worker sees all of it or none of it.
+ */
 export async function scheduleContent(
   contentId: string,
   workspaceId: string,
-  scheduledAt: string | Date,
+  scheduledAt: string,
   targets: ScheduleTarget[]
 ): Promise<IContent> {
-  const content = await Content.findOne({
-    _id: contentId,
-    workspace: workspaceId,
-  }).exec();
-
-  if (!content) {
-    throw new NotFoundError('Content not found in this workspace.', 'Content');
-  }
-
-  if (content.status !== 'draft') {
-    throw new ConflictError('Content must be a draft before scheduling.');
-  }
-
-  if (targets.length < 1 || targets.length > 2) {
-    throw new ValidationError('At least one and at most two publication targets are required.');
-  }
-
-  const uniquePlatforms = new Set(targets.map((target) => target.platform));
-  if (uniquePlatforms.size !== targets.length) {
+  const workspace = new Types.ObjectId(workspaceId);
+  if (new Set(targets.map((target) => target.platform)).size !== targets.length) {
     throw new ValidationError('Only one target per platform is allowed.');
   }
 
   const accounts = await SocialAccount.find({
     _id: { $in: targets.map((target) => target.socialAccountId) },
-    workspace: new Types.ObjectId(workspaceId),
+    workspace,
     status: 'connected',
   }).lean();
-
   for (const target of targets) {
     const account = accounts.find((candidate) => candidate._id.equals(target.socialAccountId));
     if (!account || account.platform !== target.platform) {
@@ -128,36 +146,163 @@ export async function scheduleContent(
     }
   }
 
-  const publishNow = scheduledAt === 'now';
-  const parsedDate = publishNow ? new Date() : new Date(scheduledAt);
-
-  if (Number.isNaN(parsedDate.getTime())) {
-    throw new ValidationError('Scheduled time must be a valid ISO 8601 date.');
-  }
-
-  if (!publishNow && parsedDate.getTime() <= Date.now()) {
+  const immediate = scheduledAt === 'now';
+  const dueAt = immediate ? new Date() : new Date(scheduledAt);
+  if (!immediate && !(dueAt.getTime() > Date.now())) {
     throw new ValidationError('Scheduled time must be in the future.');
   }
 
-  for (const target of targets) {
-    await PublicationService.createPublication({
-      workspace: new Types.ObjectId(workspaceId),
-      content: content._id,
-      socialAccount: target.socialAccountId,
-      platform: target.platform,
+  // Before anything is saved, so a refused request changes nothing
+  const queueAnswers = await within(
+    publishingConfig.queueTimeoutMs,
+    enforceWorkspaceRateLimit(workspaceId, QUEUE_NAMES.SCHEDULED_PUBLISHING),
+    'Redis'
+  ).then(
+    () => true,
+    (error: unknown) => {
+      if ((error as { status?: unknown }).status === 429) throw error;
+      return false;
+    }
+  );
+
+  let content!: IContent;
+  let started: StoredPublication[] = [];
+  let replaced: StoredPublication[] = [];
+  try {
+    await mongoose.connection.transaction(async (session) => {
+      started = [];
+      const found = await Content.findOne({ _id: contentId, workspace }).session(session);
+      if (!found) {
+        throw new NotFoundError('Content not found in this workspace.', 'Content');
+      }
+      const existing = await Publication.find({ content: found._id, workspace })
+        .session(session)
+        .lean<StoredPublication[]>();
+      replaced = existing;
+
+      for (const target of targets) {
+        const current = existing.find((publication) => publication.platform === target.platform);
+        const obstacle = current && schedulingObstacle(current);
+        if (obstacle) throw new ConflictError(obstacle);
+
+        const publication = await PublicationService.startOperation(
+          {
+            workspace,
+            content: found._id,
+            socialAccount: target.socialAccountId,
+            platform: target.platform,
+            dueAt,
+            immediate,
+          },
+          current,
+          session
+        );
+        if (!publication) throw new ConflictError('This post changed. Reload it and try again.');
+        started.push(publication);
+      }
+
+      // A platform the user left out no longer waits. Finished and failed ones keep their result.
+      await Publication.deleteMany(
+        {
+          content: found._id,
+          workspace,
+          platform: { $nin: targets.map((target) => target.platform) },
+          status: { $in: ['pending', 'queued'] },
+        },
+        { session }
+      );
+
+      const statuses = await Publication.find({ content: found._id, workspace })
+        .session(session)
+        .select('status')
+        .lean();
+      found.status = contentStatusFrom(statuses.map((publication) => publication.status));
+      found.scheduledAt = dueAt;
+      await found.save({ session });
+      content = found;
+    });
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 11000) {
+      throw new ConflictError('This post is already being scheduled.');
+    }
+    throw error;
+  }
+
+  // The schedule is now safe in MongoDB. If Redis is unavailable, recovery adds the jobs.
+  const updateQueue = async () => {
+    for (const publication of started) {
+      await ensurePublicationJob(publication);
+      await recordJobCreation(workspaceId, QUEUE_NAMES.SCHEDULED_PUBLISHING, publication.operationId!);
+    }
+    for (const publication of replaced) {
+      await removePublicationJob(publication);
+    }
+  };
+  try {
+    if (!queueAnswers) throw new Error('Redis is not available.');
+    await within(publishingConfig.queueTimeoutMs, updateQueue(), 'Redis');
+  } catch (error) {
+    log.warn('A post was scheduled but its job could not be queued yet', {
+      contentId,
+      workspaceId,
+      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
 
-  content.status = 'scheduled';
-  content.scheduledAt = parsedDate;
-  await content.save();
+  return content;
+}
 
-  // Schedule the publishing job in BullMQ
-  await scheduleContentPublication({
-    contentId: content._id.toString(),
-    workspaceId,
-    scheduledFor: parsedDate,
+const DELETION_OBSTACLES: Partial<Record<PublicationStatus, string>> = {
+  publishing: 'This post is being published. Wait for the result before deleting it.',
+  needs_review: 'First confirm whether this post was published.',
+  published:
+    'This post is already on Facebook or Instagram, and deleting it here would not remove it there.',
+};
+
+/** Delete a post that is not public, with its media, publications and jobs. */
+export async function deleteContent(contentId: string, workspaceId: string): Promise<void> {
+  const workspace = new Types.ObjectId(workspaceId);
+  let publications: StoredPublication[] = [];
+  let media: Array<Pick<IMedia, 'publicId' | 'type'>> = [];
+
+  await mongoose.connection.transaction(async (session) => {
+    const content = await Content.findOne({ _id: contentId, workspace }).session(session);
+    if (!content) {
+      throw new NotFoundError('Content not found in this workspace.', 'Content');
+    }
+    const filter = { content: content._id, workspace };
+    publications = await Publication.find(filter).session(session).lean<StoredPublication[]>();
+    for (const { status } of publications) {
+      const obstacle = DELETION_OBSTACLES[status];
+      if (obstacle) throw new ConflictError(obstacle);
+    }
+    media = await Media.find(filter).session(session).select('publicId type').lean();
+
+    // If a worker claims one of these first, MongoDB aborts and repeats this transaction.
+    await Publication.deleteMany(filter, { session });
+    await PublicationAttempt.deleteMany(
+      { publication: { $in: publications.map(({ _id }) => _id) }, workspace },
+      { session }
+    );
+    await Media.deleteMany(filter, { session });
+    await content.deleteOne({ session });
   });
 
-  return content;
+  // The post is gone. What is left outside MongoDB is cleaned up as well as possible.
+  const cleanUps = await Promise.allSettled([
+    ...media.map((item) => deleteMediaAsset(item.publicId, item.type)),
+    ...publications.map((publication) =>
+      within(publishingConfig.queueTimeoutMs, removePublicationJob(publication), 'Redis')
+    ),
+  ]);
+  for (const [index, result] of cleanUps.entries()) {
+    if (result.status === 'rejected') {
+      log.error('Something was left behind after deleting a post', {
+        contentId,
+        workspaceId,
+        mediaPublicId: media[index]?.publicId,
+        error: result.reason instanceof Error ? result.reason.message : 'Unknown error',
+      });
+    }
+  }
 }
