@@ -1,5 +1,8 @@
 import { NextFunction, Request, Response } from 'express';
-import { login, LoginInput, register, RegisterInput } from '../services/auth.service';
+import { login, register } from '../services/auth.service';
+import { RegisterInput, LoginInput } from '../schemas/auth.schema';
+import { ForgotPasswordInput, ResetPasswordInput } from '../schemas/password-reset.schema';
+import { requestPasswordReset, resetPassword, passwordResetMessages } from '../services/password-reset.service';
 
 export async function registerController(
 	req: Request,
@@ -7,27 +10,9 @@ export async function registerController(
 	next: NextFunction
 ): Promise<void> {
 	try {
-		const registrationData = req.body as Partial<RegisterInput> | undefined;
-		const requiredFields: Array<keyof RegisterInput> = [
-			'email',
-			'password',
-			'firstName',
-			'lastName',
-			'workspaceName',
-		];
-
-		if (
-			!registrationData ||
-			requiredFields.some(
-				(field) => typeof registrationData[field] !== 'string' || !registrationData[field]?.trim()
-			)
-		) {
-			res.status(400).json({ message: 'All registration fields are required.' });
-			return;
-		}
-
-		const result = await register(registrationData as RegisterInput);
-
+		// Validation middleware ensures req.body is typed RegisterInput
+		const registrationData = req.body as RegisterInput;
+		const result = await register(registrationData);
 		res.status(201).json(result);
 	} catch (error) {
 		next(error);
@@ -40,22 +25,38 @@ export async function loginController(
 	next: NextFunction
 ): Promise<void> {
 	try {
-		const loginData = req.body as Partial<LoginInput> | undefined;
-		const requiredFields: Array<keyof LoginInput> = ['email', 'password'];
-
-		if (
-			!loginData ||
-			requiredFields.some(
-				(field) => typeof loginData[field] !== 'string' || !loginData[field]?.trim()
-			)
-		) {
-			res.status(400).json({ message: 'Email and password are required.' });
-			return;
-		}
-
-		const result = await login(loginData as LoginInput);
-
+		// Validation middleware ensures req.body is typed LoginInput
+		const loginData = req.body as LoginInput;
+		const result = await login(loginData);
 		res.status(200).json(result);
+	} catch (error) {
+		next(error);
+	}
+}
+
+export function forgotPasswordController(
+	req: Request,
+	res: Response,
+	next: NextFunction
+): void {
+	try {
+		const input = req.body as ForgotPasswordInput;
+		void requestPasswordReset(input);
+		res.status(200).json({ message: passwordResetMessages.forgotPassword });
+	} catch (error) {
+		next(error);
+	}
+}
+
+export async function resetPasswordController(
+	req: Request,
+	res: Response,
+	next: NextFunction
+): Promise<void> {
+	try {
+		const input = req.body as ResetPasswordInput;
+		await resetPassword(input);
+		res.status(200).json({ message: 'Your password has been reset. Please sign in.' });
 	} catch (error) {
 		next(error);
 	}

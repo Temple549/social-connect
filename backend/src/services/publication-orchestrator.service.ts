@@ -8,6 +8,8 @@ import {
 } from './PublicationService';
 import { publishFacebookContent } from './facebook.service';
 import { publishInstagramContent } from './instagram.service';
+import { scheduleCommentsForNewPublication } from '../queues/comment-sync.queue';
+import { scheduleFacebookInsightsSync, scheduleInstagramInsightsSync } from '../queues/analytics-sync.queue';
 
 export interface PublicationTarget {
   platform: 'facebook' | 'instagram';
@@ -92,6 +94,30 @@ export async function publishContentToPlatforms(input: {
         input.workspaceId,
         providerResult.platformPostId
       );
+
+      // Schedule initial comment and analytics sync for the published content
+      // Schedule comment sync (starts after 5 minutes, then every 15 minutes)
+      await scheduleCommentsForNewPublication({
+        contentId: input.contentId.toString(),
+        workspaceId: input.workspaceId.toString(),
+        platform: target.platform,
+      });
+
+      // Schedule analytics sync (starts after 1 hour to let metrics accumulate)
+      const analyticsDelay = 60 * 60 * 1000; // 1 hour
+      if (target.platform === 'facebook') {
+        await scheduleFacebookInsightsSync({
+          contentId: input.contentId.toString(),
+          workspaceId: input.workspaceId.toString(),
+          delay: analyticsDelay,
+        });
+      } else {
+        await scheduleInstagramInsightsSync({
+          contentId: input.contentId.toString(),
+          workspaceId: input.workspaceId.toString(),
+          delay: analyticsDelay,
+        });
+      }
 
       return {
         platform: target.platform,

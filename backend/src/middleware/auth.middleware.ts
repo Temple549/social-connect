@@ -24,7 +24,9 @@ export function authenticate(
   }
 
   try {
-    const payload = jwt.verify(match[1], env.JWT_ACCESS_SECRET);
+    const payload = jwt.verify(match[1], env.JWT_ACCESS_SECRET, {
+      algorithms: ['HS256']
+    });
 
     if (typeof payload === 'string' || typeof (payload as JwtPayload).sub !== 'string') {
       res.status(401).json({ message: 'Invalid authentication token.' });

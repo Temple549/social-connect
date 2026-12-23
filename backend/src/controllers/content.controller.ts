@@ -9,6 +9,7 @@ import {
   ScheduleTarget,
   updateContentCaption,
 } from '../services/content.service';
+import { ValidationError, AuthenticationError, NotFoundError } from '../errors';
 
 const ISO_8601_TIMESTAMP_PATTERN =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -22,14 +23,12 @@ export async function createContentController(
     const contentData = req.body as Partial<CreateContentInput> | undefined;
 
     if (contentData?.caption !== undefined && typeof contentData.caption !== 'string') {
-      res.status(400).json({ message: 'Caption must be a string.' });
-      return;
+      throw new ValidationError('Caption must be a string.');
     }
 
     // These values are established by authenticate and requireWorkspace, never by the body.
     if (!req.userId || !req.workspaceId) {
-      res.status(401).json({ message: 'Authentication and workspace are required.' });
-      return;
+      throw new AuthenticationError('Authentication and workspace are required.');
     }
 
     const content = await createContent(contentData ?? {}, {
@@ -60,8 +59,7 @@ export async function getContentsController(
 ): Promise<void> {
   try {
     if (!req.workspaceId) {
-      res.status(401).json({ message: 'Workspace is required.' });
-      return;
+      throw new AuthenticationError('Workspace is required.');
     }
 
     const content = await getContentsByWorkspace(new Types.ObjectId(req.workspaceId));
@@ -81,25 +79,21 @@ export async function getContentController(
     const contentId = Array.isArray(rawContentId) ? rawContentId[0] : rawContentId;
 
     if (!contentId) {
-      res.status(400).json({ message: 'Content ID is required.' });
-      return;
+      throw new ValidationError('Content ID is required.');
     }
 
     if (!Types.ObjectId.isValid(contentId)) {
-      res.status(400).json({ message: 'Valid content ID is required.' });
-      return;
+      throw new ValidationError('Valid content ID is required.');
     }
 
     if (!req.workspaceId) {
-      res.status(401).json({ message: 'Workspace is required.' });
-      return;
+      throw new AuthenticationError('Workspace is required.');
     }
 
     const content = await getContentById(contentId, req.workspaceId);
 
     if (!content) {
-      res.status(404).json({ message: 'Content not found in this workspace.' });
-      return;
+      throw new NotFoundError('Content not found in this workspace.', 'Content');
     }
 
     // Transform to match frontend Content contract (convert ObjectIds to strings)
@@ -128,32 +122,27 @@ export async function updateContentController(
     const contentId = Array.isArray(rawContentId) ? rawContentId[0] : rawContentId;
 
     if (!contentId) {
-      res.status(400).json({ message: 'Content ID is required.' });
-      return;
+      throw new ValidationError('Content ID is required.');
     }
 
     if (!Types.ObjectId.isValid(contentId)) {
-      res.status(400).json({ message: 'Valid content ID is required.' });
-      return;
+      throw new ValidationError('Valid content ID is required.');
     }
 
     const contentData = req.body as Partial<{ caption?: string }> | undefined;
 
     if (contentData?.caption !== undefined && typeof contentData.caption !== 'string') {
-      res.status(400).json({ message: 'Caption must be a string.' });
-      return;
+      throw new ValidationError('Caption must be a string.');
     }
 
     if (!req.workspaceId) {
-      res.status(401).json({ message: 'Workspace is required.' });
-      return;
+      throw new AuthenticationError('Workspace is required.');
     }
 
     const updatedContent = await updateContentCaption(contentId, req.workspaceId, contentData?.caption);
 
     if (!updatedContent) {
-      res.status(404).json({ message: 'Content not found in this workspace.' });
-      return;
+      throw new NotFoundError('Content not found in this workspace.', 'Content');
     }
 
     // Transform to match frontend Content contract (convert ObjectIds to strings)
@@ -182,18 +171,15 @@ export async function scheduleContentController(
     const contentId = Array.isArray(rawContentId) ? rawContentId[0] : rawContentId;
 
     if (!contentId) {
-      res.status(400).json({ message: 'Content ID is required.' });
-      return;
+      throw new ValidationError('Content ID is required.');
     }
 
     if (!Types.ObjectId.isValid(contentId)) {
-      res.status(400).json({ message: 'Valid content ID is required.' });
-      return;
+      throw new ValidationError('Valid content ID is required.');
     }
 
     if (!req.workspaceId) {
-      res.status(401).json({ message: 'Workspace is required.' });
-      return;
+      throw new AuthenticationError('Workspace is required.');
     }
 
     const requestBody = req.body as Partial<{ scheduledAt?: unknown; targets?: unknown }> | undefined;
@@ -204,15 +190,11 @@ export async function scheduleContentController(
       !ISO_8601_TIMESTAMP_PATTERN.test(requestBody.scheduledAt) ||
       Number.isNaN(new Date(requestBody.scheduledAt).getTime())
     ) {
-      res.status(400).json({
-        message: 'scheduledAt is required and must be an ISO 8601 timestamp.',
-      });
-      return;
+      throw new ValidationError('scheduledAt is required and must be an ISO 8601 timestamp.');
     }
 
     if (!Array.isArray(requestBody?.targets) || requestBody.targets.length < 1 || requestBody.targets.length > 2) {
-      res.status(400).json({ message: 'targets must contain one or two publication targets.' });
-      return;
+      throw new ValidationError('targets must contain one or two publication targets.');
     }
 
     const targets: ScheduleTarget[] = [];
@@ -226,8 +208,7 @@ export async function scheduleContentController(
         typeof target.socialAccountId !== 'string' ||
         !Types.ObjectId.isValid(target.socialAccountId)
       ) {
-        res.status(400).json({ message: 'Each target must include a valid platform and socialAccountId.' });
-        return;
+        throw new ValidationError('Each target must include a valid platform and socialAccountId.');
       }
 
       targets.push({
@@ -236,40 +217,19 @@ export async function scheduleContentController(
       });
     }
 
-    try {
-      const scheduledContent = await scheduleContent(contentId, req.workspaceId, requestBody.scheduledAt, targets);
-      
-      // Transform to match frontend Content contract (convert ObjectIds to strings)
-      res.status(200).json({
-        id: scheduledContent._id.toString(),
-        workspace: scheduledContent.workspace.toString(),
-        createdBy: scheduledContent.createdBy.toString(),
-        caption: scheduledContent.caption,
-        status: scheduledContent.status,
-        scheduledAt: scheduledContent.scheduledAt?.toISOString(),
-        createdAt: scheduledContent.createdAt.toISOString(),
-        updatedAt: scheduledContent.updatedAt.toISOString(),
-      });
-    } catch (error) {
-      const err = error as Error & { status?: number };
-
-      if (err.status === 404) {
-        res.status(404).json({ message: 'Content not found in this workspace.' });
-        return;
-      }
-
-      if (err.status === 409) {
-        res.status(409).json({ message: 'Content must be a draft before scheduling.' });
-        return;
-      }
-
-      if (err.status === 400) {
-        res.status(400).json({ message: err.message || 'Invalid scheduling data.' });
-        return;
-      }
-
-      next(error);
-    }
+    const scheduledContent = await scheduleContent(contentId, req.workspaceId, requestBody.scheduledAt, targets);
+    
+    // Transform to match frontend Content contract (convert ObjectIds to strings)
+    res.status(200).json({
+      id: scheduledContent._id.toString(),
+      workspace: scheduledContent.workspace.toString(),
+      createdBy: scheduledContent.createdBy.toString(),
+      caption: scheduledContent.caption,
+      status: scheduledContent.status,
+      scheduledAt: scheduledContent.scheduledAt?.toISOString(),
+      createdAt: scheduledContent.createdAt.toISOString(),
+      updatedAt: scheduledContent.updatedAt.toISOString(),
+    });
   } catch (error) {
     next(error);
   }

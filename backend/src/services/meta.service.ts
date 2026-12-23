@@ -17,11 +17,14 @@ const META_AUTH_HOST = 'https://www.facebook.com';
 const META_GRAPH_HOST = 'https://graph.facebook.com';
 const META_STATE_TTL_SECONDS = 10 * 60;
 
+export type MetaOAuthPurpose = 'social' | 'ads';
+
 export interface MetaOAuthState {
   userId: string;
   workspaceId: string;
   nonce: string;
   expiresAt: number;
+  purpose: MetaOAuthPurpose;
 }
 
 export interface MetaUserToken {
@@ -104,7 +107,11 @@ function hashState(state: string): string {
   return createHash('sha256').update(state).digest('hex');
 }
 
-export async function createMetaOAuthState(userId: string, workspaceId: string): Promise<string> {
+export async function createMetaOAuthState(
+  userId: string,
+  workspaceId: string,
+  purpose: MetaOAuthPurpose = 'social'
+): Promise<string> {
   if (!Types.ObjectId.isValid(userId) || !Types.ObjectId.isValid(workspaceId)) {
     throw createServiceError('Invalid OAuth state ownership context.', 400);
   }
@@ -114,6 +121,7 @@ export async function createMetaOAuthState(userId: string, workspaceId: string):
     workspaceId,
     nonce: randomBytes(32).toString('base64url'),
     expiresAt: Math.floor(Date.now() / 1000) + META_STATE_TTL_SECONDS,
+    purpose,
   };
   const payload = Buffer.from(JSON.stringify(state), 'utf8').toString('base64url');
   const signedState = `${payload}.${signStatePayload(payload)}`;
@@ -147,12 +155,14 @@ export async function verifyMetaOAuthState(state: string): Promise<MetaOAuthStat
   }
 
   try {
-    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as MetaOAuthState;
+      const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as MetaOAuthState;
+    const purpose = parsed.purpose ?? 'social';
     if (
       typeof parsed.userId !== 'string' ||
       typeof parsed.workspaceId !== 'string' ||
       typeof parsed.nonce !== 'string' ||
       typeof parsed.expiresAt !== 'number' ||
+      !['social', 'ads'].includes(purpose) ||
       parsed.expiresAt <= Math.floor(Date.now() / 1000)
     ) {
       throw new Error('Invalid or expired state.');
@@ -178,7 +188,7 @@ export async function verifyMetaOAuthState(state: string): Promise<MetaOAuthStat
       throw new Error('OAuth state ownership mismatch.');
     }
 
-    return parsed;
+    return { ...parsed, purpose };
   } catch {
     throw createServiceError('Invalid or expired Meta OAuth state.', 400);
   }

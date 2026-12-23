@@ -7,7 +7,8 @@ export interface IUser{
   firstName: string;
   lastName: string;
   status:  "active" | "suspended";
-    
+  emailVerified: boolean;
+  emailVerifiedAt: Date | null;
 }
 
 
@@ -43,6 +44,15 @@ const userSchema = new Schema<IUser>(
       type: String,
       enum: ['active', 'suspended'],
       default: 'active'
+    },
+    emailVerified: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    emailVerifiedAt: {
+      type: Date,
+      default: null,
     },
 },
     { timestamps: true }

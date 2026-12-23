@@ -3,7 +3,7 @@ import { afterEach, test } from 'node:test';
 import { Types } from 'mongoose';
 import { selectMetaAccountController } from '../controllers/meta-account.controller';
 import { metaCallbackController } from '../controllers/meta-callback.controller';
-import { connectMetaController } from '../controllers/meta-connect.controller';
+import { connectMetaAdsController, connectMetaController } from '../controllers/meta-connect.controller';
 import { disconnectMetaAccountController } from '../controllers/meta-disconnect.controller';
 import { getMetaConnectionStatusController } from '../controllers/meta-status.controller';
 import { MetaOAuthConnection } from '../models/MetaOAuthConnection';
@@ -59,6 +59,53 @@ test('builds a code-based Meta authorization URL with exact redirect and scopes'
   assert.equal(url.searchParams.get('redirect_uri'), process.env.META_OAUTH_REDIRECT_URI);
   assert.equal(url.searchParams.get('scope'), 'pages_show_list,instagram_basic');
   assert.ok(url.searchParams.get('client_id'));
+});
+
+test('builds a dedicated Meta ads authorization URL with ads_read scope', () => {
+  const state = 'ads-state';
+  const url = new URL(metaService.buildMetaAuthorizationUrl(state, ['ads_read']));
+
+  assert.equal(url.searchParams.get('scope'), 'ads_read');
+  assert.equal(url.searchParams.get('state'), state);
+  assert.equal(url.searchParams.get('response_type'), 'code');
+});
+
+test('initiates a dedicated Meta ads OAuth flow from authenticated workspace context', async () => {
+  let receivedUserId: string | undefined;
+  let receivedWorkspaceId: string | undefined;
+  let responseStatus: number | undefined;
+  let responseBody: any;
+
+  (metaService as any).createMetaOAuthState = async (requestedUserId: string, requestedWorkspaceId: string) => {
+    receivedUserId = requestedUserId;
+    receivedWorkspaceId = requestedWorkspaceId;
+    return 'ads-signed-state';
+  };
+  (metaService as any).buildMetaAuthorizationUrl = (state: string, permissions: string[]) => {
+    return `https://example.test/oauth?state=${state}&scope=${permissions.join(',')}`;
+  };
+
+  const response = {
+    status(statusCode: number) {
+      responseStatus = statusCode;
+      return {
+        json: (body: unknown) => {
+          responseBody = body;
+        }
+      };
+    },
+  };
+
+  await connectMetaAdsController(
+    { userId, workspaceId } as any,
+    response as any,
+    () => undefined
+  );
+
+  assert.equal(receivedUserId, userId);
+  assert.equal(receivedWorkspaceId, workspaceId);
+  assert.equal(responseStatus, 200);
+  assert.deepEqual(responseBody, { url: 'https://example.test/oauth?state=ads-signed-state&scope=ads_read' });
 });
 
 test('persists OAuth state with authenticated user and workspace ownership', async () => {

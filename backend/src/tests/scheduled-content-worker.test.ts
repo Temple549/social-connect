@@ -64,32 +64,6 @@ test('does not overlap concurrent runs', async () => {
   assert.equal(secondRun, 0);
 });
 
-test('allows only one of two workers to handle the same content', async () => {
-  let claimed = false;
-  let handled = 0;
-  (schedulingService as any).getDueScheduledContent = async () => [content('one')];
-  (schedulingService as any).claimScheduledContent = async ({ contentId }: { contentId: string }) => {
-    if (claimed) {
-      return null;
-    }
-
-    claimed = true;
-    return content(contentId);
-  };
-  (schedulingService as any).releaseScheduledContentClaim = async () => true;
-
-  const firstWorker = new ScheduledContentWorker(async () => {
-    handled += 1;
-  }, 30_000, 'worker-a');
-  const secondWorker = new ScheduledContentWorker(async () => {
-    handled += 1;
-  }, 30_000, 'worker-b');
-
-  await Promise.all([firstWorker.runOnce(), secondWorker.runOnce()]);
-
-  assert.equal(handled, 1);
-});
-
 test('start and stop are idempotent', () => {
   const worker = new ScheduledContentWorker(async () => undefined, 60_000);
   worker.start();

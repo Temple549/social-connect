@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import { Content } from '../models/Content';
 import { Media } from '../models/Media';
 import { deleteMediaAsset } from './cloudinary.service';
+import { NotFoundError, ExternalServiceError } from '../errors';
 
 export interface CreateMediaInput {
   contentId: Types.ObjectId;
@@ -42,10 +43,7 @@ export async function deleteMedia(
   });
 
   if (!media) {
-    throw Object.assign(
-      new Error('Media not found for this content and workspace.'),
-      { status: 404 }
-    );
+    throw new NotFoundError('Media not found for this content and workspace.', 'Media');
   }
 
   await deleteMediaAsset(media.publicId, media.type);
@@ -58,12 +56,11 @@ export async function deleteMedia(
     });
 
     if (deleteResult.deletedCount !== 1) {
-      throw new Error('Media document was not deleted from MongoDB.');
+      throw new ExternalServiceError('Media document was not deleted from MongoDB.');
     }
   } catch (error) {
-    throw new Error(
-      'Cloudinary asset was deleted, but the Media document could not be deleted from MongoDB.',
-      { cause: error }
+    throw new ExternalServiceError(
+      'Cloudinary asset was deleted, but the Media document could not be deleted from MongoDB.'
     );
   }
 }
@@ -78,10 +75,7 @@ export async function getMediaByContent(
   });
 
   if (!content) {
-    throw Object.assign(
-      new Error('Content not found or does not belong to this workspace.'),
-      { status: 404 }
-    );
+    throw new NotFoundError('Content not found or does not belong to this workspace.', 'Content');
   }
 
   const mediaDocuments = await Media.find({
@@ -123,7 +117,7 @@ export async function createMedia(input: CreateMediaInput): Promise<MediaResult>
   });
 
   if (!content) {
-    throw new Error('Content not found or does not belong to this workspace.');
+    throw new NotFoundError('Content not found or does not belong to this workspace.', 'Content');
   }
 
   // Create the Media document

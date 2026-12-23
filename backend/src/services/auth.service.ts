@@ -4,6 +4,14 @@ import mongoose, { Types } from 'mongoose';
 import { User } from '../models/User';
 import { Workspace } from '../models/Workspace';
 import env from '../config/env';
+import {
+  ConflictError,
+  AuthenticationError,
+  AuthorizationError,
+  NotFoundError,
+} from '../errors';
+import { log } from '../config/logger';
+import { sendVerificationEmail } from './email-verification.service';
 
 export interface RegisterInput {
   email: string;
@@ -36,15 +44,18 @@ export interface AuthResult {
 
 const SALT_ROUNDS = 12;
 
-function createAuthError(message: string, status: number): Error & { status: number } {
-  return Object.assign(new Error(message), { status });
+export async function hashPassword(password: string): Promise<string> {
+  return bcrypt.hash(password, SALT_ROUNDS);
 }
 
 function generateAccessToken(userId: Types.ObjectId): string {
   return jwt.sign(
     { sub: userId.toString() },
     env.JWT_ACCESS_SECRET,
-    { expiresIn: env.JWT_ACCESS_EXPIRES_IN }
+    { 
+      expiresIn: env.JWT_ACCESS_EXPIRES_IN,
+      algorithm: 'HS256'
+    }
   );
 }
 
@@ -52,13 +63,13 @@ export async function register(input: RegisterInput): Promise<AuthResult> {
   const normalizedEmail = input.email.trim().toLowerCase();
 
   // Hash the password
-  const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
+  const passwordHash = await hashPassword(input.password);
 
   const { user, workspace } = await mongoose.connection.transaction(async (session) => {
     // Check for an existing account and create both documents in one transaction.
     const existing = await User.findOne({ email: normalizedEmail }).session(session);
     if (existing) {
-      throw new Error('An account with that email already exists.');
+      throw new ConflictError('An account with that email already exists.');
     }
 
     const [user] = await User.create([{
@@ -78,6 +89,9 @@ export async function register(input: RegisterInput): Promise<AuthResult> {
 
   // Sign a JWT — only the user ID goes in; nothing sensitive
   const accessToken = generateAccessToken(user._id);
+
+  // Send verification email (don't await - don't block registration)
+  void sendVerificationEmail(user._id, user.email);
 
   return {
     accessToken,
@@ -104,14 +118,14 @@ export async function login(input: LoginInput): Promise<AuthResult> {
   
   // User not found or password hash missing/invalid - return same error for both
   if (!user) {
-    throw createAuthError('Invalid email or password.', 401);
+    throw new AuthenticationError('Invalid email or password.');
   }
 
   // Verify password hash exists and is a non-empty string before calling bcrypt
   if (!user.password || typeof user.password !== 'string' || user.password.trim() === '') {
     // Account exists but has no usable password hash
     // Return generic auth error - don't expose internal state
-    throw createAuthError('Invalid email or password.', 401);
+    throw new AuthenticationError('Invalid email or password.');
   }
 
   // Safe to call bcrypt.compare now - both arguments are valid strings
@@ -121,25 +135,28 @@ export async function login(input: LoginInput): Promise<AuthResult> {
   } catch (bcryptError) {
     // Malformed hash or other bcrypt error - treat as invalid credentials
     // Log for debugging but don't expose to client
-    console.error('bcrypt comparison failed:', bcryptError instanceof Error ? bcryptError.message : 'Unknown error');
-    throw createAuthError('Invalid email or password.', 401);
+    log.warn('bcrypt comparison failed', { 
+      error: bcryptError instanceof Error ? bcryptError.message : 'Unknown error',
+      userId: user._id.toString()
+    });
+    throw new AuthenticationError('Invalid email or password.');
   }
 
   if (!isPasswordValid) {
-    throw createAuthError('Invalid email or password.', 401);
+    throw new AuthenticationError('Invalid email or password.');
   }
 
   if (user.status !== 'active') {
-    throw createAuthError('This account is not active.', 403);
+    throw new AuthorizationError('This account is not active.');
   }
 
   const workspace = await Workspace.findOne({ owner: user._id });
   if (!workspace) {
-    throw createAuthError('No workspace found for this account.', 404);
+    throw new NotFoundError('No workspace found for this account.');
   }
 
   if (workspace.status !== 'active') {
-    throw createAuthError('This workspace is not active.', 403);
+    throw new AuthorizationError('This workspace is not active.');
   }
 
   const accessToken = generateAccessToken(user._id);

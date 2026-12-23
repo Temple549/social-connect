@@ -2,6 +2,8 @@ import { Types } from 'mongoose';
 import { Content, IContent } from '../models/Content';
 import { SocialAccount } from '../models/SocialAccount';
 import { PublicationService } from './PublicationService';
+import { NotFoundError, ConflictError, ValidationError } from '../errors';
+import { scheduleContentPublication } from '../queues/scheduled-publishing.queue';
 
 export interface CreateContentInput {
   caption?: string;
@@ -114,24 +116,20 @@ export async function scheduleContent(
   }).exec();
 
   if (!content) {
-    const error = new Error('Content not found in this workspace.') as Error & { status?: number };
-    error.status = 404;
-    throw error;
+    throw new NotFoundError('Content not found in this workspace.', 'Content');
   }
 
   if (content.status !== 'draft') {
-    const error = new Error('Content must be a draft before scheduling.') as Error & { status?: number };
-    error.status = 409;
-    throw error;
+    throw new ConflictError('Content must be a draft before scheduling.');
   }
 
   if (targets.length < 1 || targets.length > 2) {
-    throw Object.assign(new Error('At least one and at most two publication targets are required.'), { status: 400 });
+    throw new ValidationError('At least one and at most two publication targets are required.');
   }
 
   const uniquePlatforms = new Set(targets.map((target) => target.platform));
   if (uniquePlatforms.size !== targets.length) {
-    throw Object.assign(new Error('Only one target per platform is allowed.'), { status: 400 });
+    throw new ValidationError('Only one target per platform is allowed.');
   }
 
   const accounts = await SocialAccount.find({
@@ -143,22 +141,18 @@ export async function scheduleContent(
   for (const target of targets) {
     const account = accounts.find((candidate) => candidate._id.equals(target.socialAccountId));
     if (!account || account.platform !== target.platform) {
-      throw Object.assign(new Error('Every publication target must be a connected account in this workspace.'), { status: 400 });
+      throw new ValidationError('Every publication target must be a connected account in this workspace.');
     }
   }
 
   const parsedDate = typeof scheduledAt === 'string' ? new Date(scheduledAt) : scheduledAt;
 
   if (!(parsedDate instanceof Date) || Number.isNaN(parsedDate.getTime())) {
-    const error = new Error('Scheduled time must be a valid ISO 8601 date.') as Error & { status?: number };
-    error.status = 400;
-    throw error;
+    throw new ValidationError('Scheduled time must be a valid ISO 8601 date.');
   }
 
   if (parsedDate.getTime() <= Date.now()) {
-    const error = new Error('Scheduled time must be in the future.') as Error & { status?: number };
-    error.status = 400;
-    throw error;
+    throw new ValidationError('Scheduled time must be in the future.');
   }
 
   for (const target of targets) {
@@ -173,6 +167,13 @@ export async function scheduleContent(
   content.status = 'scheduled';
   content.scheduledAt = parsedDate;
   await content.save();
+
+  // Schedule the publishing job in BullMQ
+  await scheduleContentPublication({
+    contentId: content._id.toString(),
+    workspaceId,
+    scheduledFor: parsedDate,
+  });
 
   return content;
 }
