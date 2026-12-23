@@ -13,6 +13,7 @@ import { AdAccount } from '../models/AdAccount';
 import { MetaOAuthConnection } from '../models/MetaOAuthConnection';
 import { MetaOAuthState as MetaOAuthStateModel } from '../models/MetaOAuthState';
 import { ISocialAccount, SocialAccount } from '../models/SocialAccount';
+import { signRequest } from './meta-signature';
 import { describeAccess, MetaGrant, permissionsFor } from './meta-permissions';
 import type { Capabilities } from '../contracts';
 
@@ -258,15 +259,6 @@ export function buildMetaAuthorizationUrl(
     ...(options.rerequest ? { auth_type: 'rerequest' } : {}),
   }).toString();
   return url.toString();
-}
-
-/**
- * Prove to Meta that a call comes from our server, not from someone with a stolen token.
- * The optional appsecret_time is left out: Meta refuses it when our clock is even seconds ahead.
- */
-function signRequest(url: URL, accessToken: string): void {
-  const proof = createHmac('sha256', env.META_APP_SECRET).update(accessToken).digest('hex');
-  url.searchParams.set('appsecret_proof', proof);
 }
 
 async function getMetaJson<T>(url: URL, accessToken?: string): Promise<T> {

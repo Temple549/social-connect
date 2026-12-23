@@ -7,9 +7,9 @@ import { scheduleFacebookInsightsSync, scheduleInstagramInsightsSync } from '../
 import { scheduleCommentsForNewPublication } from '../queues/comment-sync.queue';
 import { within } from '../utils/within';
 import { publishFacebookContent, reconcileFacebookPublication } from './facebook.service';
-import { publishInstagramContent, reconcileInstagramPublication } from './instagram.service';
+import { getInstagramPermalink, publishInstagramContent, reconcileInstagramPublication } from './instagram.service';
 import { ClaimedPublication, PublicationService, StoredPublication } from './PublicationService';
-import type { PublishHooks, ReconcileResult } from './publishing/provider';
+import { accessTokenFor, type PublishHooks, type ReconcileResult } from './publishing/provider';
 import { PublishError } from './publishing/publish-error';
 
 export type RunResult =
@@ -73,6 +73,25 @@ async function saveSuccess(claim: ClaimedPublication, platformPostId: string | n
       if (attempt === 3) throw error;
       await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
     }
+  }
+}
+
+/** Save the link to an Instagram post. The post is already public, so failing here only means no link. */
+async function saveLink(claim: ClaimedPublication): Promise<void> {
+  if (claim.platform !== 'instagram') return;
+  try {
+    const published = await Publication.findOne({ _id: claim._id, operationId: claim.operationId, status: 'published' })
+      .select('platformPostId')
+      .lean();
+    if (!published?.platformPostId) return;
+    const accessToken = await accessTokenFor(claim.socialAccount, claim.workspace);
+    const permalink = await getInstagramPermalink(published.platformPostId, accessToken);
+    if (permalink) await Publication.updateOne({ _id: claim._id, status: 'published' }, { $set: { permalink } });
+  } catch (error) {
+    log.warn('Could not get the link to a published post', {
+      ...describe(claim),
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
   }
 }
 
@@ -212,7 +231,7 @@ export async function runPublication(reference: PublicationReference): Promise<R
     }
 
     await PublicationService.syncContentStatus(claim.content, claim.workspace);
-    if (result === 'published') await scheduleFollowUps(claim);
+    if (result === 'published') await Promise.all([scheduleFollowUps(claim), saveLink(claim)]);
     log.info('Publishing attempt finished', { ...describe(claim), result });
     return result;
   } finally {
@@ -230,6 +249,7 @@ async function askProvider(claim: ClaimedPublication): Promise<ReconcileResult> 
       submittedAt: claim.submittedAt!,
       submittedText: claim.submittedText ?? '',
       containerId: claim.providerContainerId,
+      lastCheck: (claim.reconcileAttempts ?? 0) >= publishingConfig.reconcileDelaysMs.length,
     });
   } catch (error) {
     log.warn('Could not check a publishing outcome', {
@@ -286,7 +306,7 @@ export async function reconcilePublication(publicationId: Types.ObjectId): Promi
     }
 
     await PublicationService.syncContentStatus(claim.content, claim.workspace);
-    if (result === 'published') await scheduleFollowUps(claim);
+    if (result === 'published') await Promise.all([scheduleFollowUps(claim), saveLink(claim)]);
     log.info('Publishing outcome checked', { ...describe(claim), result });
     return result;
   } finally {

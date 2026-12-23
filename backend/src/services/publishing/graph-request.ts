@@ -1,6 +1,7 @@
 import env from '../../config/env';
 import { log } from '../../config/logger';
 import { publishingConfig } from '../../config/publishing';
+import { signRequest } from '../meta-signature';
 import { classifyMetaResponse, classifyNetworkError } from './classify-error';
 import { PublishStage, unclearOutcome, PublishError } from './publish-error';
 
@@ -18,8 +19,10 @@ export async function graphRequest(input: {
   const { stage, method, path, accessToken, fields } = input;
   let response: Response;
   let text: string;
+  const url = new URL(`${GRAPH_HOST}/${env.META_API_VERSION}${path}`);
+  signRequest(url, accessToken);
   try {
-    response = await fetch(`${GRAPH_HOST}/${env.META_API_VERSION}${path}`, {
+    response = await fetch(url, {
       method,
       headers: {
         Authorization: `Bearer ${accessToken}`,

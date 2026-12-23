@@ -14,7 +14,7 @@ const hang = () => new Promise<never>(() => setInterval(() => undefined, 1_000))
 async function main(): Promise<void> {
   Object.assign(publishingConfig, { leaseMs: 1_500, heartbeatMs: 300 });
   global.fetch = (async (_url: unknown, init?: RequestInit) => {
-    const submits = init?.method === 'POST' && String(_url).endsWith('/feed');
+    const submits = init?.method === 'POST' && new URL(String(_url)).pathname.endsWith('/feed');
     if (stage === 'after' ? submits : true) {
       process.send!('hanging');
       return hang();

@@ -1,4 +1,4 @@
-import { Queue, Job, QueueEvents } from 'bullmq';
+import { Queue, Job, Worker } from 'bullmq';
 import { createQueue, createWorker } from './queue-factory';
 import { QUEUE_NAMES, JOB_NAMES } from './queue-names';
 import { log } from '../config/logger';
@@ -19,7 +19,6 @@ export interface DeadLetterJobData {
 }
 
 let deadLetterQueue: Queue<DeadLetterJobData>;
-let queueEventsMap = new Map<string, QueueEvents>();
 
 /**
  * Initialize the dead letter queue
@@ -124,13 +123,8 @@ export async function retryDeadLetterJob(
 
     const data = job.data;
 
-    // Get the original queue
-    const { getQueue } = await import('./queue-factory.js');
-    const originalQueue = getQueue(data.originalQueue);
-
-    if (!originalQueue) {
-      return { success: false, error: `Original queue '${data.originalQueue}' not found` };
-    }
+    // Workers do not register their queue, so it may not exist in this process yet
+    const originalQueue = createQueue(data.originalQueue);
 
     // Re-add the job to the original queue
     const newJob = await originalQueue.add(data.originalJobName, data.originalJobData, {
@@ -224,71 +218,29 @@ export async function getDeadLetterStats(workspaceId: string): Promise<{
 }
 
 /**
- * Setup event listeners for all queues to automatically move failed jobs to DLQ
+ * Keep the jobs of a worker that failed for good, so they can be seen and retried.
+ * Publishing is not included: MongoDB records its failures, and recovery replaces its jobs.
  */
-export async function setupDeadLetterQueueListeners(queueNames: string[]): Promise<void> {
-  const { getRedisConnectionConfig } = await import('../config/redis.js');
-  
-  for (const queueName of queueNames) {
-    // Skip the dead letter queue itself
-    if (queueName === QUEUE_NAMES.DEAD_LETTER) {
-      continue;
-    }
-
-    const queueEvents = new QueueEvents(queueName, {
-      connection: getRedisConnectionConfig(),
+export function captureFailedJobs(worker: Worker): void {
+  worker.on('failed', (job, error) => {
+    // Without an end time, another attempt is still planned.
+    if (!job?.finishedOn) return;
+    addToDeadLetterQueue({
+      originalQueue: worker.name,
+      originalJobId: job.id!,
+      originalJobName: job.name,
+      originalJobData: job.data,
+      failureReason: error.message,
+      attemptsMade: job.attemptsMade,
+      stackTrace: job.stacktrace?.join('\n'),
+    }).catch((captureError: unknown) => {
+      log.error('Failed to move job to dead letter queue', {
+        queueName: worker.name,
+        jobId: job.id,
+        error: captureError instanceof Error ? captureError.message : 'Unknown error',
+      });
     });
-
-    queueEvents.on('failed', async ({ jobId, failedReason }) => {
-      try {
-        const { getQueue } = await import('./queue-factory.js');
-        const queue = getQueue(queueName);
-
-        if (!queue) {
-          return;
-        }
-
-        const job = await queue.getJob(jobId);
-
-        if (!job) {
-          return;
-        }
-
-        // Only move to DLQ if all retry attempts are exhausted
-        if (job.attemptsMade >= (job.opts.attempts || 3)) {
-          await addToDeadLetterQueue({
-            originalQueue: queueName,
-            originalJobId: jobId,
-            originalJobName: job.name || 'unknown',
-            originalJobData: job.data,
-            failureReason: failedReason,
-            attemptsMade: job.attemptsMade,
-            stackTrace: job.stacktrace?.join('\n'),
-          });
-        }
-      } catch (error) {
-        log.error('Failed to move job to dead letter queue', {
-          queueName,
-          jobId,
-          error: error instanceof Error ? error.message : 'Unknown error',
-        });
-      }
-    });
-
-    queueEventsMap.set(queueName, queueEvents);
-    log.info('Dead letter queue listener setup for queue', { queueName });
-  }
-}
-
-/**
- * Close all dead letter queue event listeners
- */
-export async function closeDeadLetterQueueListeners(): Promise<void> {
-  for (const [queueName, queueEvents] of queueEventsMap.entries()) {
-    await queueEvents.close();
-    log.info('Dead letter queue listener closed', { queueName });
-  }
-  queueEventsMap.clear();
+  });
 }
 
 /**

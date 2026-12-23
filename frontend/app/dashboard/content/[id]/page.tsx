@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { deleteContent, getContent, updateContent } from '@/lib/api/content';
+import { deleteContent, getContent, unscheduleContent, updateContent } from '@/lib/api/content';
 import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
@@ -65,6 +65,18 @@ export default function ContentDetailPage() {
     },
     onError: (error: Error) => {
       setServerError(error.message);
+    },
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: () => unscheduleContent(contentId),
+    onError: (error: Error) => {
+      setServerError(error.message);
+    },
+    // Also after a refusal: it usually means the post has just started publishing
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['content'] });
+      queryClient.invalidateQueries({ queryKey: ['publications', contentId] });
     },
   });
 
@@ -135,6 +147,20 @@ export default function ContentDetailPage() {
             {scheduleLabel && (
               <Button size="sm" onClick={() => setShowScheduleModal(true)}>
                 {scheduleLabel}
+              </Button>
+            )}
+            {(content.status === 'scheduled' || content.status === 'queued') && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setServerError(null);
+                  cancelMutation.mutate();
+                }}
+                isLoading={cancelMutation.isPending}
+                disabled={cancelMutation.isPending}
+              >
+                {content.status === 'scheduled' ? 'Cancel schedule' : 'Cancel publishing'}
               </Button>
             )}
             {(canEdit || content.status === 'scheduled') && (

@@ -74,11 +74,11 @@ test('creates, polls, and publishes one JPEG Instagram container', async () => {
   const publishBody = new URLSearchParams(requests[2].init?.body as URLSearchParams);
 
   assert.equal(result.platformPostId, 'ig-media-1');
-  assert.match(requests[0].url, /\/ig-1\/media$/);
+  assert.match(requests[0].url, /\/ig-1\/media\?appsecret_proof=[0-9a-f]{64}$/);
   assert.equal(createBody.get('image_url'), 'https://cdn.example/photo.jpg');
   assert.equal(createBody.get('caption'), 'Hello Instagram');
-  assert.match(requests[1].url, /\/container-1\?fields=status_code$/);
-  assert.match(requests[2].url, /\/ig-1\/media_publish$/);
+  assert.match(requests[1].url, /\/container-1\?fields=status_code&appsecret_proof=[0-9a-f]{64}$/);
+  assert.match(requests[2].url, /\/ig-1\/media_publish\?appsecret_proof=[0-9a-f]{64}$/);
   assert.equal(publishBody.get('creation_id'), 'container-1');
   assert.equal(requests.some((request) => request.url.includes('server-only-token')), false);
   assert.equal(requests.some((request) => String(request.init?.body).includes('server-only-token')), false);

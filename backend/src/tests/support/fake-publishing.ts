@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto';
+
 export interface SentPost {
   id: string;
   text: string;
@@ -19,6 +21,7 @@ export class FakePublishing {
    */
   submitReplies: Array<{ reply: Reply; takesEffect: boolean }> = [];
   feedUnavailable = false;
+  permalink?: string = 'https://www.instagram.com/p/AbC123/';
   private nextId = 1;
   private readonly realFetch = global.fetch;
 
@@ -45,6 +48,9 @@ export class FakePublishing {
       const path = url.pathname.replace(/^\/v[\d.]+/, '');
       const method = init?.method ?? 'GET';
       this.calls.push(`${method} ${path}`);
+      const token = new Headers(init?.headers).get('Authorization')?.replace('Bearer ', '') ?? '';
+      const proof = createHmac('sha256', process.env.META_APP_SECRET!).update(token).digest('hex');
+      if (url.searchParams.get('appsecret_proof') !== proof) return FakePublishing.error(400, 100);
       const reply = method === 'POST' ? this.post(path, new URLSearchParams(String(init?.body))) : this.get(path);
       if (reply instanceof Error) throw reply;
       return reply;
@@ -59,6 +65,7 @@ export class FakePublishing {
     Object.assign(this, {
       facebookPosts: [], instagramPosts: [], containers: new Map(), calls: [],
       newContainerStatus: 'FINISHED', submitReplies: [], feedUnavailable: false,
+      permalink: 'https://www.instagram.com/p/AbC123/',
     });
   }
 
@@ -97,6 +104,9 @@ export class FakePublishing {
   private get(path: string): Reply {
     const container = this.containers.get(path.slice(1));
     if (container) return this.json({ status_code: container.status });
+    if (this.instagramPosts.some(({ id }) => path === `/${id}`)) {
+      return this.permalink ? this.json({ permalink: this.permalink }) : FakePublishing.error(500, 2);
+    }
     if (path.endsWith('/feed')) {
       return this.feedUnavailable
         ? FakePublishing.error(500, 2)

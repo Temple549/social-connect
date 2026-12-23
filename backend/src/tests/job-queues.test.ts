@@ -17,6 +17,8 @@ import {
 } from '../queues/comment-sync.queue';
 import {
   addToDeadLetterQueue,
+  captureFailedJobs,
+  getDeadLetterJobs,
   getDeadLetterStats,
   retryDeadLetterJob,
   initDeadLetterQueue,
@@ -121,7 +123,6 @@ describe('Job Queue System', () => {
 
   test('should retry job from dead letter queue', async () => {
     initDeadLetterQueue();
-    createQueue('test-queue');
 
     const dlqJobId = await addToDeadLetterQueue({
       originalQueue: 'test-queue',
@@ -135,6 +136,36 @@ describe('Job Queue System', () => {
     const result = await retryDeadLetterJob(dlqJobId, 'dlq-workspace');
     assert.ok(result.success, 'Job should be retried successfully');
     assert.ok(result.newJobId, 'New job ID should be returned');
+  });
+
+  test('keeps a job that failed for good, once, and can run it again', async () => {
+    const workspaceId = `dlq-${new Types.ObjectId()}`;
+    let runs = 0;
+    captureFailedJobs(
+      createWorker('capture-test-queue', async () => {
+        runs += 1;
+        if (runs <= 2) throw new Error('Still broken');
+      })
+    );
+    await createQueue('capture-test-queue').add('sync', { workspaceId }, { attempts: 2, backoff: { type: 'fixed', delay: 500 } });
+    const captured = () => getDeadLetterJobs({ workspaceId });
+    const until = async (check: () => Promise<boolean> | boolean, what: string) => {
+      for (const end = Date.now() + 5_000; !(await check()); ) {
+        assert.ok(Date.now() < end, `Timed out waiting: ${what}`);
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    };
+
+    await until(() => runs === 1, 'first attempt');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    assert.equal((await captured()).length, 0, 'another attempt is still planned');
+    await until(async () => (await captured()).length === 1, 'capture');
+    const [job] = await captured();
+    assert.deepEqual([job.data.failureReason, job.data.attemptsMade], ['Still broken', 2]);
+
+    assert.equal((await retryDeadLetterJob(job.id!, workspaceId)).success, true);
+    await until(() => runs === 3, 'retry');
+    assert.equal((await captured()).length, 0);
   });
 
   test('should get queue metrics', async () => {

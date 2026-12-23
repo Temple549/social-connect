@@ -164,6 +164,28 @@ test('a photo post is recorded under its post ID, not its photo ID', async () =>
   assert.equal((await publicationOf(id)).platformPostId, meta.facebookPosts[0].id);
 });
 
+test('a published post links to the platform, or to nothing when the link is unknown', async () => {
+  const linkOf = async (publication: StoredPublication) => {
+    const { body } = await call('listPublications', { token: owner.token, params: { contentId: publication.content.toString() } });
+    return body.data[0].platformUrl;
+  };
+  const facebook = await queued('Link');
+  assert.equal(await linkOf(facebook), null);
+  await run(facebook);
+  assert.equal(await linkOf(facebook), `https://www.facebook.com/${meta.facebookPosts[0].id}`);
+
+  const instagram = await queued('Link', 'instagram');
+  await run(instagram);
+  assert.equal(await linkOf(instagram), 'https://www.instagram.com/p/AbC123/');
+
+  for (const permalink of [undefined, 'javascript:alert(1)']) {
+    meta.permalink = permalink;
+    const unknown = await queued('No link', 'instagram');
+    assert.equal(await run(unknown), 'published');
+    assert.equal(await linkOf(unknown), null);
+  }
+});
+
 test('a failure of follow-up work leaves a successful post successful', async () => {
   const queue = initCommentSyncQueue();
   const realAdd = queue.add;
@@ -289,11 +311,26 @@ test('Instagram settles an unclear answer from the container', async () => {
   meta.submitReplies = [{ reply: FakePublishing.error(500, 2), takesEffect: false }];
   const lost = await queued('Did not go out', 'instagram');
   assert.equal(await run(lost), 'checking');
-  assert.equal(await checkNow(lost), 'retry', 'the container is still unpublished, so sending is safe');
+  assert.equal(await checkNow(lost), 'checking', 'one early answer is not proof');
+  assert.equal(await checkNow(lost), 'checking');
+  assert.equal(await checkNow(lost), 'retry', 'still unpublished at the last check, so sending is safe');
   await makeDue(lost);
   assert.equal(await run(await reload(lost)), 'published');
   assert.equal(meta.instagramPosts.length, 2);
   assert.equal(meta.containers.size, 2, 'the retry used the same container');
+});
+
+test('an Instagram post that appears late is not sent again', async () => {
+  meta.submitReplies = [{ reply: FakePublishing.networkError('UND_ERR_SOCKET'), takesEffect: false }];
+  const slow = await queued('Slow', 'instagram');
+  assert.equal(await run(slow), 'checking');
+  assert.equal(await checkNow(slow), 'checking');
+
+  // It is public, although the container still says FINISHED
+  meta.instagramPosts.push({ id: 'late_post', text: 'Slow', createdAt: new Date() });
+  assert.equal(await checkNow(slow), 'published');
+  assert.equal((await reload(slow)).platformPostId, 'late_post');
+  assert.equal(meta.submissions, 1);
 });
 
 // --- Crashes and leases -----------------------------------------------------
@@ -498,6 +535,60 @@ test('a scheduled post can move to another time', async () => {
   const mine = jobs.filter((job) => job.data.contentId === id).map((job) => job.data.operationId);
   assert.deepEqual(mine, [second.operationId], 'only the new job is left');
   assert.equal(await run(first), 'skipped');
+});
+
+const unschedule = (id: string, token = owner.token) => call('unscheduleContent', { token, params: { id } });
+
+test('a scheduled post can return to draft, and then nothing is sent', async () => {
+  const id = await draft('Not yet');
+  assert.equal((await unschedule(id)).status, 409, 'a draft has nothing to cancel');
+  await schedule(id, ['facebook'], new Date(Date.now() + HOUR).toISOString());
+  const publication = await publicationOf(id);
+  assert.equal((await unschedule(id, stranger.token)).status, 404);
+
+  const cancelled = await unschedule(id);
+  assert.equal(cancelled.status, 200);
+  assert.deepEqual([cancelled.body.data.status, cancelled.body.data.scheduledAt], ['draft', null]);
+  assert.equal(await run(publication), 'skipped');
+  const jobs = await initScheduledPublishingQueue().getDelayed();
+  assert.ok(!jobs.some((job) => job.data.contentId === id));
+  await recoverPublications();
+  assert.equal(meta.submissions, 0);
+  assert.equal((await schedule(id)).status, 200, 'it can be scheduled again');
+});
+
+test('cancelling stops only what was not sent', async () => {
+  const id = await draft('Half out', true);
+  await schedule(id, ['facebook', 'instagram']);
+  await run(await publicationOf(id));
+  const cancelled = await unschedule(id);
+  assert.equal(cancelled.body.data.status, 'published');
+  assert.equal(await Publication.countDocuments({ content: id }), 1);
+
+  const unclear = await queued('Unclear');
+  meta.submitReplies = [{ reply: FakePublishing.error(500, 2), takesEffect: true }];
+  await run(unclear);
+  assert.equal((await unschedule(unclear.content.toString())).status, 409);
+
+  const both = await draft('One is on its way', true);
+  await schedule(both, ['facebook', 'instagram']);
+  meta.submitReplies = [{ reply: FakePublishing.error(500, 2), takesEffect: true }];
+  assert.equal(await run(await publicationOf(both)), 'checking');
+  assert.equal((await unschedule(both)).body.data.status, 'publishing');
+  assert.equal(await checkNow(await publicationOf(both)), 'published');
+  assert.equal(await Publication.countDocuments({ content: both }), 1);
+  assert.equal(meta.instagramPosts.length, 0);
+});
+
+test('cancelling and publishing at the same moment never does both', async () => {
+  for (let round = 0; round < 8; round += 1) {
+    const publication = await queued(`Race ${round}`);
+    const sentBefore = meta.facebookPosts.length;
+    const [result, cancelled] = await Promise.all([run(publication), unschedule(publication.content.toString())]);
+    const sent = meta.facebookPosts.length - sentBefore;
+    if (cancelled.status === 200) assert.deepEqual([result, sent], ['skipped', 0]);
+    else assert.deepEqual([cancelled.status, result, sent], [409, 'published', 1]);
+  }
 });
 
 test('simultaneous publish requests start one operation', async () => {

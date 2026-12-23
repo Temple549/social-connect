@@ -169,9 +169,9 @@ export function PublicationStatus({ contentId }: PublicationStatusProps) {
                 </div>
               </div>
 
-              {publication.status === 'published' && publication.platformPostId && (
+              {publication.status === 'published' && publication.platformUrl && (
                 <a
-                  href={getPlatformUrl(publication.platform, publication.platformPostId)}
+                  href={publication.platformUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-xs text-blue-600 hover:text-blue-700"
@@ -188,14 +188,4 @@ export function PublicationStatus({ contentId }: PublicationStatusProps) {
       )}
     </div>
   );
-}
-
-function getPlatformUrl(platform: string, postId: string): string {
-  if (platform === 'facebook') {
-    return `https://facebook.com/${postId}`;
-  }
-  if (platform === 'instagram') {
-    return `https://instagram.com/p/${postId}`;
-  }
-  return '#';
 }

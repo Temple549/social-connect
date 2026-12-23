@@ -252,6 +252,51 @@ export async function scheduleContent(
   return content;
 }
 
+/**
+ * Cancel everything that has not been sent. A worker claiming one of the publications at
+ * the same moment conflicts with this transaction, so it is either sent or cancelled.
+ */
+export async function unscheduleContent(contentId: string, workspaceId: string): Promise<IContent> {
+  const workspace = new Types.ObjectId(workspaceId);
+  let content!: IContent;
+  let cancelled: StoredPublication[] = [];
+
+  await mongoose.connection.transaction(async (session) => {
+    const found = await Content.findOne({ _id: contentId, workspace }).session(session);
+    if (!found) {
+      throw new NotFoundError('Content not found in this workspace.', 'Content');
+    }
+    const publications = await Publication.find({ content: found._id, workspace })
+      .session(session)
+      .lean<StoredPublication[]>();
+    cancelled = publications.filter(({ status }) => status === 'pending' || status === 'queued');
+    if (cancelled.length === 0) {
+      throw new ConflictError('Nothing is left to cancel. The post may already be publishing.');
+    }
+
+    const ids = cancelled.map(({ _id }) => _id);
+    await Publication.deleteMany({ _id: { $in: ids }, workspace }, { session });
+    await PublicationAttempt.deleteMany({ publication: { $in: ids }, workspace }, { session });
+
+    const kept = publications.filter((publication) => !cancelled.includes(publication));
+    found.status = contentStatusFrom(kept.map(({ status }) => status));
+    if (kept.length === 0) found.scheduledAt = undefined;
+    await found.save({ session });
+    content = found;
+  });
+
+  // A job that stays behind finds no publication and does nothing.
+  const jobs = await Promise.allSettled(
+    cancelled.map((publication) =>
+      within(publishingConfig.queueTimeoutMs, removePublicationJob(publication), 'Redis')
+    )
+  );
+  if (jobs.some(({ status }) => status === 'rejected')) {
+    log.warn('A cancelled post left a job behind', { contentId, workspaceId });
+  }
+  return content;
+}
+
 const DELETION_OBSTACLES: Partial<Record<PublicationStatus, string>> = {
   publishing: 'This post is being published. Wait for the result before deleting it.',
   needs_review: 'First confirm whether this post was published.',

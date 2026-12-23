@@ -7,6 +7,7 @@ import {
   getContentsController,
   getContentController,
   scheduleContentController,
+  unscheduleContentController,
   updateContentController,
 } from '../controllers/content.controller';
 import { authenticate } from '../middleware/auth.middleware';
@@ -48,6 +49,14 @@ contentRouter.patch(
   requireWorkspace,
   validateRequest(endpoints.scheduleContent),
   scheduleContentController
+);
+
+contentRouter.post(
+  '/:id/unschedule',
+  authenticate,
+  requireWorkspace,
+  validateRequest(endpoints.unscheduleContent),
+  unscheduleContentController
 );
 
 contentRouter.delete(

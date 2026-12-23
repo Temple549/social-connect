@@ -9,6 +9,7 @@ import {
   getContentById,
   getContentsByWorkspace,
   scheduleContent,
+  unscheduleContent,
   updateContentCaption,
 } from '../services/content.service';
 import { respond } from '../utils/respond';
@@ -100,6 +101,19 @@ export async function scheduleContentController(
       }))
     );
     respond(res, endpoints.scheduleContent, { data: toContent(content) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function unscheduleContentController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const content = await unscheduleContent(req.params.id as string, req.workspaceId!);
+    respond(res, endpoints.unscheduleContent, { data: toContent(content) });
   } catch (error) {
     next(error);
   }

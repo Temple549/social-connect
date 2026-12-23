@@ -33,6 +33,7 @@ const clearedOperation = {
   providerContainerId: 1,
   reconcileAttempts: 1,
   platformPostId: 1,
+  permalink: 1,
   publishedAt: 1,
 } as const;
 

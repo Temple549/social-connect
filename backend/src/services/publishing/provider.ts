@@ -33,6 +33,8 @@ export interface ReconcileInput {
   submittedAt: Date;
   submittedText: string;
   containerId?: string;
+  /** No further check is planned, so this answer decides. */
+  lastCheck: boolean;
 }
 
 export type ReconcileResult =

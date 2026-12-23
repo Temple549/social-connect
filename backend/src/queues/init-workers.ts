@@ -1,13 +1,10 @@
 import { getRedisClient, closeRedisConnection } from '../config/redis';
-import { closeAllQueues, getAllQueueNames } from './queue-factory';
+import { closeAllQueues, getWorker } from './queue-factory';
 import { initScheduledPublishingWorker } from './scheduled-publishing.queue';
 import { initAnalyticsSyncWorker } from './analytics-sync.queue';
 import { initCommentSyncWorker } from './comment-sync.queue';
-import { 
-  initDeadLetterWorker, 
-  setupDeadLetterQueueListeners,
-  closeDeadLetterQueueListeners 
-} from './dead-letter.queue';
+import { captureFailedJobs, initDeadLetterWorker } from './dead-letter.queue';
+import { QUEUE_NAMES } from './queue-names';
 import { log } from '../config/logger';
 
 /**
@@ -30,8 +27,9 @@ export async function initializeWorkers(): Promise<void> {
     initCommentSyncWorker();
     initDeadLetterWorker();
 
-    // Setup dead letter queue event listeners for all queues
-    await setupDeadLetterQueueListeners(getAllQueueNames());
+    for (const queueName of [QUEUE_NAMES.ANALYTICS_SYNC, QUEUE_NAMES.COMMENT_SYNC]) {
+      captureFailedJobs(getWorker(queueName)!);
+    }
 
     log.info('All job queue workers initialized successfully', {
       queues: ['scheduled-publishing', 'analytics-sync', 'comment-sync', 'dead-letter'],
@@ -50,9 +48,6 @@ export async function initializeWorkers(): Promise<void> {
 export async function shutdownWorkers(): Promise<void> {
   try {
     log.info('Shutting down job queue workers...');
-
-    // Close dead letter queue event listeners first
-    await closeDeadLetterQueueListeners();
 
     // Close all queues and workers
     await closeAllQueues();

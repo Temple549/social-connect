@@ -8,6 +8,7 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { getMetaAccounts } from '@/lib/api/social-accounts';
 import { getContentPublications, scheduleContent, ScheduleTarget } from '@/lib/api/content';
 import { getToken } from '@/lib/auth/session';
+import type { SocialAccount } from '@/types/api';
 import { format } from 'date-fns';
 
 interface PublishModalProps {
@@ -18,10 +19,19 @@ interface PublishModalProps {
 
 type PublishMode = 'now' | 'schedule';
 
+const PLATFORMS = {
+  facebook: { name: 'Facebook', icon: '📘', checkbox: 'text-blue-600 focus:ring-blue-500' },
+  instagram: { name: 'Instagram', icon: '📷', checkbox: 'text-pink-600 focus:ring-pink-500' },
+} as const;
+
+/** Unknown permissions are allowed: accounts connected before they were recorded still work. */
+const canPublish = (account: SocialAccount) => account.capabilities?.publish !== false;
+
 export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProps) {
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<PublishMode>('now');
-  const [selectedAccounts, setSelectedAccounts] = useState<Record<string, boolean>>({});
+  /** The account chosen for each platform. A post goes to at most one account per platform. */
+  const [selected, setSelected] = useState<Partial<Record<SocialAccount['platform'], string>>>({});
   const [scheduledDate, setScheduledDate] = useState('');
   const [scheduledTime, setScheduledTime] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -69,42 +79,21 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
 
   const connectedAccounts = accounts.filter((acc) => acc.status === 'connected');
   const offered = connectedAccounts.filter((acc) => !published.has(acc.platform));
-  const facebookAccount = offered.find((acc) => acc.platform === 'facebook');
-  const instagramAccount = offered.find((acc) => acc.platform === 'instagram');
 
   const hasConnectedAccounts = offered.length > 0;
 
-  const handleToggleAccount = (accountId: string) => {
-    setSelectedAccounts((prev) => ({
-      ...prev,
-      [accountId]: !prev[accountId],
-    }));
+  const handleToggleAccount = ({ id, platform }: SocialAccount) => {
+    setSelected((prev) => ({ ...prev, [platform]: prev[platform] === id ? undefined : id }));
     setError(null);
   };
 
   const handlePublish = () => {
-    const selectedIds = Object.entries(selectedAccounts)
-      .filter(([, selected]) => selected)
-      .map(([id]) => id);
-
-    if (selectedIds.length === 0) {
-      setError('Please select at least one account to publish to');
-      return;
-    }
-
-    const targets: ScheduleTarget[] = selectedIds
-      .map((id) => {
-        const account = connectedAccounts.find((acc) => acc.id === id);
-        if (!account) return null;
-        return {
-          platform: account.platform,
-          socialAccountId: account.id,
-        };
-      })
-      .filter((t): t is ScheduleTarget => t !== null);
+    const targets: ScheduleTarget[] = offered
+      .filter((account) => selected[account.platform] === account.id)
+      .map(({ id, platform }) => ({ platform, socialAccountId: id }));
 
     if (targets.length === 0) {
-      setError('Invalid account selection');
+      setError('Please select at least one account to publish to');
       return;
     }
 
@@ -235,45 +224,36 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
             Publish to
           </label>
           <div className="space-y-3">
-            {facebookAccount && (
-              <label className="flex items-center p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={!!selectedAccounts[facebookAccount.id]}
-                  onChange={() => handleToggleAccount(facebookAccount.id)}
-                  className="w-4 h-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                />
-                <div className="ml-3 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-2xl">📘</span>
-                    <div>
-                      <p className="text-sm font-medium text-gray-900">Facebook</p>
-                      <p className="text-xs text-gray-500">{facebookAccount.accountName}</p>
-                    </div>
-                  </div>
-                </div>
-              </label>
-            )}
-
-            {instagramAccount && (
-              <label className="flex items-center p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={!!selectedAccounts[instagramAccount.id]}
-                  onChange={() => handleToggleAccount(instagramAccount.id)}
-                  className="w-4 h-4 text-pink-600 focus:ring-pink-500 border-gray-300 rounded"
-                />
-                <div className="ml-3 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-2xl">📷</span>
-                    <div>
-                      <p className="text-sm font-medium text-gray-900">Instagram</p>
-                      <p className="text-xs text-gray-500">{instagramAccount.accountName}</p>
-                    </div>
-                  </div>
-                </div>
-              </label>
-            )}
+            {offered.map((account) => {
+              const platform = PLATFORMS[account.platform];
+              const allowed = canPublish(account);
+              return (
+                <label
+                  key={account.id}
+                  className={`flex items-center p-3 border border-gray-200 rounded-lg ${
+                    allowed ? 'hover:bg-gray-50 cursor-pointer' : 'opacity-60'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected[account.platform] === account.id}
+                    disabled={!allowed}
+                    onChange={() => handleToggleAccount(account)}
+                    className={`w-4 h-4 border-gray-300 rounded ${platform.checkbox}`}
+                  />
+                  <span className="ml-3 text-2xl">{platform.icon}</span>
+                  <span className="ml-2 min-w-0">
+                    <span className="block text-sm font-medium text-gray-900">{platform.name}</span>
+                    <span className="block truncate text-xs text-gray-500">{account.accountName}</span>
+                    {!allowed && (
+                      <span className="block text-xs text-red-600">
+                        Missing permission to publish. Reconnect this account.
+                      </span>
+                    )}
+                  </span>
+                </label>
+              );
+            })}
           </div>
         </div>
 

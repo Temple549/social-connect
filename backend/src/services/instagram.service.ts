@@ -182,7 +182,18 @@ export async function publishInstagramContent(
   return { platformPostId: published.id };
 }
 
-/** Ask Instagram what became of the container. Unlike Facebook, it gives a clear answer. */
+/** The public address of a post. Its ID alone cannot be turned into a link. */
+export async function getInstagramPermalink(platformPostId: string, accessToken: string): Promise<string | null> {
+  const { permalink } = await graphRequest({
+    stage: 'prepare',
+    method: 'GET',
+    path: `/${encodeURIComponent(platformPostId)}?fields=permalink`,
+    accessToken,
+  });
+  return typeof permalink === 'string' && permalink.startsWith('https://www.instagram.com/') ? permalink : null;
+}
+
+/** Ask Instagram what became of the container. Unlike Facebook, it can settle the outcome. */
 export async function reconcileInstagramPublication(input: ReconcileInput): Promise<ReconcileResult> {
   const account = await SocialAccount.findOne({
     _id: input.socialAccountId,
@@ -192,21 +203,33 @@ export async function reconcileInstagramPublication(input: ReconcileInput): Prom
   if (!account || !input.containerId) return { outcome: 'unknown' };
 
   const accessToken = await accessTokenFor(input.socialAccountId, input.workspaceId);
+  // The container does not name the post it became, so look for it among recent posts.
+  const findPost = async () =>
+    findSubmittedPost(
+      'instagram',
+      readPosts(
+        await graphRequest({
+          stage: 'prepare',
+          method: 'GET',
+          path: `/${account.platformAccountId}/media?fields=id,caption,timestamp&limit=25`,
+          accessToken,
+        }),
+        'caption',
+        'timestamp'
+      ),
+      input
+    );
+
   switch (await containerStatus(input.containerId, accessToken)) {
-    case 'PUBLISHED': {
-      // The container does not name the post it became, so find it among recent posts.
-      const platformPostId = await graphRequest({
-        stage: 'prepare',
-        method: 'GET',
-        path: `/${account.platformAccountId}/media?fields=id,caption,timestamp&limit=25`,
-        accessToken,
-      })
-        .then((recent) => findSubmittedPost('instagram', readPosts(recent, 'caption', 'timestamp'), input))
-        .catch(() => null);
-      return { outcome: 'published', platformPostId };
+    case 'PUBLISHED':
+      return { outcome: 'published', platformPostId: await findPost().catch(() => null) };
+    case 'FINISHED': {
+      // "Ready to publish" may only mean that a slow publication does not show yet. If
+      // the list cannot be read, this throws and the outcome stays unknown.
+      const platformPostId = await findPost();
+      if (platformPostId) return { outcome: 'published', platformPostId };
+      return input.lastCheck ? { outcome: 'not_published', canRetry: true } : { outcome: 'unknown' };
     }
-    case 'FINISHED':
-      return { outcome: 'not_published', canRetry: true };
     case 'ERROR':
     case 'EXPIRED':
       return { outcome: 'not_published', canRetry: false };

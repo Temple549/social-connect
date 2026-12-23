@@ -38,6 +38,11 @@ export async function scheduleContent(
   return (await request(endpoints.scheduleContent, { token, params: { id }, body })).data;
 }
 
+/** Cancel what has not been sent. The post becomes a draft unless part of it is already out. */
+export async function unscheduleContent(id: string): Promise<Content> {
+  return (await request(endpoints.unscheduleContent, { token: requireToken(), params: { id } })).data;
+}
+
 export async function deleteContent(id: string): Promise<void> {
   await request(endpoints.deleteContent, { token: requireToken(), params: { id } });
 }

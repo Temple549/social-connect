@@ -27,7 +27,7 @@ const post = (status: Content['status']): Content => ({
 });
 const publication = (changes: Partial<Publication>): Publication => ({
   id: ID.publication, workspace: ID.workspace, content: ID.content, socialAccount: ID.facebook, platform: 'facebook',
-  status: 'pending', attempts: 1, platformPostId: null, publishedAt: null, lastAttemptAt: null, nextAttemptAt: null, error: null, ...dates, ...changes,
+  status: 'pending', attempts: 1, platformPostId: null, platformUrl: null, publishedAt: null, lastAttemptAt: null, nextAttemptAt: null, error: null, ...dates, ...changes,
 });
 const account = (platform: 'facebook' | 'instagram'): SocialAccount => ({
   id: ID[platform], platform, platformAccountId: 'm', accountName: `My ${platform}`, pageId: 'p', status: 'connected',
@@ -67,6 +67,50 @@ describe('A post', () => {
       expect(screen.queryByRole('button', { name: /Edit|Schedule|Reschedule|Delete/ })).toBeNull();
       cleanup();
     }
+  });
+
+  it('that is waiting can be cancelled, and says so when it is too late', async () => {
+    const sent = stubApi({
+      getContent: { data: post('scheduled') }, listPublications: { data: [publication({})] }, listMedia: { data: [] },
+      unscheduleContent: { data: { ...post('draft'), scheduledAt: null } },
+    });
+    renderScreen(<ContentDetailPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel schedule' }));
+    await waitFor(() => expect(sent.some(({ name }) => name === 'unscheduleContent')).toBe(true));
+    cleanup();
+
+    stubApi({ getContent: { data: post('queued') }, listPublications: { data: [publication({ status: 'queued' })] }, listMedia: { data: [] } });
+    renderScreen(<ContentDetailPage />);
+    expect(await screen.findByRole('button', { name: 'Cancel publishing' })).toBeTruthy();
+  });
+
+  it('links to the platform only when the address is known', async () => {
+    const url = 'https://www.instagram.com/p/AbC123/';
+    stubApi({ listPublications: { data: [
+      publication({ status: 'published', platform: 'instagram', platformPostId: '178', platformUrl: url }),
+      publication({ id: ID.other, status: 'published', platformPostId: '179' }),
+    ] } });
+    renderScreen(<PublicationStatus contentId={ID.content} />);
+    const links = await screen.findAllByRole('link', { name: /View Post/ });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([url]);
+  });
+
+  it('goes to one chosen account per platform, and only where publishing is allowed', async () => {
+    const second = { ...account('facebook'), id: ID.other, accountName: 'Second page' };
+    const blocked = { ...account('instagram'), capabilities: { publish: false, comments: true, insights: true } };
+    const sent = stubApi({
+      listSocialAccounts: { data: [account('facebook'), second, blocked] }, listPublications: { data: [] },
+      scheduleContent: { data: post('queued') },
+    });
+    renderScreen(<PublishModal contentId={ID.content} onClose={vi.fn()} onSuccess={vi.fn()} />);
+    await userEvent.click(await screen.findByRole('checkbox', { name: /My facebook/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Second page/ }));
+    expect((screen.getByRole('checkbox', { name: /My facebook/ }) as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByRole('checkbox', { name: /My instagram/ }) as HTMLInputElement).disabled).toBe(true);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Publish Now' }).at(-1)!);
+    await waitFor(() => expect(sent.find(({ name }) => name === 'scheduleContent')?.body).toEqual({
+      scheduledAt: 'now', targets: [{ platform: 'facebook', socialAccountId: ID.other }],
+    }));
   });
 
   it('is rescheduled only where it is not published yet', async () => {

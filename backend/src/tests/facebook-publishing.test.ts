@@ -67,7 +67,7 @@ test('publishes caption-only content to the tenant-owned Page feed', async () =>
   const body = new URLSearchParams(requestedInit?.body as URLSearchParams);
 
   assert.equal(result.platformPostId, 'post-1');
-  assert.match(requestedUrl, /\/page-1\/feed$/);
+  assert.match(requestedUrl, /\/page-1\/feed\?appsecret_proof=[0-9a-f]{64}$/);
   assert.equal(body.get('message'), 'Hello Page');
   assert.equal(body.get('access_token'), 'server-only-token');
   assert.equal(JSON.stringify(result).includes('server-only-token'), false);
@@ -91,7 +91,7 @@ test('publishes one image through the Page photos endpoint', async () => {
 
   const result = await publishFacebookContent({ workspaceId, contentId, socialAccountId: accountId });
 
-  assert.match(requestedUrl, /\/page-1\/photos$/);
+  assert.match(requestedUrl, /\/page-1\/photos\?appsecret_proof=[0-9a-f]{64}$/);
   assert.equal(requestedBody?.get('url'), 'https://cdn.example/photo.jpg');
   assert.equal(requestedBody?.get('caption'), 'Photo caption');
   assert.equal(result.platformPostId, 'photo-post-1');

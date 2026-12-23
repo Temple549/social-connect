@@ -62,7 +62,10 @@ test('error responses are classified by what they mean for the post', () => {
     // The same faults before anything can be public are safe to repeat
     ['prepare', 500, undefined, undefined, 'retry', 'META_UNAVAILABLE'],
     ['prepare', 400, -1, 2207001, 'retry', 'META_UNAVAILABLE'],
-    ['prepare', 400, 9004, 2207052, 'rejected', 'REJECTED_BY_META'],
+    ['prepare', 400, 9004, 2207052, 'rejected', 'MEDIA_REJECTED'],
+    ['prepare', 400, 36003, 2207009, 'rejected', 'MEDIA_REJECTED'],
+    ['prepare', 400, 36000, 2207004, 'rejected', 'MEDIA_REJECTED'],
+    ['submit', 400, 25, 2207050, 'rejected', 'ACCOUNT_RESTRICTED'],
   ];
   for (const [stage, http, code, subcode, kind, name] of cases) {
     const error = classifyMetaResponse(stage, http, body(code, subcode));

@@ -85,6 +85,8 @@ export const publicationSchema = z.object({
   status: publicationStatusSchema,
   attempts: z.number().int(),
   platformPostId: z.string().nullable(),
+  /** Link to the public post; null until it is known. */
+  platformUrl: z.string().nullable(),
   publishedAt: dateTimeSchema.nullable(),
   lastAttemptAt: dateTimeSchema.nullable(),
   /** Set only when another automatic attempt is planned. */

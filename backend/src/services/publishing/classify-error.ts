@@ -11,7 +11,16 @@ const SUBCODE = {
   dailyLimit: 2207042,
   temporaryPublishFailure: 2207008,
   mediaNotReady: 2207027,
+  accountRestricted: 2207050,
 } as const;
+
+/** Instagram's image problems that the user can fix. */
+const MEDIA_PROBLEMS = new Map([
+  [2207004, 'The image is too large for Instagram. Use one under 8 MB.'],
+  [2207005, 'Instagram does not support this image format. Use a JPEG.'],
+  [2207009, 'Instagram does not accept this image shape. Use one between 4:5 (portrait) and 1.91:1 (landscape).'],
+  [2207052, 'Instagram could not load the image. Upload it again, then reschedule.'],
+]);
 
 interface MetaErrorBody {
   code?: number;
@@ -70,6 +79,11 @@ export function classifyMetaResponse(
   if (subcode === SUBCODE.dailyLimit) {
     return rejected('DAILY_LIMIT_REACHED', 'Instagram’s daily posting limit is reached. Reschedule for tomorrow.');
   }
+  if (subcode === SUBCODE.accountRestricted) {
+    return rejected('ACCOUNT_RESTRICTED', 'Instagram has restricted this account. Open the Instagram app and follow its instructions, then reschedule.');
+  }
+  const mediaProblem = subcode === undefined ? undefined : MEDIA_PROBLEMS.get(subcode);
+  if (mediaProblem) return rejected('MEDIA_REJECTED', mediaProblem);
   if (httpStatus === 429 || (code !== undefined && RATE_LIMIT_CODES.has(code))) {
     return new PublishError('retry', 'RATE_LIMITED', 'Meta is limiting requests.', {
       ...details,

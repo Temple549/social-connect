@@ -37,6 +37,13 @@ export function toContent(content: IContent): Content {
   };
 }
 
+function platformUrlOf({ platform, platformPostId, permalink }: IPublication): string | null {
+  if (platform === 'facebook' && platformPostId) {
+    return `https://www.facebook.com/${encodeURIComponent(platformPostId)}`;
+  }
+  return permalink ?? null;
+}
+
 export function toPublication(document: IPublication): Publication {
   const publication = document as StoredWithDates<IPublication>;
   return {
@@ -48,6 +55,7 @@ export function toPublication(document: IPublication): Publication {
     status: publication.status,
     attempts: publication.attempts,
     platformPostId: publication.platformPostId ?? null,
+    platformUrl: platformUrlOf(publication),
     publishedAt: date(publication.publishedAt),
     lastAttemptAt: date(publication.lastAttemptAt),
     nextAttemptAt: date(publication.nextAttemptAt),

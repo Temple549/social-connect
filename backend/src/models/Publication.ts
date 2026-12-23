@@ -34,6 +34,8 @@ export interface IPublication {
   reconcileAttempts?: number;
 
   platformPostId?: string;
+  /** Instagram only; a Facebook link follows from the post ID. */
+  permalink?: string;
   publishedAt?: Date;
   error?: { message?: string; code?: string };
 }
@@ -61,6 +63,7 @@ const publicationSchema = new Schema<IPublication>(
     providerContainerId: { type: String },
     reconcileAttempts: { type: Number },
     platformPostId: { type: String, trim: true },
+    permalink: { type: String },
     publishedAt: { type: Date },
     error: {
       message: { type: String, trim: true },
