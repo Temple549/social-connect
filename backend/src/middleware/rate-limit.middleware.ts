@@ -38,8 +38,9 @@ export function createRateLimiter(options: RateLimitOptions) {
   const limiterId = nextLimiterId++;
 
   return (req: Request, res: Response, next: NextFunction): void => {
-    // Use IP address as the key
-    const key = `${limiterId}:${req.ip || req.socket.remoteAddress || 'unknown'}`;
+    // Count per signed-in user where known: people behind one proxy share an IP address
+    const client = req.userId || req.ip || req.socket.remoteAddress || 'unknown';
+    const key = `${limiterId}:${client}`;
     const now = Date.now();
     
     // Initialize or get existing rate limit data
@@ -100,10 +101,10 @@ export const passwordResetSubmitRateLimiter = createRateLimiter({
   message: 'Too many password reset attempts. Please try again later.',
 });
 
-// OAuth rate limiter: 10 attempts per 15 minutes
+// OAuth rate limiter: 30 requests per 15 minutes. One connection uses up to five.
 export const oauthRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10,
+  max: 30,
   message: 'Too many OAuth requests. Please try again later.',
 });
 

@@ -48,6 +48,7 @@ export function applyTestEnvironment(environment: NodeJS.ProcessEnv = process.en
     META_APP_SECRET: 'test-app-secret',
     META_OAUTH_REDIRECT_URI: 'http://localhost:5000/api/v1/social-accounts/meta/callback',
     META_API_VERSION: 'v26.0',
+    META_LOGIN_CONFIG_ID: '',
     META_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
     RESEND_API_KEY: 'test-resend-key',
     // Empty on purpose: the email client stops before making a network call.

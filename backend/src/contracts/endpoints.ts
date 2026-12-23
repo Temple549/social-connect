@@ -15,14 +15,14 @@ export interface EndpointContract {
   summary: string;
   /** public: no token; user: token; workspace: token and workspace; operator: listed operators. */
   access: 'public' | 'user' | 'workspace' | 'operator';
-  /** Status sent on success. */
-  status: 200 | 201;
+  /** Status sent on success. 302 endpoints redirect a browser and send no body. */
+  status: 200 | 201 | 302;
   params?: z.ZodType;
   query?: z.ZodType;
   body?: z.ZodType;
   /** Set when the body is a file upload in the multipart field "file". */
   upload?: true;
-  /** Full response body, including the envelope. */
+  /** Full response body, including the envelope. `z.undefined()` for redirects. */
   response: z.ZodType;
 }
 
@@ -44,11 +44,13 @@ export const endpoints = {
 
   // Accounts
   listSocialAccounts: { method: 'GET', path: '/social-accounts/meta', tag: 'Accounts', summary: 'List connected Facebook and Instagram accounts', access: 'workspace', status: 200, response: dataOf(z.array(accounts.socialAccountSchema)) },
-  connectMeta: { method: 'GET', path: '/social-accounts/meta/connect', tag: 'Accounts', summary: 'Get the Meta authorization URL for publishing accounts', access: 'workspace', status: 200, response: dataOf(accounts.authorizationUrlSchema) },
+  connectMeta: { method: 'GET', path: '/social-accounts/meta/connect', tag: 'Accounts', summary: 'Get the Meta authorization URL for publishing accounts', access: 'workspace', status: 200, query: accounts.connectMetaQuerySchema, response: dataOf(accounts.authorizationUrlSchema) },
   connectMetaAds: { method: 'GET', path: '/social-accounts/meta/connect-ads', tag: 'Accounts', summary: 'Get the Meta authorization URL for ad accounts', access: 'workspace', status: 200, response: dataOf(accounts.authorizationUrlSchema) },
-  metaCallback: { method: 'GET', path: '/social-accounts/meta/callback', tag: 'Accounts', summary: 'Finish Meta authorization and list accounts to choose from', access: 'public', status: 200, query: accounts.metaCallbackQuerySchema, response: dataOf(accounts.metaDiscoverySchema) },
+  metaCallback: { method: 'GET', path: '/social-accounts/meta/callback', tag: 'Accounts', summary: 'Where Facebook returns the browser; redirects to the frontend with the result in the URL fragment', access: 'public', status: 302, query: accounts.metaRedirectQuerySchema, response: z.undefined() },
+  completeMetaConnection: { method: 'POST', path: '/social-accounts/meta/callback', tag: 'Accounts', summary: 'Finish the connection the signed-in user started and list accounts to choose from', access: 'workspace', status: 200, body: accounts.completeMetaConnectionSchema, response: dataOf(accounts.metaDiscoverySchema) },
   selectSocialAccount: { method: 'POST', path: '/social-accounts/meta/select', tag: 'Accounts', summary: 'Connect a discovered Page or Instagram account', access: 'workspace', status: 201, body: accounts.selectAccountSchema, response: dataOf(accounts.socialAccountSchema) },
   selectAdAccount: { method: 'POST', path: '/social-accounts/meta/select-ad-account', tag: 'Accounts', summary: 'Connect a discovered ad account', access: 'workspace', status: 201, body: accounts.selectAdAccountSchema, response: dataOf(accounts.adAccountSchema) },
+  verifySocialAccount: { method: 'POST', path: '/social-accounts/meta/:accountId/verify', tag: 'Accounts', summary: 'Ask Meta whether the connection still works and update its status', access: 'workspace', status: 200, params: z.object({ accountId: idSchema }), response: dataOf(accounts.socialAccountSchema) },
   disconnectSocialAccount: { method: 'DELETE', path: '/social-accounts/meta/:accountId', tag: 'Accounts', summary: 'Disconnect an account from this workspace', access: 'workspace', status: 200, params: z.object({ accountId: idSchema }), response: message },
   listAdAccounts: { method: 'GET', path: '/social-accounts/ad-accounts', tag: 'Accounts', summary: 'List ad accounts', access: 'workspace', status: 200, response: dataOf(z.array(accounts.adAccountSchema)) },
   disconnectAdAccount: { method: 'DELETE', path: '/social-accounts/ad-accounts/:id', tag: 'Accounts', summary: 'Disconnect an ad account', access: 'workspace', status: 200, params: z.object({ id: idSchema }), response: message },

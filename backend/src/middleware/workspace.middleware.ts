@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { Workspace } from '../models/Workspace';
 import { log } from '../config/logger';
+import { redactUrl } from '../utils/redact-url';
 import { AuthenticationError, AuthorizationError, NotFoundError } from '../errors';
 
 declare global {
@@ -46,7 +47,7 @@ export async function requireWorkspace(
     log.debug('Workspace context established', {
       userId: req.userId,
       workspaceId: req.workspaceId,
-      url: req.originalUrl,
+      url: redactUrl(req.originalUrl),
       method: req.method
     });
     

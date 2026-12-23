@@ -1,105 +1,79 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
-import { getToken } from '@/lib/auth/session';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { APIError } from '@/lib/api/client';
 import { completeMetaConnect } from '@/lib/api/social-accounts';
+import { getToken } from '@/lib/auth/session';
 
-function CallbackContent() {
+const CANCELLED = 'You cancelled the Facebook request, so nothing was connected.';
+const FAILED = 'Facebook did not complete the request, so nothing was connected. Please try again.';
+
+export default function OAuthCallbackPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
-  const [isProcessing, setIsProcessing] = useState(true);
+  const hasStarted = useRef(false);
 
   useEffect(() => {
-    const processCallback = async () => {
-      const errorParam = searchParams.get('error');
-      const errorDescription = searchParams.get('error_description');
-      const code = searchParams.get('code');
-      const state = searchParams.get('state');
+    // The code works once, and React runs effects twice in development.
+    if (hasStarted.current) return;
+    hasStarted.current = true;
 
-      if (errorParam) {
-        setError(errorDescription || 'Authentication failed. Please try again.');
-        setIsProcessing(false);
-        setTimeout(() => {
-          router.push('/dashboard/accounts');
-        }, 3000);
-        return;
-      }
+    const result = new URLSearchParams(window.location.hash.slice(1));
+    // Take the code out of the address bar and browser history straight away.
+    window.history.replaceState(null, '', window.location.pathname);
 
-      if (!code || !state) {
-        setError('Invalid callback parameters.');
-        setIsProcessing(false);
-        setTimeout(() => {
-          router.push('/dashboard/accounts');
-        }, 3000);
-        return;
-      }
+    const code = result.get('code');
+    const state = result.get('state');
+    if (!code || !state) {
+      setError(result.get('error') === 'denied' ? CANCELLED : FAILED);
+      return;
+    }
 
-      try {
-        const token = getToken();
-        if (!token) {
-          router.push('/auth/login');
-          return;
-        }
+    const token = getToken();
+    if (!token) {
+      setError('Your session ended before the connection finished. Please sign in and try again.');
+      return;
+    }
 
-        // Call backend callback endpoint
-        const response = await completeMetaConnect(code, state);
-
-        // Store connection data and redirect to selection page
-        sessionStorage.setItem('meta_connection', JSON.stringify(response));
-        router.push('/auth/select-accounts');
-      } catch (err) {
-        console.error('Callback processing error:', err);
-        setError('Failed to process connection. Please try again.');
-        setIsProcessing(false);
-        setTimeout(() => {
-          router.push('/dashboard/accounts');
-        }, 3000);
-      }
-    };
-
-    processCallback();
-  }, [router, searchParams]);
-
-  if (error) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="max-w-md w-full p-6">
-          <ErrorMessage message={error} />
-          <p className="text-sm text-gray-600 mt-4 text-center">
-            Redirecting to accounts page...
-          </p>
-        </div>
-      </div>
-    );
-  }
+    completeMetaConnect({ code, state }, token)
+      .then((discovery) => {
+        sessionStorage.setItem('meta_connection', JSON.stringify(discovery));
+        router.replace('/auth/select-accounts');
+      })
+      .catch((reason: unknown) => {
+        setError(reason instanceof APIError ? reason.message : FAILED);
+      });
+  }, [router]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="text-center">
-        <LoadingSpinner />
-        <p className="mt-4 text-gray-600">
-          {isProcessing ? 'Processing connection...' : 'Redirecting...'}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-export default function OAuthCallbackPage() {
-  return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <LoadingSpinner />
-          <p className="mt-4 text-gray-600">Loading...</p>
+      {error ? (
+        <div className="max-w-md w-full p-6">
+          <ErrorMessage
+            title="Not connected"
+            message={error}
+            action={
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => router.replace('/dashboard/accounts')}
+              >
+                Back to accounts
+              </Button>
+            }
+          />
         </div>
-      </div>
-    }>
-      <CallbackContent />
-    </Suspense>
+      ) : (
+        <div className="text-center" role="status">
+          <LoadingSpinner />
+          <p className="mt-4 text-gray-600">Finishing your Facebook connection...</p>
+        </div>
+      )}
+    </div>
   );
 }

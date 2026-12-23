@@ -4,7 +4,8 @@ import { validateRequest } from '../middleware/validation.middleware';
 import { selectAdAccountController } from '../controllers/ad-account-select.controller';
 import { disconnectAdAccountController, listAdAccountsController } from '../controllers/ad-account-status.controller';
 import { connectMetaAdsController, connectMetaController } from '../controllers/meta-connect.controller';
-import { metaCallbackController } from '../controllers/meta-callback.controller';
+import { completeMetaConnectionController, metaRedirectController } from '../controllers/meta-callback.controller';
+import { verifySocialAccountController } from '../controllers/meta-verify.controller';
 import { selectMetaAccountController } from '../controllers/meta-account.controller';
 import { disconnectMetaAccountController } from '../controllers/meta-disconnect.controller';
 import { getMetaConnectionStatusController } from '../controllers/meta-status.controller';
@@ -15,13 +16,31 @@ import { requireWorkspace } from '../middleware/workspace.middleware';
 const metaConnectRouter = Router();
 
 metaConnectRouter.get('/meta', authenticate, requireWorkspace, getMetaConnectionStatusController);
-metaConnectRouter.get('/meta/connect', authenticate, requireWorkspace, oauthRateLimiter, connectMetaController);
-metaConnectRouter.get('/meta/connect-ads', authenticate, requireWorkspace, oauthRateLimiter, connectMetaAdsController);
 metaConnectRouter.get(
-  '/meta/callback',
+  '/meta/connect',
+  authenticate,
+  requireWorkspace,
   oauthRateLimiter,
-  validateRequest(endpoints.metaCallback),
-  metaCallbackController
+  validateRequest(endpoints.connectMeta),
+  connectMetaController
+);
+metaConnectRouter.get('/meta/connect-ads', authenticate, requireWorkspace, oauthRateLimiter, connectMetaAdsController);
+metaConnectRouter.get('/meta/callback', validateRequest(endpoints.metaCallback), metaRedirectController);
+metaConnectRouter.post(
+  '/meta/callback',
+  authenticate,
+  requireWorkspace,
+  oauthRateLimiter,
+  validateRequest(endpoints.completeMetaConnection),
+  completeMetaConnectionController
+);
+metaConnectRouter.post(
+  '/meta/:accountId/verify',
+  authenticate,
+  requireWorkspace,
+  oauthRateLimiter,
+  validateRequest(endpoints.verifySocialAccount),
+  verifySocialAccountController
 );
 metaConnectRouter.post(
   '/meta/select',

@@ -80,6 +80,10 @@ export function toSocialAccount(account: MetaConnectionStatus): SocialAccount {
     pageId: account.pageId,
     status: account.status,
     tokenExpiresAt: date(account.tokenExpiresAt),
+    dataAccessExpiresAt: date(account.dataAccessExpiresAt),
+    lastCheckedAt: date(account.lastCheckedAt),
+    capabilities: account.capabilities,
+    missingPermissions: account.missingPermissions,
     createdAt: account.createdAt.toISOString(),
     updatedAt: account.updatedAt.toISOString(),
   };

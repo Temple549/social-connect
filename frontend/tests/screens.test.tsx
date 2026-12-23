@@ -22,7 +22,8 @@ afterEach(cleanup);
 const onePage = { page: 1, limit: 20, total: 1, totalPages: 1 };
 const account = (platform: 'facebook' | 'instagram'): SocialAccount => ({
   id: ID[platform], platform, platformAccountId: 'meta-id', accountName: `My ${platform}`,
-  pageId: 'page', status: 'connected', tokenExpiresAt: null, ...dates,
+  pageId: 'page', status: 'connected', tokenExpiresAt: null, dataAccessExpiresAt: null, lastCheckedAt: DATE,
+  capabilities: { publish: true, comments: true, insights: true }, missingPermissions: [], ...dates,
 });
 const content: Content = {
   id: ID.content, workspace: ID.workspace, createdBy: ID.user, caption: null, status: 'draft', scheduledAt: null, ...dates,

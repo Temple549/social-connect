@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { log } from '../config/logger';
+import { redactUrl } from '../utils/redact-url';
 
 /**
  * HTTP request logging middleware
@@ -7,6 +8,7 @@ import { log } from '../config/logger';
  */
 export function requestLogger(req: Request, res: Response, next: NextFunction): void {
 	const startTime = Date.now();
+	const url = redactUrl(req.originalUrl || req.url);
 
 	// Capture original response.json to log response status
 	const originalJson = res.json.bind(res);
@@ -22,7 +24,7 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
 
 		const logData: Record<string, any> = {
 			method: req.method,
-			url: req.originalUrl || req.url,
+			url,
 			statusCode: res.statusCode,
 			duration: `${duration}ms`,
 			userAgent: req.get('user-agent'),
@@ -41,7 +43,7 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
 			}
 		}
 
-		log[logLevel](`${req.method} ${req.originalUrl || req.url} ${res.statusCode}`, logData);
+		log[logLevel](`${req.method} ${url} ${res.statusCode}`, logData);
 	});
 
 	next();

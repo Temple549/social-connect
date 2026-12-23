@@ -30,7 +30,7 @@ if (
   !/^[A-Za-z0-9+/]+={0,2}$/.test(metaTokenEncryptionKey) ||
   Buffer.from(metaTokenEncryptionKey, 'base64').length !== 32
 ) {
-  throw new Error("Invalid META_TOKEN_ENCRYPTION_KEY");
+  throw new Error('Invalid META_TOKEN_ENCRYPTION_KEY: it must be exactly 32 bytes in base64.');
 }
 
 // Validate Resend configuration
@@ -66,6 +66,8 @@ const env = {
     process.env.META_OAUTH_REDIRECT_URI ||
     'http://localhost:5000/api/v1/social-accounts/meta/callback',
   META_API_VERSION: process.env.META_API_VERSION || 'v26.0',
+  /** Facebook Login for Business configuration; replaces the permission list. */
+  META_LOGIN_CONFIG_ID: process.env.META_LOGIN_CONFIG_ID || undefined,
 };
 
 export default env;

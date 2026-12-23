@@ -4,6 +4,7 @@ import type { ErrorCode, ErrorResponse } from '../contracts';
 import env from '../config/env';
 import { log } from '../config/logger';
 import { AppError } from '../errors';
+import { redactUrl } from '../utils/redact-url';
 
 const CODE_BY_STATUS: Record<number, ErrorCode> = {
 	400: 'VALIDATION_ERROR',
@@ -77,7 +78,7 @@ export function errorHandler(
 	_next: NextFunction
 ): void {
 	const context = {
-		url: req.originalUrl || req.url,
+		url: redactUrl(req.originalUrl || req.url),
 		method: req.method,
 		userId: req.userId,
 		workspaceId: req.workspaceId,

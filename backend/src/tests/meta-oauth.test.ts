@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { Types } from 'mongoose';
 import { selectMetaAccountController } from '../controllers/meta-account.controller';
-import { metaCallbackController } from '../controllers/meta-callback.controller';
+import { completeMetaConnectionController } from '../controllers/meta-callback.controller';
 import { connectMetaAdsController, connectMetaController } from '../controllers/meta-connect.controller';
 import { MetaOAuthConnection } from '../models/MetaOAuthConnection';
 import { MetaOAuthState } from '../models/MetaOAuthState';
@@ -15,7 +15,7 @@ import { validateRequest } from '../middleware/validation.middleware';
 import { requireWorkspace } from '../middleware/workspace.middleware';
 
 /** Run the callback the way Express does, including the error handler. */
-async function runCallback(query: Record<string, string>): Promise<{ status?: number; body: any }> {
+async function runCallback(body: Record<string, string>): Promise<{ status?: number; body: any }> {
   const result: { status?: number; body: any } = { body: undefined };
   const response = {
     status(statusCode: number) {
@@ -23,8 +23,8 @@ async function runCallback(query: Record<string, string>): Promise<{ status?: nu
       return { json: (body: unknown) => { result.body = body; } };
     },
   } as any;
-  const request = { query, method: 'GET', url: '/callback' } as any;
-  await metaCallbackController(request, response, (error?: unknown) =>
+  const request = { body, userId, workspaceId, method: 'POST', url: '/callback' } as any;
+  await completeMetaConnectionController(request, response, (error?: unknown) =>
     errorHandler(error, request, response, () => undefined)
   );
   return result;
@@ -169,7 +169,7 @@ test('initiates OAuth only from authenticated workspace context', async () => {
   };
 
   await connectMetaController(
-    { userId, workspaceId } as any,
+    { userId, workspaceId, query: {} } as any,
     response as any,
     () => undefined
   );
@@ -186,16 +186,6 @@ test('rejects OAuth initiation and status requests without workspace context', a
   assert.ok(received instanceof AuthenticationError);
 });
 
-test('rejects denied or malformed OAuth callbacks without provider calls', async () => {
-  const denied = await runCallback({ error: 'access_denied', error_description: 'User declined' });
-  assert.equal(denied.status, 400);
-  assert.equal(denied.body.error.message, 'Meta authorization was not completed.');
-
-  const malformed = await runCallback({ code: 'missing-state' });
-  assert.equal(malformed.status, 400);
-  assert.equal(malformed.body.error.message, 'Meta callback requires code and state.');
-});
-
 test('handles state failure without exposing provider details', async () => {
   (metaService as any).verifyMetaOAuthState = async () => {
     throw Object.assign(new Error('provider state detail'), { status: 400 });
@@ -205,66 +195,7 @@ test('handles state failure without exposing provider details', async () => {
 
   assert.equal(status, 400);
   assert.deepEqual(body, {
-    error: { code: 'VALIDATION_ERROR', message: 'Meta connection could not be completed.' },
-  });
-});
-
-test('discovers accounts and does not return Page access tokens', async () => {
-  const connectionId = new Types.ObjectId().toHexString();
-  let pendingConnectionInput: unknown;
-  let responseStatus: number | undefined;
-  let responseBody: any;
-
-  (metaService as any).verifyMetaOAuthState = async () => ({ userId, workspaceId });
-  (metaService as any).exchangeCodeForUserToken = async () => ({ accessToken: 'server-only-user-token' });
-  (metaService as any).getManagedPages = async () => [{
-    id: 'page-1',
-    name: 'Example Page',
-    accessToken: 'server-only-page-token',
-    tasks: ['MANAGE'],
-    instagramBusinessAccount: { id: 'ig-1' },
-  }];
-  (metaService as any).getInstagramAccountFromPage = async () => ({
-    id: 'ig-1',
-    username: 'example',
-  });
-  (metaService as any).createPendingMetaConnection = async (
-    requestedUserId: string,
-    requestedWorkspaceId: string,
-    userToken: string,
-    pages: unknown
-  ) => {
-    pendingConnectionInput = { requestedUserId, requestedWorkspaceId, userToken, pages };
-    return connectionId;
-  };
-
-  const response = {
-    status(statusCode: number) {
-      responseStatus = statusCode;
-      return { json: (body: unknown) => { responseBody = body; } };
-    },
-  };
-
-  await metaCallbackController(
-    { query: { code: 'authorization-code', state: 'signed-state' } } as any,
-    response as any,
-    () => undefined
-  );
-
-  assert.equal(responseStatus, 200);
-  assert.equal(responseBody.data.connectionId, connectionId);
-  assert.equal(responseBody.data.pages[0].pageId, 'page-1');
-  assert.equal(JSON.stringify(responseBody).includes('server-only'), false);
-  assert.deepEqual(pendingConnectionInput, {
-    requestedUserId: userId,
-    requestedWorkspaceId: workspaceId,
-    userToken: 'server-only-user-token',
-    pages: [{
-      pageId: 'page-1',
-      pageName: 'Example Page',
-      tasks: ['MANAGE'],
-      instagramAccount: { id: 'ig-1', username: 'example' },
-    }],
+    error: { code: 'VALIDATION_ERROR', message: 'Meta connection could not be completed. Please start again.' },
   });
 });
 
@@ -320,6 +251,8 @@ test('selection controller uses authenticated workspace context', async () => {
       accountName: 'Example Page',
       pageId: 'page-1',
       status: 'connected',
+      capabilities: null,
+      missingPermissions: [],
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -393,7 +326,6 @@ test('persists encrypted SocialAccount credentials without returning the token',
   assert.equal((persistedUpdate?.$set as Record<string, unknown>).tokenExpiresAt, tokenExpiresAt);
   assert.equal('encryptedAccessToken' in result, false);
   assert.equal(result.id, accountId.toHexString());
-  assert.equal(result.workspace.toHexString(), workspaceId);
 });
 
 test('rejects duplicate SocialAccount connections with a conflict', async () => {

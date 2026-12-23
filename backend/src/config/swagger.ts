@@ -115,8 +115,10 @@ function describeOperation(operationId: string, endpoint: EndpointContract) {
     }),
     responses: {
       [endpoint.status]: {
-        description: 'Success',
-        content: { 'application/json': { schema: toJsonSchema(endpoint.response, 'output') } },
+        description: endpoint.status === 302 ? 'Redirect' : 'Success',
+        ...(endpoint.status !== 302 && {
+          content: { 'application/json': { schema: toJsonSchema(endpoint.response, 'output') } },
+        }),
       },
       ...Object.fromEntries(
         errorStatuses.map((status) => [

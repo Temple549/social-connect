@@ -5,16 +5,24 @@ export async function getMetaAccounts(token: string): Promise<SocialAccount[]> {
   return (await request(endpoints.listSocialAccounts, { token })).data;
 }
 
-export async function initiateMetaConnect(token: string): Promise<{ url: string }> {
-  return (await request(endpoints.connectMeta, { token })).data;
+/** `rerequest` asks again for permissions the person declined before. */
+export async function initiateMetaConnect(
+  token: string,
+  options: { rerequest?: boolean } = {}
+): Promise<{ url: string }> {
+  const query = options.rerequest ? { rerequest: 'true' as const } : undefined;
+  return (await request(endpoints.connectMeta, { token, query })).data;
 }
 
 export async function initiateMetaAdsConnect(token: string): Promise<{ url: string }> {
   return (await request(endpoints.connectMetaAds, { token })).data;
 }
 
-export async function completeMetaConnect(code: string, state: string): Promise<MetaDiscovery> {
-  return (await request(endpoints.metaCallback, { query: { code, state } })).data;
+export async function completeMetaConnect(
+  body: { code: string; state: string },
+  token: string
+): Promise<MetaDiscovery> {
+  return (await request(endpoints.completeMetaConnection, { token, body })).data;
 }
 
 export async function selectMetaAccount(
@@ -30,6 +38,11 @@ export async function selectAdAccount(
   token: string
 ) {
   return (await request(endpoints.selectAdAccount, { token, body })).data;
+}
+
+/** Ask Meta whether the connection still works. */
+export async function verifyMetaAccount(accountId: string, token: string): Promise<SocialAccount> {
+  return (await request(endpoints.verifySocialAccount, { token, params: { accountId } })).data;
 }
 
 export async function disconnectMetaAccount(

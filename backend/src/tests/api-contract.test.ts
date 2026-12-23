@@ -279,8 +279,11 @@ test('accounts: authorization URLs', async () => {
   }
 });
 
-test('accounts: discovery, selection and disconnection', async () => {
+test('accounts: discovery, selection, checking and disconnection', async () => {
   metaReply = (url) => {
+    if (url.pathname.endsWith('/debug_token')) {
+      return { body: { data: { app_id: 'test-app-id', is_valid: true, expires_at: 0, scopes: ['pages_show_list', 'ads_read'] } } };
+    }
     if (url.pathname.endsWith('/oauth/access_token')) return { body: { access_token: SECRET_TOKEN } };
     if (url.pathname.endsWith('/me/accounts')) {
       return { body: { data: [
@@ -297,7 +300,7 @@ test('accounts: discovery, selection and disconnection', async () => {
   };
 
   const state = await createMetaOAuthState(owner.userId, owner.workspaceId);
-  const found = await call('metaCallback', { query: { code: 'code', state } });
+  const found = await call('completeMetaConnection', { token: owner.token, body: { code: 'code', state } });
   assert.equal(found.status, 200);
   assert.ok(!found.text.includes(SECRET_TOKEN));
   assert.equal(found.body.data.pages[0].instagramAccount.username, 'second');
@@ -315,6 +318,7 @@ test('accounts: discovery, selection and disconnection', async () => {
   assert.equal(ad.status, 201);
 
   const accountId = selected.body.data.id;
+  assert.equal((await call('verifySocialAccount', { token: owner.token, params: { accountId } })).status, 200);
   assert.equal((await call('disconnectSocialAccount', { token: stranger.token, params: { accountId } })).status, 404);
   assert.equal((await call('disconnectSocialAccount', { token: owner.token, params: { accountId } })).status, 200);
   assert.equal((await call('disconnectAdAccount', { token: stranger.token, params: { id: ad.body.data.id } })).status, 404);
@@ -338,10 +342,8 @@ test('accounts: Meta failures are reported without provider details', async () =
     assert.ok(!result.text.includes(PROVIDER_DETAIL));
   }
 
-  const denied = await call('metaCallback', { query: { error: 'access_denied' } });
-  assert.equal(denied.status, 400);
-  const replayed = await call('metaCallback', { query: { code: 'x', state: 'a.b' } });
-  assert.equal(replayed.status, 400);
+  const invented = await call('completeMetaConnection', { token: owner.token, body: { code: 'x', state: 'a.b' } });
+  assert.equal(invented.status, 400);
 });
 
 // --- Publishing -------------------------------------------------------------
@@ -574,10 +576,11 @@ test('the published OpenAPI document covers every endpoint', async () => {
   const response = await realFetch(baseUrl.replace('/api/v1', '/api-docs.json'));
   assert.equal(response.status, 200);
   const spec = (await response.json()) as any;
-  for (const [name, endpoint] of Object.entries(endpoints)) {
+  for (const [name, endpoint] of Object.entries(endpoints) as Array<[string, EndpointContract]>) {
     const path = endpoint.path.replace(/:(\w+)/g, '{$1}');
     const operation = spec.paths[path]?.[endpoint.method.toLowerCase()];
     assert.equal(operation?.operationId, name);
+    if (endpoint.status === 302) continue;
     const schema = operation.responses[endpoint.status].content['application/json'].schema;
     assert.ok(schema.properties.data, `${name} documents its response`);
   }
