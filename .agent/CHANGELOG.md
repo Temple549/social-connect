@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-23 - REA R1: One API Contract
+- One Zod contract for all 43 endpoints, shared with the frontend and used to generate the API docs.
+- **Breaking:** `{ data }`, `{ data, pagination }` and `{ error: { code, message, data? } }` everywhere.
+- Accounts, publication status, comments, analytics and ads sync work with real response shapes.
+- "Publish Now" is accepted (`scheduledAt: "now"`).
+- Details: rea/R1_REPORT.md
+
 ## 2026-12-23 - REA R0: Safe Baseline
 - Tests no longer use values from `.env` and refuse non-local or non-test databases.
 - Job endpoints limited to the caller's workspace; system metrics need an operator.

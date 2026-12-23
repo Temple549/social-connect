@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
 - Date: 2026-12-23
-- Status: **R0 approved and complete (2026-12-23). R1 to R6 are NOT approved; each needs owner approval first.**
+- Status: **R0 and R1 complete (2026-12-23). R2 to R6 are NOT approved; each needs owner approval first.**
 - Finding IDs refer to [DISCOVERY_REPORT.md](DISCOVERY_REPORT.md).
 
 ## Principles
@@ -48,6 +48,8 @@ R3 depends on R2 (valid tokens and permissions). R4 depends on R3 (published pos
 | Unique workspace owner (check existing data for duplicates first); suspended-user check | M1, M2 |
 
 **Exit:** every dashboard page renders real API responses, including empty and error states.
+
+**Carried over, not started:** session renewal, email verification page, safe background sending, unique workspace owner, suspended-user check. The owner approved R1 as the API contract only. These need their own decision.
 
 ## R2 — Meta connection (Gate D)
 

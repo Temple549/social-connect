@@ -3,8 +3,9 @@
 Updated: 2026-12-23
 
 ## Current phase
-REA milestone R0 (Safe Baseline) complete. **Waiting for owner approval before R1.**
-See rea/R0_REPORT.md for evidence and rea/ROADMAP.md for what follows.
+REA milestone R1 (One API Contract) complete. **Waiting for owner approval before R2.**
+See rea/R1_REPORT.md for evidence and rea/ROADMAP.md for what follows.
+No live Meta, Cloudinary, Resend or Atlas check has been run.
 
 ## Correction to earlier status
 The 2026-12-23 audit (rea/DISCOVERY_REPORT.md) found that several items recorded

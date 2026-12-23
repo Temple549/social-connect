@@ -1,7 +1,7 @@
 # Feature Specification — R1 One API Contract
 
 - Phase: R1
-- Status: Approved
+- Status: Implemented; verification in R1_REPORT.md
 - Owner approval: chat, 2026-12-23, with ten requirements
 
 ## Problem and outcome
