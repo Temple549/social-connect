@@ -24,7 +24,8 @@ platform that is already published, being published, or in review. A platform le
 stops waiting; one that failed keeps its result.
 
 `POST /publications/:id/resolve` takes `published` or `not_published`, only while the
-status is `needs_review`. `DELETE /content/:id` answers 409 if the post is or may be public:
+status is `needs_review`. `POST /content/:id/unschedule` cancels what was not sent and
+returns the post; 409 if nothing is left to cancel. `DELETE /content/:id` answers 409 if the post is or may be public:
 it never deletes anything on Facebook or Instagram.
 
 `publication.error` can be set while a retry or check is pending; `status` says whether it is

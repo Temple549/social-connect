@@ -16,6 +16,22 @@ tell whether the post exists. In that case the user decides.
 - **Redis/BullMQ** only wakes a worker. A job is a pointer and can be lost, repeated or late without harm.
 - **BullMQ does not retry** publishing jobs. Retries are planned in MongoDB.
 
+## Path of a post
+
+```text
+Browser ─ PATCH /content/:id/schedule ─► MongoDB transaction: post + one publication per platform
+                                             │ then, if Redis answers
+                                             ▼
+                                      BullMQ job (a pointer) ◄── recovery, every 30 s, adds missing jobs
+                                             ▼
+Worker: claim ─► lease + heartbeat ─► prepare ─► save submittedAt ─► call Meta
+                                                                       │
+        published ◄── confirmed ───────────────────────────────────────┤
+        queued    ◄── certainly not published, may work later ─────────┤
+        failed    ◄── certainly not published, will not work ──────────┤
+        checking  ◄── unclear ─► ask Meta 3 times ─► published / queued / needs_review
+```
+
 ## States
 
 | Publication | Meaning | Ways out |
@@ -35,6 +51,13 @@ also names the status it expects, so a stale process cannot overwrite a newer on
 **A post's status** follows from its publications. The first that applies: publishing, needs review,
 queued, scheduled, failed, published. With none, it is a draft. One platform published and the other
 failed therefore shows as Failed, with the result per platform on the post's page.
+
+**Cancelling** (`POST /content/:id/unschedule`) removes the publications that are `pending` or `queued`. If none
+remain, the post is a draft again. A worker claiming one at the same moment conflicts with the transaction, so it is
+either sent or cancelled, never both.
+
+**Deleting** removes the post, its media, publications and jobs. It is refused while any publication is
+`publishing`, `needs_review` or `published`.
 
 While a post is queued, publishing or in review, its caption and media are locked.
 
@@ -63,7 +86,9 @@ A recovery pass runs at startup and every 30 seconds.
 | Meta confirms it is not | Queue it again, or `failed` if the media cannot be used |
 | Meta cannot say | Check after 30 seconds, 2 and 5 minutes, then `needs_review` |
 
-**Instagram** reports the state of a container, which settles almost every case. A retry uses the same container.
+**Instagram** reports the state of a container. `PUBLISHED` settles it. `FINISHED` may only mean that a slow
+publication does not show yet, so recent posts are searched too, and "not published" is believed only at the last
+check. A retry uses the same container.
 
 **Facebook** has no such answer. Recent Page posts are searched for the same text, posted after we sent it, and not
 belonging to another publication. Exactly one match counts as proof. No match proves nothing. A photo
@@ -86,6 +111,8 @@ published without asking. Requests wait at most about 2 seconds for Redis.
 | Subcode 2207051, code 368 | Spam or policy block | Fail |
 | Subcode 2207042 | Daily Instagram limit | Fail, suggest tomorrow |
 | Code 506 | Repeats the previous post | Fail |
+| Subcode 2207050 | Restricted Instagram account | Fail |
+| Subcodes 2207004, 2207005, 2207009, 2207052 | Image too large, wrong format or shape, or unreachable | Fail, say which |
 | Other 4xx | Invalid request | Fail |
 | 5xx, 408, codes 1, 2, −1, −2, timeout, lost connection | **Before** the final call: temporary | Retry |
 | The same | **During** the final call: unclear | Check, never repeat |
@@ -95,7 +122,20 @@ The limit check comes before the others, because Meta often reports limits as HT
 Retries: 5 attempts at most. Waits grow 1, 2, 4 and 8 minutes, shortened by up to half at random.
 If Meta asks for more than 6 hours, the post fails instead.
 
+## Other background jobs
+
+Comment and insight jobs that fail for good are kept in the dead-letter queue and can be retried. Publishing jobs are
+not: MongoDB records their failures.
+
+## Security
+
+Every query is limited to the workspace. Publishing calls carry `appsecret_proof`. Tokens, Meta's error text and
+signatures are never logged or returned.
+
 ## Remaining risk of a duplicate
+
+- Instagram takes more than about 7 minutes to show a post after an unclear answer. The retry uses the same container;
+  Meta does not document what happens then.
 
 - A process frozen for longer than its lease, between its last check and the network call. For Facebook the
   post then goes to review, not out again. For Instagram, the same container could be published by both; Meta does not

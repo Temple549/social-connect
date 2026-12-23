@@ -58,6 +58,17 @@ const statusConfig: Record<Publication['status'], { label: string; color: string
   },
 };
 
+const POLL_MS = 10_000;
+/** The link to a new post is saved shortly after the post itself. */
+const LINK_WAIT_MS = 60_000;
+
+function isExpectingNews({ status, platformUrl, publishedAt }: Publication): boolean {
+  if (status === 'published') {
+    return !platformUrl && !!publishedAt && Date.now() - Date.parse(publishedAt) < LINK_WAIT_MS;
+  }
+  return status === 'pending' || status === 'queued' || status === 'publishing';
+}
+
 export function PublicationStatus({ contentId }: PublicationStatusProps) {
   const token = getToken();
   const queryClient = useQueryClient();
@@ -66,13 +77,7 @@ export function PublicationStatus({ contentId }: PublicationStatusProps) {
     queryKey: ['publications', contentId],
     queryFn: () => getContentPublications(contentId, token!),
     enabled: !!token,
-    // Poll every 10 seconds while an outcome is still expected
-    refetchInterval: (query) => {
-      const hasPending = query.state.data?.some(
-        (p) => p.status === 'pending' || p.status === 'queued' || p.status === 'publishing'
-      );
-      return hasPending ? 10000 : false;
-    },
+    refetchInterval: (query) => (query.state.data?.some(isExpectingNews) ? POLL_MS : false),
   });
 
   const resolveMutation = useMutation({

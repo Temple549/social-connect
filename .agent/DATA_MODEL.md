@@ -80,6 +80,7 @@ Fields:
 - lastAttemptAt
 - nextAttemptAt
 - platformPostId
+- permalink: Instagram's public link, if known
 - publishedAt
 - error.message
 - error.code

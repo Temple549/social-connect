@@ -95,6 +95,22 @@ describe('A post', () => {
     expect(links.map((link) => link.getAttribute('href'))).toEqual([url]);
   });
 
+  it('shows a link that arrives just after publishing, without a reload', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const fresh = publication({ status: 'published', platform: 'instagram', platformPostId: '178', publishedAt: new Date().toISOString() });
+      stubApi({ listPublications: { data: [fresh] } });
+      renderScreen(<PublicationStatus contentId={ID.content} />);
+      await screen.findByText('Published');
+      expect(screen.queryByRole('link')).toBeNull();
+      stubApi({ listPublications: { data: [{ ...fresh, platformUrl: 'https://www.instagram.com/p/AbC123/' }] } });
+      await vi.advanceTimersByTimeAsync(10_500);
+      expect(await screen.findByRole('link', { name: /View Post/ })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('goes to one chosen account per platform, and only where publishing is allowed', async () => {
     const second = { ...account('facebook'), id: ID.other, accountName: 'Second page' };
     const blocked = { ...account('instagram'), capabilities: { publish: false, comments: true, insights: true } };

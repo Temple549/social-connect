@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-24 - REA R3: Reliable Publishing
+- Includes R2.2. An unclear Instagram answer is trusted only at the last check.
+- A scheduled post can be cancelled and returns to draft.
+- Publishing calls are signed; failed comment and insight jobs are kept and can be retried.
+- Several accounts per platform; correct links to posts.
+- The backend stops if its port is taken, instead of publishing without an API.
+- Details: rea/R3_REPORT.md
+
 ## 2026-12-23 - REA R2.2: Publishing Reliability
 - A post is never sent again while its outcome is unknown; it is checked with Meta, then goes to review.
 - Crashed workers, lost queue jobs and Redis outages recover from MongoDB.

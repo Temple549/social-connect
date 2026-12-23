@@ -170,5 +170,9 @@ Queue jobs are pointers that can be rebuilt. This replaced the unused database p
 ### Posts more than an hour late are not published automatically (2026-12-23, R2.2)
 After a long outage, a late post may no longer make sense. It fails and the user can reschedule it.
 
+### Cancelling removes only what was not sent (2026-12-24, R3)
+Waiting publications are deleted, so an old job finds nothing to do. Published, failed and unclear ones keep
+their result.
+
 ### Posts that are or may be public cannot be deleted here (2026-12-23, R2.2)
 Deleting only our record would suggest that the real post is gone.

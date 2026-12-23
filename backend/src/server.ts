@@ -29,24 +29,31 @@ const startServer = async (): Promise<void> => {
     await PasswordResetToken.createIndexes();
     log.info('Password reset indexes initialized');
     
-    // Neither needs Redis to be up yet: workers start once it answers, and until then
-    // recovery keeps track of what is due.
-    void startWorkers();
-    startPublicationRecovery();
   } catch (error) {
     log.error("Failed to initialize the database", { 
       error: error instanceof Error ? error.message : String(error) 
     });
     process.exit(1); // Exit the process with an error code
   }
-    
-    app.listen(env.PORT, () => {
-    log.info(`Social Connect API running on port ${env.PORT}`, { 
+
+
+  app.listen(env.PORT, (error?: Error) => {
+    if (error) {
+      // Otherwise this process would publish in the background without serving the API.
+      log.error('The API could not start', { port: env.PORT, error: error.message });
+      process.exit(1);
+    }
+    log.info(`Social Connect API running on port ${env.PORT}`, {
       nodeEnv: env.NODE_ENV,
       apiVersion: env.API_VERSION,
-      apiDocsUrl: `http://localhost:${env.PORT}/api-docs`
+      apiDocsUrl: `http://localhost:${env.PORT}/api-docs`,
     });
-});
+
+    // Neither needs Redis to be up yet: workers start once it answers, and until then
+    // recovery keeps track of what is due.
+    void startWorkers();
+    startPublicationRecovery();
+  });
 };
 
 // Graceful shutdown handlers

@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
 - Date: 2026-12-23
-- Status: **R0, R1, R2 and R2.2 complete. R3 approved and in progress (2026-12-24). R4 to R6 are NOT approved; each needs owner approval first.**
+- Status: **R0, R1, R2 and R2.2 complete. R3 built, live test pending (2026-12-24). R4 to R6 are NOT approved; each needs owner approval first.**
 - Finding IDs refer to [DISCOVERY_REPORT.md](DISCOVERY_REPORT.md).
 
 ## Principles
@@ -73,7 +73,7 @@ Added by the owner on 2026-12-23. It covered C3, C4, C5, H3, H4, M5 and most of 
 
 ## R3 — Reliable publishing (Gates E, F)
 
-**Mostly done in R2.2.** Left: dead-letter capture (H11) and returning a scheduled post to draft.
+**Built in R2.2 and R3.** See [R3_REPORT.md](R3_REPORT.md). The live test needs approval.
 
 | Task | Fixes |
 |---|---|
