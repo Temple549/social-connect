@@ -7,7 +7,7 @@
 
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import { User } from '../models/User';
 import { Workspace } from '../models/Workspace';
 import { Content } from '../models/Content';
@@ -18,6 +18,7 @@ import { AdAccount } from '../models/AdAccount';
 import { AdCampaign } from '../models/AdCampaign';
 import { Comment } from '../models/Comment';
 import bcrypt from 'bcrypt';
+import { connectTestDatabase } from './support/test-environment';
 
 describe('Security: Cross-Tenant Isolation', () => {
   let userA: { id: Types.ObjectId; workspaceId: Types.ObjectId };
@@ -30,6 +31,8 @@ describe('Security: Cross-Tenant Isolation', () => {
   let userBCampaign: Types.ObjectId;
 
   before(async () => {
+    await connectTestDatabase();
+
     // Create User A and Workspace A
     const passwordHash = await bcrypt.hash('password123', 10);
     const userADoc = await User.create({
@@ -130,6 +133,7 @@ describe('Security: Cross-Tenant Isolation', () => {
     await Content.deleteMany({ workspace: { $in: [userA.workspaceId, userB.workspaceId] } });
     await Workspace.deleteMany({ _id: { $in: [userA.workspaceId, userB.workspaceId] } });
     await User.deleteMany({ _id: { $in: [userA.id, userB.id] } });
+    await mongoose.disconnect();
   });
 
   it('User A cannot read User B content by ID', async () => {

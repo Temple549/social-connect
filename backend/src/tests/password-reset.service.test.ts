@@ -15,6 +15,7 @@ import { hashPassword, login, register } from '../services/auth.service';
 import { buildPasswordResetEmailMessage, passwordResetEmailSender, PasswordResetEmail } from '../services/password-reset-email.service';
 import { requestPasswordReset, resetPassword } from '../services/password-reset.service';
 import authRouter from '../routes/auth.routes';
+import { connectTestDatabase } from './support/test-environment';
 
 const capturedEmails: PasswordResetEmail[] = [];
 const originalSend = passwordResetEmailSender.send;
@@ -23,7 +24,7 @@ let server: Server;
 let baseUrl: string;
 
 before(async () => {
-	await mongoose.connect(env.MONGODB_URI);
+	await connectTestDatabase();
 	await PasswordResetToken.init();
 	const app = express();
 	app.set('trust proxy', true);

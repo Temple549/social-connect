@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { afterEach, test } from 'node:test';
+import { after, afterEach, test } from 'node:test';
 import { Types } from 'mongoose';
 import { Content } from '../models/Content';
 import { SocialAccount } from '../models/SocialAccount';
@@ -10,6 +10,14 @@ import {
   releaseScheduledContentClaim,
 } from '../services/scheduling.service';
 import { scheduleContent } from '../services/content.service';
+import { closeAllQueues } from '../queues/queue-factory';
+import { closeRedisConnection } from '../config/redis';
+
+// These services enqueue jobs; an open Redis connection would stop the test process exiting.
+after(async () => {
+  await closeAllQueues();
+  await closeRedisConnection();
+});
 
 const originalContentFind = Content.find;
 const originalContentFindOne = Content.findOne;

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { afterEach, test } from 'node:test';
+import { after, afterEach, test } from 'node:test';
 import { Types } from 'mongoose';
 import * as facebookService from '../services/facebook.service';
 import { PublicationService } from '../services/PublicationService';
@@ -9,6 +9,14 @@ import {
   publishContentToPlatforms,
   publishScheduledContent,
 } from '../services/publication-orchestrator.service';
+import { closeAllQueues } from '../queues/queue-factory';
+import { closeRedisConnection } from '../config/redis';
+
+// These services enqueue jobs; an open Redis connection would stop the test process exiting.
+after(async () => {
+  await closeAllQueues();
+  await closeRedisConnection();
+});
 
 const workspaceId = new Types.ObjectId();
 const contentId = new Types.ObjectId();
