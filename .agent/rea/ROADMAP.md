@@ -1,0 +1,118 @@
+# Implementation Roadmap
+
+- Date: 2026-12-23
+- Status: **PROPOSED — not approved. No milestone may start without owner approval.**
+- Finding IDs refer to [DISCOVERY_REPORT.md](DISCOVERY_REPORT.md).
+
+## Principles
+
+- Repair before adding. The existing architecture stays; no rewrite.
+- One small slice at a time through the full REA loop, each with its own feature spec.
+- Stop for approval at the end of every milestone.
+- Every fix starts with a test that fails for the right reason.
+- No real social post, comment or message without explicit approval for that exact action.
+
+## Order
+
+```text
+R0 Baseline → R1 Contracts → R2 Meta connection → R3 Publishing → R4 Engagement
+                                                        ↓
+                                          R5 Missing V1 features → R6 Release
+```
+
+R3 depends on R2 (valid tokens and permissions). R4 depends on R3 (published posts).
+
+## R0 — Safe baseline (Gate B)
+
+| Task | Fixes |
+|---|---|
+| Commit existing work in reviewable groups; ignore `.tmp-check/`, `$null` and test output | Repository risk |
+| Add `CLAUDE.md`, adapt the REA documents, record the superseding decision | Instruction conflicts |
+| Require a separate test database and refuse to run against any other | H10 |
+| Upgrade Next.js and vulnerable backend packages | C7 |
+| Scope `/jobs` to the workspace; remove or restrict system-wide routes | C6 |
+| Repair CI: environment values, port, unit tests, lint, type check | H9 |
+| Repair the tenant-isolation suite and add it to `npm test` | H9 |
+
+**Exit:** a clean checkout installs and passes CI; user A cannot see user B's jobs.
+
+## R1 — One API contract (Gate C)
+
+| Task | Fixes |
+|---|---|
+| Return explicit DTOs for accounts, publications, comments and metrics; match frontend types | C2 |
+| One error format, with correct 4xx codes for service, upload and validation errors | C2, H6 |
+| Replace the self-checking contract tests with tests of the real routes | H9 |
+| Session renewal and 401 handling | H5 |
+| Email verification page; safe background sending | Email verification, M3 |
+| Unique workspace owner (check existing data for duplicates first); suspended-user check | M1, M2 |
+
+**Exit:** every dashboard page renders real API responses, including empty and error states.
+
+## R2 — Meta connection (Gate D)
+
+| Task | Fixes |
+|---|---|
+| Recheck permissions and token rules on Meta's own pages | H1, H2 |
+| Send the OAuth callback to the frontend page | C1 |
+| Exchange for long-lived tokens; record real expiry; prompt to reconnect | H1 |
+| Request publishing and insights permissions; show capability per account | H2 |
+| Sanitize Meta errors; read all pages of results | M4, M6 |
+
+**Exit:** with mocked Meta responses, a user connects from the UI and sees the account. A real connection is a separate, approved check.
+
+**Owner action:** register the redirect URL in the Meta app; provide a test Page and Instagram account.
+
+## R3 — Reliable publishing (Gates E, F)
+
+| Task | Fixes |
+|---|---|
+| A real "publish now" path | C3 |
+| Recovery from MongoDB for any due post without a job; Redis persistence | C4 |
+| Retry classification, terminal failures and job retries, **changed together** | H3 |
+| Keep a successful post successful if follow-up jobs fail | H4 |
+| Failed and partly failed states, with user retry | H4 |
+| Timed Instagram polling; correct Facebook post ID | H4, M5 |
+| Working dead-letter capture | H11 |
+| Unschedule, reschedule and delete content | Missing features |
+
+**Exit:** tests cover Redis loss, worker restart, 429 then success, an ambiguous outcome that is never reposted, and one platform failing.
+
+## R4 — Comments, analytics, ads (Gate G)
+
+| Task | Fixes |
+|---|---|
+| Verified metric names; missing data shown as unavailable, not zero | H7 |
+| Recurring insights collection that stops on disconnect | Unused schedulers |
+| Comment authors, pagination, reply flow | C2, M6 |
+| Correct ad-account ID; ad token expiry | H8, H1 |
+
+**Exit:** each displayed number maps to a documented Meta field.
+
+## R5 — Missing V1 features
+
+Each needs an approved spec first; the calendar also needs the reference-product research.
+
+1. Content calendar with explicit timezone and daylight-saving handling
+2. Per-platform validation and preview before scheduling
+3. In-app notifications for published, failed and expiring connections
+4. Workspace and profile settings
+5. A dashboard home showing real activity
+
+Out of scope: other networks, team roles, direct messages, AI content, billing, ad creation. Facebook video stays deferred under the existing decision.
+
+## R6 — Hardening and release (Gate H)
+
+| Task | Fixes |
+|---|---|
+| Working Docker images, configuration and health checks | C5 |
+| Shared rate limits, proxy handling, token storage review | M7, M8 |
+| Rewritten end-to-end tests for the core journey | H9 |
+| Accessibility and responsive review; real logo | M9, open tasks |
+| Monitoring, backup and restore, runbooks, Meta app review, account and data deletion | Gate H |
+
+**Exit:** owner approves production deployment.
+
+## Recommended first step
+
+Approve **R0 only**. It protects unsaved work, closes the cross-tenant exposure and makes later test results trustworthy.
