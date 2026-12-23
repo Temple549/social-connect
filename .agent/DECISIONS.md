@@ -118,3 +118,22 @@ The frontend is built with Next.js 15 (App Router), TypeScript, and Tailwind CSS
 for styling. This stack provides server-side rendering, type safety, modern React
 patterns, and utility-first CSS. React Query handles API state management and
 caching. Radix UI provides accessible component primitives.
+
+### REA governs this repository (2026-12-23, owner approved)
+The REA Agent Kit was written for a fresh rebuild and forbids touching this
+repository. The owner chose to continue the existing application with the REA
+method instead, superseding kit decision D-001. `.agent/` stays the source of
+truth, with REA's loop, gates and templates in `.agent/rea/`. Work stops for
+approval after each roadmap milestone. The existing `frontend/` and `backend/`
+layout and read-only Ads monitoring are kept.
+
+### Job data is workspace-scoped; system metrics need an operator (2026-12-23)
+Job lists, details, dead-letter data and retries are limited to the caller's
+workspace. System-wide queue metrics are limited to user IDs in
+`OPERATOR_USER_IDS`, empty by default. V1 has no administrator role, so an
+environment setting avoids inventing one.
+
+### Mongoose 9 (2026-12-23, owner approved)
+The critical SRV validation advisory in the MongoDB driver has no fix for
+Mongoose 8. Tests pass against MongoDB 7; the upgrade has not been exercised
+against the hosted Atlas database.

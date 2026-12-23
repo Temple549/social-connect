@@ -1,12 +1,16 @@
 # Current State
 
-Updated: 2026-10-02
+Updated: 2026-12-23
 
 ## Current phase
-Phase 15 End-to-End Tests - COMPLETE ✅
+REA milestone R0 (Safe Baseline) complete. **Waiting for owner approval before R1.**
+See rea/R0_REPORT.md for evidence and rea/ROADMAP.md for what follows.
 
-## Current task
-Responsive refinement for the public landing page is complete and verified.
+## Correction to earlier status
+The 2026-12-23 audit (rea/DISCOVERY_REPORT.md) found that several items recorded
+below as complete do not work end to end: connecting accounts, publishing,
+comments and analytics in the UI, Docker deployment, and the end-to-end tests.
+Everything below this line is history from before that audit.
 
 ## Last verified milestone
 **End-to-end testing completed on 2026-10-02.** Implemented Playwright E2E test suite with 75+ tests across 6 test files covering authentication (14 tests), dashboard navigation (16 tests), content management (11 tests), social accounts (11 tests), job queue monitoring (10 tests), and error handling (13 tests). Tests run on 5 browser configurations. Created GitHub Actions CI/CD workflow with MongoDB and Redis services. Comprehensive documentation in frontend/E2E_TESTING.md.

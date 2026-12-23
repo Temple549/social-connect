@@ -1,7 +1,7 @@
 # Feature Specification — R0 Safe Baseline
 
 - Phase: R0 (Gate B)
-- Status: Approved
+- Status: Implemented; verification in R0_REPORT.md
 - Owner approval: chat, 2026-12-23, with ten conditions. Docker test services approved separately the same day.
 
 ## Outcome

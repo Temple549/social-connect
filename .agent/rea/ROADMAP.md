@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
 - Date: 2026-12-23
-- Status: **PROPOSED — not approved. No milestone may start without owner approval.**
+- Status: **R0 approved and complete (2026-12-23). R1 to R6 are NOT approved; each needs owner approval first.**
 - Finding IDs refer to [DISCOVERY_REPORT.md](DISCOVERY_REPORT.md).
 
 ## Principles

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 - REA R0: Safe Baseline
+- Tests no longer use values from `.env` and refuse non-local or non-test databases.
+- Job endpoints limited to the caller's workspace; system metrics need an operator.
+- Next.js 15.5.31, Mongoose 9 and in-range backend security updates.
+- Tenant-isolation suite runs; `npm test` exits by itself.
+- New CI workflow; end-to-end workflow is manual until rewritten.
+- Details: rea/R0_REPORT.md
+
 ## Current milestone
 
 ### Backend foundation

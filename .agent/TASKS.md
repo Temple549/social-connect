@@ -1,5 +1,9 @@
 # Master Task Queue
 
+> **Current queue: [rea/ROADMAP.md](rea/ROADMAP.md).** R0 is done; R1 is blocked
+> pending owner approval. The phases below are history. Several [done] items were
+> found not to work end to end; see rea/DISCOVERY_REPORT.md.
+
 Legend:
 - [done] verified complete
 - [next] current priority
