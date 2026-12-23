@@ -70,7 +70,7 @@ connected accounts because that would make a scheduled action change behavior
 when accounts are connected later; it also does not infer targets from a
 client-supplied platform alone.
 
-### Scheduled publication retry policy
+### Scheduled publication retry policy (replaced on 2026-12-23 by "Unknown outcomes are checked, never repeated")
 Scheduled Publications receive at most three total provider attempts. Only
 transient provider responses represented by HTTP 408 or 429 statuses are
 retried, using delays of one minute, five minutes, and fifteen minutes. Provider
@@ -146,3 +146,19 @@ deployments and a monorepo would be a larger change. CI fails when the copy diff
 ### Publish now is an explicit value (2026-12-23, R1)
 `scheduledAt: "now"` publishes as soon as possible. Treating a missing time as "now"
 was rejected because a client bug could then publish by accident.
+
+### Unknown outcomes are checked, never repeated (2026-12-23, R2.2, owner approved)
+Replaces the earlier retry policy. Retries go from 3 to 5 attempts with jitter, only for posts that were
+certainly not published. HTTP 408 on the final call no longer retries: a timeout does not say
+whether the post exists. An outcome Meta cannot confirm goes to the user. Exactly-once delivery is not
+claimed, because Meta offers no idempotency key.
+
+### MongoDB is the source of truth for publishing (2026-12-23, R2.2)
+Queue jobs are pointers that can be rebuilt. This replaced the unused database poller
+(`ScheduledContentWorker`), which was removed.
+
+### Posts more than an hour late are not published automatically (2026-12-23, R2.2)
+After a long outage, a late post may no longer make sense. It fails and the user can reschedule it.
+
+### Posts that are or may be public cannot be deleted here (2026-12-23, R2.2)
+Deleting only our record would suggest that the real post is gone.

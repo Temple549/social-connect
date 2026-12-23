@@ -17,7 +17,21 @@ target per platform. `"now"` uses the server's clock. The time is required so th
 leaving it out can never publish.
 Targets are required, must belong to the authenticated workspace, and may
 contain at most one account per supported platform. Scheduling creates one
-pending Publication per target; the worker later executes those Publications.
+Publication per target; the worker later executes them.
+
+The same endpoint moves a scheduled post and retries a failed one. It answers 409 for a
+platform that is already published, being published, or in review. A platform left out
+stops waiting; one that failed keeps its result.
+
+`POST /publications/:id/resolve` takes `published` or `not_published`, only while the
+status is `needs_review`. `DELETE /content/:id` answers 409 if the post is or may be public:
+it never deletes anything on Facebook or Instagram.
+
+`publication.error` can be set while a retry or check is pending; `status` says whether it is
+final. States, retries and error codes: [PUBLISHING.md](PUBLISHING.md).
+
+`GET /health` is outside `/api/v1` and has its own format: `{ status, mongodb, redis }`.
+It answers 503 without MongoDB, and 200 with `degraded` without Redis.
 
 ## Comments
 Comments are fetched live on each request and stored as they are read. Replies are
@@ -123,14 +137,7 @@ Instagram professional accounts, verified 2026-09-22:
 Publication implementation must preserve independent Facebook and Instagram
 outcomes and record provider IDs, status, timestamps, and sanitized errors.
 
-Scheduled publication retry policy:
-- attempts are limited to three total provider attempts
-- HTTP 408 and 429 provider failures are retryable
-- retry delays are one minute, five minutes, and fifteen minutes
-- provider validation/rejection failures and ambiguous 5xx outcomes are
-	terminal and are not retried
-- retry metadata remains server-side; provider credentials and raw errors are
-	never exposed
+Retries, error codes and unclear outcomes: [PUBLISHING.md](PUBLISHING.md).
 
 Official publishing references:
 - https://developers.facebook.com/docs/pages-api/posts/

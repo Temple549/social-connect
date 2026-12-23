@@ -32,6 +32,11 @@ changing it, run `npm run contracts:sync` in `backend/`. Never edit
 `frontend/lib/contracts/` or declare response types by hand. See
 `backend/src/config/API_README.md`.
 
+## Publishing
+
+Read `.agent/PUBLISHING.md` before changing anything that publishes. Never add a retry that skips
+its outcome checks: that is how duplicate posts happen.
+
 ## Backend tests
 
 `npm test` needs a local MongoDB replica set and Redis. It ignores `backend/.env`

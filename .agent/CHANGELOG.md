@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 - REA R2.2: Publishing Reliability
+- A post is never sent again while its outcome is unknown; it is checked with Meta, then goes to review.
+- Crashed workers, lost queue jobs and Redis outages recover from MongoDB.
+- Errors from Meta are classified; limits retry with growing waits.
+- New post states, rescheduling, deletion, review, email verification page, `/health` and a new header.
+- Production Docker images start. **Rebuild the frontend image to change the API address.**
+- Details: rea/R2.2_REPORT.md
+
 ## 2026-12-23 - REA R1: One API Contract
 - One Zod contract for all 43 endpoints, shared with the frontend and used to generate the API docs.
 - **Breaking:** `{ data }`, `{ data, pagination }` and `{ error: { code, message, data? } }` everywhere.

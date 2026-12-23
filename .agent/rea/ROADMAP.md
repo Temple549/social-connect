@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
 - Date: 2026-12-23
-- Status: **R0 and R1 complete (2026-12-23). R2 to R6 are NOT approved; each needs owner approval first.**
+- Status: **R0, R1 and R2.2 complete (2026-12-23). R2 is implemented and awaits approval. R3 to R6 are NOT approved; each needs owner approval first.**
 - Finding IDs refer to [DISCOVERY_REPORT.md](DISCOVERY_REPORT.md).
 
 ## Principles
@@ -65,7 +65,13 @@ R3 depends on R2 (valid tokens and permissions). R4 depends on R3 (published pos
 
 **Owner action:** register the redirect URL in the Meta app; provide a test Page and Instagram account.
 
+## R2.2 — Publishing reliability (Gate F)
+
+Added by the owner on 2026-12-23. It covered C3, C4, C5, H3, H4, M5 and most of R3. See [R2.2_REPORT.md](R2.2_REPORT.md).
+
 ## R3 — Reliable publishing (Gates E, F)
+
+**Mostly done in R2.2.** Left: dead-letter capture (H11) and returning a scheduled post to draft.
 
 | Task | Fixes |
 |---|---|

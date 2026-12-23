@@ -3,8 +3,10 @@
 Updated: 2026-12-23
 
 ## Current phase
-REA milestone R1 (One API Contract) complete. **Waiting for owner approval before R2.**
-See rea/R1_REPORT.md for evidence and rea/ROADMAP.md for what follows.
+REA milestone R2.2 (Publishing Reliability) complete on `feat/r2.2-publishing-reliability`.
+**Waiting for owner approval. R3 is not approved.** R2 (Meta connection) is implemented on
+`feat/r2-meta-connection`; its own report and approval are separate.
+See rea/R2.2_REPORT.md for evidence and PUBLISHING.md for the design.
 No live Meta, Cloudinary, Resend or Atlas check has been run.
 
 ## Correction to earlier status

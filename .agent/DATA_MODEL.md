@@ -34,10 +34,8 @@ Fields:
 - workspace -> Workspace
 - createdBy -> User
 - caption
-- status: draft | scheduled | published
+- status: draft | scheduled | queued | publishing | published | failed | needs_review (follows from the Publications)
 - scheduledAt
-- processingAt
-- processingBy
 
 Scheduling contract:
 - a scheduled Content has one or more explicit target SocialAccounts supplied
@@ -47,7 +45,6 @@ Scheduling contract:
 Indexes:
 - workspace
 - workspace + status + scheduledAt
-- status + scheduledAt + processingAt
 
 ## Media
 Fields:
@@ -71,8 +68,8 @@ Fields:
 - content -> Content
 - socialAccount -> SocialAccount
 - platform: facebook | instagram
-- status: pending | publishing | published | failed
-- attempts: number, default 0, maximum 3 for scheduled execution
+- status: pending | queued | publishing | published | failed | needs_review
+- attempts: number, default 0, maximum 5 per operation
 - lastAttemptAt
 - nextAttemptAt
 - platformPostId
@@ -80,20 +77,21 @@ Fields:
 - error.message
 - error.code
 
-Scheduled publication creation:
-- scheduling creates one pending Publication for each explicit target
-- the unique workspace + content + platform constraint prevents duplicate
-	platform targets
-- transient failures use nextAttemptAt for bounded retry scheduling; after three
-	attempts the Publication remains failed without another automatic retry
-- ambiguous provider outcomes are recorded as failed with
-	`PROVIDER_OUTCOME_UNKNOWN` and are not retried automatically
+Added in R2.2: operationId, dueAt, leaseOwner, leaseExpiresAt, submittedAt, submittedText,
+providerContainerId, reconcileAttempts. Their purpose is in [PUBLISHING.md](PUBLISHING.md).
 
 Indexes:
 - workspace
 - content
 - workspace + status
 - unique workspace + content + platform
+- status + dueAt; status + leaseExpiresAt (recovery)
+- platform + platformPostId
+
+## PublicationAttempt
+One record per try: workspace, publication, operationId, number, leaseOwner, outcome (running | published |
+retry | failed | unknown | abandoned), startedAt, submittedAt, finishedAt, errorCode, httpStatus, providerCode,
+platformPostId. Unique: operationId + number. No tokens or text from Meta.
 
 ## Comment
 Fields:

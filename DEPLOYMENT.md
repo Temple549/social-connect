@@ -2,6 +2,14 @@
 
 This guide covers deploying Social Connect in various environments.
 
+
+> **Since R2.2**
+> - `RESEND_API_KEY` and `MAIL_FROM` are required.
+> - `NEXT_PUBLIC_API_URL` is built into the frontend image. Set it in `.env` before building, and rebuild to change it.
+> - `GET /health` on the backend answers 200, or 503 without MongoDB.
+> - The MongoDB container now runs as a replica set. MongoDB and Redis ports are open only to this machine.
+> - Posts more than an hour late are marked failed at startup, never published.
+
 ## Table of Contents
 - [Quick Start (Docker)](#quick-start-docker)
 - [Development Setup](#development-setup)
