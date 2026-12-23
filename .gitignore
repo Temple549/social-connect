@@ -45,3 +45,10 @@ desktop.ini
 # TypeScript generated files
 *.tsbuildinfo
 next-env.d.ts
+# Local test artifacts
+backend/.tmp-check/
+backend/$null
+backend/test-output.txt
+backend/test-results.txt
+**/playwright-report/
+**/test-results/
