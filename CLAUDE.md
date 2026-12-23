@@ -20,10 +20,17 @@ Existing application under repair. Extend what is here; do not rebuild it.
 | Develop | `npm run dev` (port 5000) | `npm run dev` (port 3000) |
 | Type check | `npx tsc --noEmit` | `npx tsc --noEmit` |
 | Lint | none configured | `npm run lint` |
-| Test | `npm test` | end-to-end suite is broken (H9) |
+| Test | `npm test` | `npm test`; the Playwright suite is broken (H9) |
 | Build | `npm run build` | `npm run build` |
 
 Do not run `next build` while `next dev` is running: both write to `.next`.
+
+## API contract
+
+`backend/src/contracts/` is the single source for request and response shapes. After
+changing it, run `npm run contracts:sync` in `backend/`. Never edit
+`frontend/lib/contracts/` or declare response types by hand. See
+`backend/src/config/API_README.md`.
 
 ## Backend tests
 

@@ -109,6 +109,7 @@ Fields:
 - status: active | deleted
 - canReply
 - repliedAt
+- postedAt: when it was posted on the platform, if reported
 - createdAt, updatedAt
 
 Unique compound index:

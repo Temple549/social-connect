@@ -25,216 +25,80 @@ Obtain a token by registering or logging in at `/auth/register` or `/auth/login`
 
 **Token expiration:** 10 minutes (refresh mechanism planned for V2)
 
-## Error Response Format
+## Response Format
 
-All errors follow a consistent format:
+Every success has a `data` property. Lists that can grow also have `pagination`.
+
+```json
+{ "data": { "id": "507f1f77bcf86cd799439013" } }
+```
+
+```json
+{
+  "data": [],
+  "pagination": { "page": 1, "limit": 20, "total": 0, "totalPages": 0 }
+}
+```
+
+- **Dates** are ISO 8601 in UTC, for example `2026-12-01T10:00:00.000Z`.
+- **Missing values** are `null` and never left out. A missing metric is `null`, not `0`.
+- **`id`** is always our own ID. Meta's IDs have other names, such as `platformAccountId`, and are for display only.
+
+## Pagination
+
+Send `?page=1&limit=20`. The default limit is 20 and the maximum is 100. These endpoints are paginated: content, comments, metrics, campaigns, and the two job lists.
+
+Comments are read live from Meta on each request, so `total` counts only the batch Meta returned: at most 100 for Facebook and 50 for Instagram.
+
+## Error Response Format
 
 ```json
 {
   "error": {
-    "code": "ERROR_CODE",
-    "message": "Human-readable error message",
-    "data": {
-      "fields": {
-        "fieldName": "Field-specific error message"
-      }
-    }
+    "code": "VALIDATION_ERROR",
+    "message": "Validation failed.",
+    "data": { "fields": { "email": "Invalid email address." } }
   }
 }
 ```
 
-### Error Codes
+`data` is optional.
 
-| Code | HTTP Status | Description |
-|------|-------------|-------------|
-| `VALIDATION_ERROR` | 400 | Request validation failed (includes field-level errors) |
-| `AUTHENTICATION_ERROR` | 401 | Invalid or missing credentials |
-| `AUTHORIZATION_ERROR` | 403 | Insufficient permissions |
-| `NOT_FOUND` | 404 | Resource not found |
-| `CONFLICT` | 409 | Resource conflict (duplicate, invalid state) |
-| `RATE_LIMIT_EXCEEDED` | 429 | Too many requests |
-| `EXTERNAL_SERVICE_ERROR` | 502 | Third-party API failure |
-| `INTERNAL_SERVER_ERROR` | 500 | Unexpected server error |
-| `TENANT_ISOLATION_VIOLATION` | 403 | Cross-workspace access denied (security violation) |
+| Code | HTTP status | Meaning |
+|---|---|---|
+| `VALIDATION_ERROR` | 400 | The request is not valid; field messages are in `data.fields`. Also used when Meta rejects a request |
+| `AUTHENTICATION_ERROR` | 401 | Wrong credentials, or a missing, invalid or expired token |
+| `AUTHORIZATION_ERROR` | 403 | Not allowed |
+| `TENANT_ISOLATION_VIOLATION` | 403 | Cross-workspace access denied |
+| `NOT_FOUND` | 404, 410 | Does not exist in this workspace, or has expired |
+| `CONFLICT` | 409 | Not possible in the current state |
+| `PAYLOAD_TOO_LARGE` | 413 | The upload or body is too large |
+| `RATE_LIMIT_EXCEEDED` | 429 | Wait `data.retryAfter` seconds |
+| `INTERNAL_SERVER_ERROR` | 500 | Unexpected failure |
+| `EXTERNAL_SERVICE_ERROR` | 502 | Meta or another outside service failed |
+| `SERVICE_UNAVAILABLE` | 503 | Job queues are unhealthy |
+
+Text from Meta is never passed on.
 
 ## Rate Limiting
 
-Rate limits are enforced on sensitive endpoints:
+- **Register and login:** 5 failed attempts per 15 minutes
+- **Password reset:** 5 requests per 15 minutes
+- **OAuth:** 10 requests per 15 minutes
+- **Uploads:** 20 per 10 minutes
 
-- **Auth endpoints** (`/auth/login`, `/auth/register`): 5 requests per 15 minutes
-- **OAuth endpoints** (`/social-accounts/*`): 10 requests per 15 minutes
-- **Upload endpoints** (`/content/:id/media`): 20 uploads per 10 minutes
-
-When rate limited, you'll receive a `429` response with `retryAfter` seconds in the error data.
-
-## Pagination
-
-Currently not implemented. All list endpoints return all results.
-
-**Planned for V2:**
-- `?page=1&limit=20` query parameters
-- `X-Total-Count` and `Link` headers
-
-## Request/Response Examples
-
-### Register a New User
-
-```http
-POST /api/v1/auth/register
-Content-Type: application/json
-
-{
-  "email": "user@example.com",
-  "password": "SecurePass123!",
-  "firstName": "John",
-  "lastName": "Doe",
-  "workspaceName": "My Company"
-}
-```
-
-**Response (201 Created):**
-```json
-{
-  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "user": {
-    "id": "507f1f77bcf86cd799439011",
-    "email": "user@example.com",
-    "firstName": "John",
-    "lastName": "Doe",
-    "status": "active"
-  },
-  "workspace": {
-    "id": "507f1f77bcf86cd799439012",
-    "name": "My Company",
-    "status": "active"
-  }
-}
-```
-
-### Login
-
-```http
-POST /api/v1/auth/login
-Content-Type: application/json
-
-{
-  "email": "user@example.com",
-  "password": "SecurePass123!"
-}
-```
-
-**Response (200 OK):** Same as registration response
-
-### Create Content
-
-```http
-POST /api/v1/content
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{
-  "caption": "Check out our new product launch! 🚀"
-}
-```
-
-**Response (201 Created):**
-```json
-{
-  "id": "507f1f77bcf86cd799439013",
-  "workspace": "507f1f77bcf86cd799439012",
-  "createdBy": "507f1f77bcf86cd799439011",
-  "caption": "Check out our new product launch! 🚀",
-  "status": "draft",
-  "createdAt": "2026-09-30T14:23:15.000Z",
-  "updatedAt": "2026-09-30T14:23:15.000Z"
-}
-```
-
-### List Content
-
-```http
-GET /api/v1/content
-Authorization: Bearer <token>
-```
-
-**Response (200 OK):**
-```json
-[
-  {
-    "id": "507f1f77bcf86cd799439013",
-    "workspace": "507f1f77bcf86cd799439012",
-    "createdBy": "507f1f77bcf86cd799439011",
-    "caption": "Check out our new product launch! 🚀",
-    "status": "draft",
-    "createdAt": "2026-09-30T14:23:15.000Z",
-    "updatedAt": "2026-09-30T14:23:15.000Z"
-  }
-]
-```
-
-### Upload Media
-
-```http
-POST /api/v1/content/507f1f77bcf86cd799439013/media
-Authorization: Bearer <token>
-Content-Type: multipart/form-data
-
-file=@image.jpg
-```
-
-**Response (201 Created):**
-```json
-{
-  "id": "507f1f77bcf86cd799439014",
-  "content": "507f1f77bcf86cd799439013",
-  "workspace": "507f1f77bcf86cd799439012",
-  "uploadedBy": "507f1f77bcf86cd799439011",
-  "type": "image",
-  "url": "https://res.cloudinary.com/social-connect/image/upload/v1234567890/abc123.jpg",
-  "publicId": "abc123",
-  "fileName": "image.jpg",
-  "mimeType": "image/jpeg",
-  "size": 2048576,
-  "createdAt": "2026-09-30T14:24:00.000Z",
-  "updatedAt": "2026-09-30T14:24:00.000Z"
-}
-```
-
-### Schedule Content
+## Publishing
 
 ```http
 PATCH /api/v1/content/507f1f77bcf86cd799439013/schedule
-Authorization: Bearer <token>
-Content-Type: application/json
 
 {
-  "scheduledAt": "2026-10-01T12:00:00.000Z",
-  "targets": [
-    {
-      "platform": "facebook",
-      "socialAccountId": "507f1f77bcf86cd799439015"
-    },
-    {
-      "platform": "instagram",
-      "socialAccountId": "507f1f77bcf86cd799439016"
-    }
-  ]
+  "scheduledAt": "now",
+  "targets": [{ "platform": "facebook", "socialAccountId": "507f1f77bcf86cd799439015" }]
 }
 ```
 
-**Response (200 OK):**
-```json
-{
-  "id": "507f1f77bcf86cd799439013",
-  "workspace": "507f1f77bcf86cd799439012",
-  "createdBy": "507f1f77bcf86cd799439011",
-  "caption": "Check out our new product launch! 🚀",
-  "status": "scheduled",
-  "scheduledAt": "2026-10-01T12:00:00.000Z",
-  "createdAt": "2026-09-30T14:23:15.000Z",
-  "updatedAt": "2026-09-30T14:25:00.000Z"
-}
-```
+`scheduledAt` is `"now"` or a future time with a time zone. It is always required, so a missing value can never publish by accident. The response means the post was **queued**, not published; read `GET /content/:contentId/publications` for the outcome on each platform.
 
 ## Validation Rules
 
@@ -253,15 +117,14 @@ Content-Type: application/json
 - Optional field
 
 ### Scheduled Time
-- Must be ISO 8601 format
-- Must be in the future
+- `"now"`, or ISO 8601 with a time zone and in the future
 - Example: `2026-10-01T12:00:00.000Z`
 
 ### Media Upload
 - **Max file size:** 10MB
 - **Allowed types:**
   - Images: JPEG, PNG, GIF, WebP
-  - Videos: MP4, MOV, AVI (Note: Facebook video publishing not yet implemented)
+  - Videos: MP4, WebM, MOV (Note: Facebook video publishing not yet implemented)
 - Magic byte validation enforced (file extension alone not trusted)
 
 ### ObjectId Validation

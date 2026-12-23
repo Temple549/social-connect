@@ -137,3 +137,12 @@ environment setting avoids inventing one.
 The critical SRV validation advisory in the MongoDB driver has no fix for
 Mongoose 8. Tests pass against MongoDB 7; the upgrade has not been exercised
 against the hosted Atlas database.
+
+### One API contract in Zod, copied to the frontend (2026-12-23, R1)
+`backend/src/contracts/` defines every endpoint. The frontend uses a generated copy
+instead of a shared package, because the two apps have separate Docker builds and
+deployments and a monorepo would be a larger change. CI fails when the copy differs.
+
+### Publish now is an explicit value (2026-12-23, R1)
+`scheduledAt: "now"` publishes as soon as possible. Treating a missing time as "now"
+was rejected because a client bug could then publish by accident.

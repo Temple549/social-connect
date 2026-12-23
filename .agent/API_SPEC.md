@@ -1,49 +1,28 @@
 # API Specification
 
-Base path during development: `/api/v1`
+**The contract is code:** `backend/src/contracts/`. It lists every endpoint with its
+request, response, access level and status. Browse it at `/api-docs`. This file
+keeps only the reasoning and provider research that code cannot express.
+How to change the contract: `backend/src/config/API_README.md`.
 
-## Auth
-POST /auth/register
-POST /auth/login
+Base path: `/api/v1`. Shared rules:
+- Success is `{ data }`, or `{ data, pagination }` for lists that can grow.
+- Errors are `{ error: { code, message, data? } }`. Raw provider text is never returned.
+- Dates are ISO 8601 UTC strings; missing values are `null`.
+- `id` is our ID. Meta's IDs have other names and are not accepted in its place.
 
-## Content
-POST /content
-GET /content
-GET /content/:id
-PATCH /content/:id
-PATCH /content/:id/schedule
-
-Schedule body:
-```json
-{
-	"scheduledAt": "2026-09-23T12:00:00.000Z",
-	"targets": [
-		{ "platform": "facebook", "socialAccountId": "<workspace account id>" },
-		{ "platform": "instagram", "socialAccountId": "<workspace account id>" }
-	]
-}
-```
-
+## Publishing rules
+`PATCH /content/:id/schedule` takes `scheduledAt` (`"now"` or a future time) and one
+target per platform. `"now"` uses the server's clock. The time is required so that
+leaving it out can never publish.
 Targets are required, must belong to the authenticated workspace, and may
 contain at most one account per supported platform. Scheduling creates one
 pending Publication per target; the worker later executes those Publications.
 
-## Media
-POST /content/:id/media
-GET /content/:id/media
-DELETE /content/:contentId/media/:mediaId
-
 ## Comments
-Planned routes:
-- GET /content/:id/comments?platform=facebook|instagram
-- POST /content/:id/comments/:commentId/replies
-
-Comment responses expose the local comment ID, platform, provider comment ID,
-content/publication relationship, sanitized author display fields, message,
-status, reply capability, parent comment ID, and timestamps. They never expose
-provider access tokens or raw provider payloads. Reply requests contain a
-message and are authorized through the authenticated workspace and the parent
-comment's publication/platform.
+Comments are fetched live on each request and stored as they are read. Replies are
+authorized through the workspace and the parent comment. `postedAt` is the platform's
+time; `authorName` is `null` when Meta does not share it.
 
 Facebook retrieval uses the published Page post's `/comments` edge with a Page
 access token. Current provider requirements include the permissions needed to
@@ -169,9 +148,6 @@ are designed and implemented.
 Protected resource routes normally use:
 authenticate → requireWorkspace → controller/service
 
-## Error contract
-The project is moving toward centralized application errors. Until standardized, preserve clear HTTP status behavior and do not leak sensitive provider details.
-
 ## Background jobs
 
 All routes require authentication.
@@ -196,12 +172,9 @@ by default):
 Workspace lists examine at most the newest 1,000 jobs in a queue state.
 
 ## Insights
-Planned route:
-- GET /content/:id/insights?platform=facebook|instagram
-
-The response contains normalized metric name, numeric value, period, measured
-timestamp, and platform. Only metrics returned by the provider are persisted;
-unsupported or unavailable metrics are omitted.
+Only metrics Meta returns are stored; missing ones are left out, never sent as zero.
+Each reading is a running total for its post, so clients must use the newest reading
+per post and metric rather than adding readings together.
 
 Current provider contract verified 2026-09-22:
 - Facebook uses the Page/Page-post `/insights` edge with explicit metric names.
@@ -223,123 +196,4 @@ workspace override.
 V1 is read-only. Campaign retrieval and metrics require an explicitly connected
 Meta ad account in the authenticated workspace and the `ads_read` permission.
 
-### Ad account connection
-
-**POST /api/v1/auth/meta/select-ad-account**
-Select and persist an ad account from the pending Meta OAuth connection.
-
-Request:
-```json
-{
-  "connectionId": "string",
-  "adAccountId": "string"
-}
-```
-
-Response (201):
-```json
-{
-  "message": "Ad account connected successfully.",
-  "adAccount": {
-    "id": "string",
-    "adAccountId": "string",
-    "accountName": "string",
-    "platform": "meta",
-    "status": "connected",
-    "tokenExpiresAt": "date|null",
-    "createdAt": "date",
-    "updatedAt": "date"
-  }
-}
-```
-
-**GET /api/v1/auth/ad-accounts**
-List all ad account connections for the workspace.
-
-Response (200):
-```json
-{
-  "adAccounts": [
-    {
-      "id": "string",
-      "platform": "meta",
-      "adAccountId": "string",
-      "accountName": "string",
-      "tokenExpiresAt": "date|null",
-      "status": "connected|disconnected|expired|error",
-      "createdAt": "date",
-      "updatedAt": "date"
-    }
-  ]
-}
-```
-
-**DELETE /api/v1/auth/ad-accounts/:id**
-Disconnect an ad account from the workspace.
-
-Response (200):
-```json
-{
-  "message": "Ad account disconnected successfully."
-}
-```
-
-### Campaign operations
-
-**POST /api/v1/campaigns/sync**
-Sync campaigns from Meta for a specific ad account.
-
-Request:
-```json
-{
-  "adAccountId": "string"
-}
-```
-
-Response (200):
-```json
-{
-  "message": "Successfully synced N campaign(s).",
-  "syncedCount": 5
-}
-```
-
-**GET /api/v1/campaigns**
-List campaigns for the workspace. Optional query param `adAccountId` to filter by ad account.
-
-Response (200):
-```json
-{
-  "campaigns": [
-    {
-      "id": "string",
-      "campaignId": "string",
-      "name": "string",
-      "status": "string",
-      "objective": "string|undefined",
-      "startTime": "date|undefined",
-      "endTime": "date|undefined",
-      "lastSyncedAt": "date|undefined"
-    }
-  ]
-}
-```
-
-**GET /api/v1/campaigns/:id/insights**
-Get insights for a specific campaign. Query params: `dateStart` and `dateStop` (ISO date strings, max 90-day range).
-
-Response (200):
-```json
-{
-  "insights": {
-    "campaignId": "string",
-    "dateStart": "date",
-    "dateStop": "date",
-    "impressions": "number|undefined",
-    "clicks": "number|undefined",
-    "spend": "number|undefined",
-    "reach": "number|undefined"
-  }
-}
-```
-
+Campaign requests take our `AdAccount.id`, not Meta's `act_...` ID.
