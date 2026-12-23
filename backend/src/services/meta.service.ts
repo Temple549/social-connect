@@ -311,7 +311,7 @@ export async function createPendingMetaConnection(
       pageId: page.pageId,
       pageName: page.pageName,
       tasks: page.tasks,
-      instagramAccount: page.instagramAccount,
+      instagramAccount: page.instagramAccount ?? undefined,
     })),
     expiresAt: new Date(Date.now() + 10 * 60 * 1000),
   });
