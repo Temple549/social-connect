@@ -24,23 +24,22 @@ npm install
 
 **Backend** (`backend\.env`):
 ```env
-# Required values (use your own credentials):
+# Already configured - verify these values:
 MONGODB_URI=your_mongodb_atlas_connection_string
-JWT_ACCESS_SECRET=your_jwt_secret_key
+JWT_SECRET=your_jwt_secret_key
 CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
 CLOUDINARY_API_KEY=your_cloudinary_api_key
 CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 META_APP_ID=your_meta_app_id
 META_APP_SECRET=your_meta_app_secret
-META_TOKEN_ENCRYPTION_KEY=base64_encoded_32_byte_key
-META_OAUTH_REDIRECT_URI=http://localhost:5000/api/v1/social-accounts/meta/callback
+META_REDIRECT_URI=http://localhost:3001/auth/callback
 API_VERSION=v1
-PORT=5000
+PORT=3000
 ```
 
 **Frontend** (create `frontend\.env.local`):
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:5000/api/v1
+NEXT_PUBLIC_API_URL=http://localhost:3000/api/v1
 ```
 
 ### 3. Run Development Servers
@@ -50,20 +49,18 @@ NEXT_PUBLIC_API_URL=http://localhost:5000/api/v1
 cd C:\Social-connect\backend
 npm run dev
 ```
-Backend will run at: `http://localhost:5000`
+Backend will run at: `http://localhost:3000`
 
 **Terminal 2 - Frontend:**
 ```bash
 cd C:\Social-connect\frontend
 npm run dev
 ```
-Frontend will run at: `http://localhost:3000`
-
-If port 3000 is already in use, start the frontend with `npm run dev -- -p 3001`.
+Frontend will run at: `http://localhost:3001`
 
 ### 4. Test the Application
 
-Open your browser to: `http://localhost:3000`
+Open your browser to: `http://localhost:3001`
 
 **Test Flow:**
 1. Register a new account → Creates user + workspace

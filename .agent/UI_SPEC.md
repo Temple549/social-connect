@@ -186,27 +186,3 @@ Aim for a polished SaaS dashboard:
 The UI should feel like one product, not a collection of separately styled pages.
 
 
-## SOCIAL CONNECT LANDING PAGE
-
-Primary objective:
-Explain the product quickly and drive visitors into registration/demo flow.
-
-Primary audience:
-- content creators
-- small businesses
-- companies managing social media
-
-Primary product promise:
-Manage social media activity from one workspace.
-
-Tone:
-- professional
-- confident
-- modern
-- clear
-- human
-- not overly corporate
-- not gimmicky
-
-The landing page should feel like a real SaaS product company,
-not a template marketplace or AI-generated marketing page.

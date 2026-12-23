@@ -103,15 +103,15 @@ workspace and explicit ad-account identity; it cannot be inferred from a Page
 or Instagram SocialAccount because Marketing API access requires an ad-account
 authorization contract and `ads_read` permission.
 
-### Meta ad-account authorization extends existing Meta OAuth
-The existing Meta OAuth flow is extended to include `ads_read` permission and
-ad-account discovery. Ad accounts are stored in a separate AdAccount model
-rather than reusing SocialAccount, because ad accounts have different permission
-scope, identity contract, and lifecycle from Page/Instagram publishing accounts.
-This preserves clear separation between publishing credentials and Ads monitoring
-credentials while reusing the OAuth authorization flow. Migration of existing
-Meta connections to request ads_read is deferred; users must reconnect to enable
-Ads monitoring.
+### Meta ad-account authorization requires separate OAuth flow
+The initial approach of combining `ads_read` with social publishing permissions
+was rejected by Meta's Facebook Login. Ad account authorization must use a
+separate dedicated advertising OAuth flow that requests `ads_read` independently.
+Ad accounts are stored in a separate AdAccount model rather than reusing
+SocialAccount, preserving clear separation between publishing credentials and Ads
+monitoring credentials. Migration of existing Meta connections is deferred; users
+must complete a future dedicated advertising authorization flow to enable Ads
+monitoring.
 
 ### Frontend stack: Next.js 15 + TypeScript + Tailwind CSS
 The frontend is built with Next.js 15 (App Router), TypeScript, and Tailwind CSS
