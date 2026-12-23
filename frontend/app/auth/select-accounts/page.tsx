@@ -63,7 +63,7 @@ export default function SelectAccountsPage() {
     // Each account is saved on its own, so one failure does not undo the others.
     const { connectionId } = connectionData;
     const instagramPage = connectionData.pages.find(
-      (page) => page.instagramAccount?.id === selection.instagram
+      (page) => page.instagramAccount && page.instagramAccount.id === selection.instagram
     );
     const steps: Array<{ name: string; connect: () => Promise<unknown> }> = [];
     if (selection.facebook) {

@@ -98,6 +98,17 @@ describe('Choosing accounts', () => {
     expect(sessionStorage.getItem('meta_connection')).toBeNull();
   });
 
+  it('connects only what was chosen when another Page has no Instagram account', async () => {
+    const sent = stubApi({ selectSocialAccount: { data: account() } });
+    open(discovery);
+    await userEvent.click(await screen.findByRole('radio', { name: /^Bakery/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Connect Selected Accounts' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(sent.map(({ body }) => body)).toEqual([
+      { connectionId: ID.other, pageId: 'page-1', platform: 'facebook' },
+    ]);
+  });
+
   it('says which account was saved when another fails', async () => {
     let calls = 0;
     vi.stubGlobal('fetch', vi.fn(async () => {
