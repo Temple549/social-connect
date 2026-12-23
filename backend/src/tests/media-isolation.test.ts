@@ -82,6 +82,7 @@ test('rejects a content resource from another workspace before listing media', a
 
 test('deletes Cloudinary and MongoDB records using the same tenant-scoped query', async () => {
   const events: string[] = [];
+  (Content as any).findOne = async () => ({ _id: contentId, workspace: ownWorkspaceId, status: 'draft' });
   let mediaQuery: unknown;
   let deleteQuery: unknown;
 

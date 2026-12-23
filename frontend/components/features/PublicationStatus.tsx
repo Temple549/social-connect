@@ -1,9 +1,10 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getToken } from '@/lib/auth/session';
-import { getContentPublications } from '@/lib/api/content';
+import { getContentPublications, resolvePublication } from '@/lib/api/content';
 import { Publication } from '@/types/api';
+import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { format } from 'date-fns';
 
@@ -24,10 +25,15 @@ const platformConfig = {
   },
 };
 
-const statusConfig = {
+const statusConfig: Record<Publication['status'], { label: string; color: string; icon: string }> = {
   pending: {
-    label: 'Pending',
-    color: 'bg-yellow-100 text-yellow-800',
+    label: 'Scheduled',
+    color: 'bg-blue-100 text-blue-800',
+    icon: '⏳',
+  },
+  queued: {
+    label: 'Queued',
+    color: 'bg-blue-100 text-blue-800',
     icon: '⏳',
   },
   publishing: {
@@ -45,10 +51,16 @@ const statusConfig = {
     color: 'bg-red-100 text-red-800',
     icon: '✗',
   },
+  needs_review: {
+    label: 'Needs review',
+    color: 'bg-yellow-100 text-yellow-800',
+    icon: '?',
+  },
 };
 
 export function PublicationStatus({ contentId }: PublicationStatusProps) {
   const token = getToken();
+  const queryClient = useQueryClient();
 
   const { data: publications, isLoading } = useQuery<Publication[]>({
     queryKey: ['publications', contentId],
@@ -57,9 +69,18 @@ export function PublicationStatus({ contentId }: PublicationStatusProps) {
     // Poll every 10 seconds while an outcome is still expected
     refetchInterval: (query) => {
       const hasPending = query.state.data?.some(
-        (p) => p.status === 'pending' || p.status === 'publishing' || p.nextAttemptAt !== null
+        (p) => p.status === 'pending' || p.status === 'queued' || p.status === 'publishing'
       );
       return hasPending ? 10000 : false;
+    },
+  });
+
+  const resolveMutation = useMutation({
+    mutationFn: ({ id, outcome }: { id: string; outcome: 'published' | 'not_published' }) =>
+      resolvePublication(id, outcome),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['publications', contentId] });
+      queryClient.invalidateQueries({ queryKey: ['content'] });
     },
   });
 
@@ -114,13 +135,35 @@ export function PublicationStatus({ contentId }: PublicationStatusProps) {
                     </p>
                   )}
 
-                  {publication.status === 'failed' && publication.error && (
-                    <p className="text-xs text-red-600 mt-1">{publication.error.message}</p>
+                  {publication.error && (
+                    <p
+                      className={`text-xs mt-1 ${
+                        publication.status === 'failed' ? 'text-red-600' : 'text-gray-600'
+                      }`}
+                    >
+                      {publication.error.message}
+                    </p>
+                  )}
+
+                  {publication.status === 'needs_review' && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {(['published', 'not_published'] as const).map((outcome) => (
+                        <Button
+                          key={outcome}
+                          size="sm"
+                          variant="secondary"
+                          disabled={resolveMutation.isPending}
+                          onClick={() => resolveMutation.mutate({ id: publication.id, outcome })}
+                        >
+                          {outcome === 'published' ? 'It was published' : 'It was not published'}
+                        </Button>
+                      ))}
+                    </div>
                   )}
 
                   {publication.nextAttemptAt && publication.attempts > 0 && (
                     <p className="text-xs text-gray-500 mt-1">
-                      Attempt {publication.attempts} of 3
+                      Tried {publication.attempts} {publication.attempts === 1 ? 'time' : 'times'}
                     </p>
                   )}
                 </div>
@@ -140,6 +183,9 @@ export function PublicationStatus({ contentId }: PublicationStatusProps) {
           );
         })}
       </div>
+      {resolveMutation.error && (
+        <p role="alert" className="mt-3 text-sm text-red-700">{resolveMutation.error.message}</p>
+      )}
     </div>
   );
 }

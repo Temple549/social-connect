@@ -3,7 +3,30 @@ import { dateTimeSchema, idSchema, paginationQuerySchema, platformSchema } from 
 
 export const MAX_CAPTION_LENGTH = 2200;
 
-export const contentStatusSchema = z.enum(['draft', 'scheduled', 'published']);
+/** A post's status summarises its publications; see .agent/PUBLISHING.md. */
+export const contentStatusSchema = z.enum([
+  'draft',
+  'scheduled',
+  'queued',
+  'publishing',
+  'published',
+  'failed',
+  'needs_review',
+]);
+export type ContentStatus = z.infer<typeof contentStatusSchema>;
+
+export const publicationStatusSchema = z.enum([
+  /** Waiting for its scheduled time. */
+  'pending',
+  /** Due now, or waiting for an automatic retry (see nextAttemptAt). */
+  'queued',
+  'publishing',
+  'published',
+  'failed',
+  /** Meta did not confirm the outcome. It is never sent again until the user decides. */
+  'needs_review',
+]);
+export type PublicationStatus = z.infer<typeof publicationStatusSchema>;
 
 export const contentSchema = z.object({
   id: idSchema,
@@ -59,7 +82,7 @@ export const publicationSchema = z.object({
   content: idSchema,
   socialAccount: idSchema,
   platform: platformSchema,
-  status: z.enum(['pending', 'publishing', 'published', 'failed']),
+  status: publicationStatusSchema,
   attempts: z.number().int(),
   platformPostId: z.string().nullable(),
   publishedAt: dateTimeSchema.nullable(),
@@ -71,6 +94,13 @@ export const publicationSchema = z.object({
   updatedAt: dateTimeSchema,
 });
 export type Publication = z.infer<typeof publicationSchema>;
+
+/** The user's answer after looking at the Page or profile. */
+export const resolvePublicationSchema = z.object({
+  outcome: z.enum(['published', 'not_published'], {
+    message: 'outcome must be "published" or "not_published".',
+  }),
+});
 
 export const mediaSchema = z.object({
   id: idSchema,

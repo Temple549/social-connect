@@ -2,6 +2,7 @@ import express, { Request, Response, Router } from 'express';
 import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
 import env from './config/env';
+import { healthController } from './controllers/health.controller';
 import { swaggerSpec } from './config/swagger';
 import { AuthorizationError, NotFoundError } from './errors';
 import { errorHandler } from './middleware/error-handler.middleware';
@@ -36,6 +37,9 @@ const app = express();
 
 // Security headers - apply first
 app.use(securityHeaders);
+
+// Before logging: probes call this every few seconds
+app.get('/health', healthController);
 
 // Request logging - after security headers
 app.use(requestLogger);

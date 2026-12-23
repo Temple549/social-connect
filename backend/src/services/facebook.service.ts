@@ -1,9 +1,18 @@
-import { Types } from 'mongoose';
-import { Content } from '../models/Content';
-import { Media } from '../models/Media';
-import { SocialAccount } from '../models/SocialAccount';
 import env from '../config/env';
-import { getSocialAccountAccessToken } from './meta.service';
+import { SocialAccount } from '../models/SocialAccount';
+import { graphRequest } from './publishing/graph-request';
+import {
+  accessTokenFor,
+  findSubmittedPost,
+  loadPost,
+  noHooks,
+  PublishHooks,
+  PublishInput,
+  readPosts,
+  ReconcileInput,
+  ReconcileResult,
+} from './publishing/provider';
+import { PublishError, unclearOutcome } from './publishing/publish-error';
 
 const FACEBOOK_GRAPH_HOST = 'https://graph.facebook.com';
 
@@ -23,96 +32,63 @@ function providerError(message: string, status = 502): Error & { status: number 
   return Object.assign(new Error(message), { status });
 }
 
-async function postFacebook(
-  path: string,
-  accessToken: string,
-  fields: Record<string, string>
-): Promise<{ id?: string; post_id?: string }> {
-  const response = await fetch(`${FACEBOOK_GRAPH_HOST}/${env.META_API_VERSION}${path}`, {
+export async function publishFacebookContent(
+  input: PublishInput,
+  hooks: PublishHooks = noHooks
+): Promise<FacebookPublishResult> {
+  const { text, media, account } = await loadPost(input, 'facebook');
+
+  if (media.length > 1) {
+    throw new PublishError('rejected', 'UNSUPPORTED_MEDIA', 'Facebook posts can have at most one image.');
+  }
+  if (media[0]?.type === 'video') {
+    throw new PublishError('rejected', 'UNSUPPORTED_MEDIA', 'Publishing video to Facebook is not supported yet.');
+  }
+  if (!text && !media[0]) {
+    throw new PublishError('rejected', 'EMPTY_POST', 'Add a caption or an image before publishing.');
+  }
+
+  const accessToken = await accessTokenFor(input.socialAccountId, input.workspaceId);
+  await hooks.beforeSubmit(text);
+  const result = await graphRequest({
+    stage: 'submit',
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: new URLSearchParams(fields),
+    path: `/${account.pageId}/${media[0] ? 'photos' : 'feed'}`,
+    accessToken,
+    fields: media[0]
+      ? { url: media[0].url, caption: text, access_token: accessToken }
+      : { message: text, access_token: accessToken },
   });
-  const body = await response.text();
-  let parsed: unknown;
 
-  try {
-    parsed = JSON.parse(body);
-  } catch {
-    throw providerError('Facebook returned an invalid publishing response.');
+  // For photos, "id" is the photo and "post_id" is the post that shows it.
+  const platformPostId = result.post_id ?? result.id;
+  if (typeof platformPostId !== 'string' || !platformPostId) {
+    throw unclearOutcome();
   }
-
-  if (!response.ok) {
-    throw providerError('Facebook publishing failed.', response.status >= 400 && response.status < 500 ? 400 : 502);
-  }
-
-  if (typeof parsed !== 'object' || parsed === null) {
-    throw providerError('Facebook returned an invalid publishing response.');
-  }
-
-  return parsed as { id?: string; post_id?: string };
+  return { platformPostId };
 }
 
-export async function publishFacebookContent(input: {
-  workspaceId: Types.ObjectId;
-  contentId: Types.ObjectId;
-  socialAccountId: Types.ObjectId;
-}): Promise<FacebookPublishResult> {
-  const content = await Content.findOne({
-    _id: input.contentId,
-    workspace: input.workspaceId,
-  }).lean();
-
-  if (!content) {
-    throw providerError('Content not found in this workspace.', 404);
-  }
-
+/**
+ * Look for a post on the Page. Facebook offers no way to ask whether one particular
+ * request succeeded, so finding the post is proof and not finding it is not.
+ */
+export async function reconcileFacebookPublication(input: ReconcileInput): Promise<ReconcileResult> {
   const account = await SocialAccount.findOne({
     _id: input.socialAccountId,
     workspace: input.workspaceId,
     platform: 'facebook',
   }).lean();
+  if (!account) return { outcome: 'unknown' };
 
-  if (!account) {
-    throw providerError('Facebook account not found in this workspace.', 404);
-  }
-
-  const media = await Media.find({
-    content: input.contentId,
-    workspace: input.workspaceId,
-  }).sort({ createdAt: 1 }).lean();
-
-  if (media.length > 1) {
-    throw providerError('Facebook publishing supports at most one media item.', 400);
-  }
-
-  if (media[0]?.type === 'video') {
-    throw providerError('Facebook video publishing is deferred until resumable uploads are supported.', 400);
-  }
-
-  const accessToken = await getSocialAccountAccessToken(
-    input.socialAccountId.toHexString(),
-    input.workspaceId.toHexString()
-  );
-  const caption = content.caption?.trim() ?? '';
-  const fields: Record<string, string> = media[0]
-    ? { url: media[0].url, caption, access_token: accessToken }
-    : { message: caption, access_token: accessToken };
-  const result = await postFacebook(
-    media[0] ? `/${account.pageId}/photos` : `/${account.pageId}/feed`,
+  const accessToken = await accessTokenFor(input.socialAccountId, input.workspaceId);
+  const feed = await graphRequest({
+    stage: 'prepare',
+    method: 'GET',
+    path: `/${account.pageId}/feed?fields=id,message,created_time&limit=100`,
     accessToken,
-    fields
-  );
-  const platformPostId = result.id ?? result.post_id;
-
-  if (!platformPostId) {
-    throw providerError('Facebook returned no post ID.');
-  }
-
-  return { platformPostId };
+  });
+  const platformPostId = await findSubmittedPost('facebook', readPosts(feed, 'message', 'created_time'), input);
+  return platformPostId ? { outcome: 'published', platformPostId } : { outcome: 'unknown' };
 }
 
 export async function getFacebookComments(input: {

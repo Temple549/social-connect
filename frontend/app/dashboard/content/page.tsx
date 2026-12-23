@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { listContent } from '@/lib/api/content';
+import { ContentStatusBadge } from '@/components/features/ContentStatusBadge';
 import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -59,23 +60,6 @@ export default function ContentListPage() {
     );
   }
 
-  const getStatusBadge = (status: string) => {
-    const styles = {
-      draft: 'bg-gray-100 text-gray-800',
-      scheduled: 'bg-blue-100 text-blue-800',
-      published: 'bg-green-100 text-green-800',
-    };
-    return (
-      <span
-        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-          styles[status as keyof typeof styles] || styles.draft
-        }`}
-      >
-        {status.charAt(0).toUpperCase() + status.slice(1)}
-      </span>
-    );
-  };
-
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
@@ -112,7 +96,7 @@ export default function ContentListPage() {
                     </div>
                   </div>
                   <div className="ml-4 flex-shrink-0">
-                    {getStatusBadge(item.status)}
+                    <ContentStatusBadge status={item.status} />
                   </div>
                 </div>
               </div>

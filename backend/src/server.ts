@@ -4,6 +4,21 @@ import env from './config/env';
 import { log } from './config/logger';
 import { PasswordResetToken } from './models/PasswordResetToken';
 import { initializeWorkers, shutdownWorkers } from './queues/init-workers';
+import { startPublicationRecovery, stopPublicationRecovery } from './services/publication-recovery.service';
+
+const WORKER_RETRY_MS = 30_000;
+
+/** Start the queue workers, trying again until Redis is reachable. */
+const startWorkers = async (): Promise<void> => {
+  try {
+    await initializeWorkers();
+  } catch (error) {
+    log.warn('Background workers could not start. Trying again shortly.', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    setTimeout(() => void startWorkers(), WORKER_RETRY_MS).unref();
+  }
+};
 
 const startServer = async (): Promise<void> => {
   try {
@@ -14,16 +29,10 @@ const startServer = async (): Promise<void> => {
     await PasswordResetToken.createIndexes();
     log.info('Password reset indexes initialized');
     
-    // Initialize background workers (optional - requires Redis)
-    try {
-      await initializeWorkers();
-      log.info('Background job workers initialized');
-    } catch (workerError) {
-      log.warn('Failed to initialize background workers - Redis may not be available', {
-        error: workerError instanceof Error ? workerError.message : String(workerError),
-        note: 'Server will continue without background job processing. Scheduled publishing and sync jobs will not run.',
-      });
-    }
+    // Neither needs Redis to be up yet: workers start once it answers, and until then
+    // recovery keeps track of what is due.
+    void startWorkers();
+    startPublicationRecovery();
   } catch (error) {
     log.error("Failed to initialize the database", { 
       error: error instanceof Error ? error.message : String(error) 
@@ -45,6 +54,7 @@ const gracefulShutdown = async (signal: string): Promise<void> => {
   log.info(`${signal} signal received: closing server gracefully`);
   
   try {
+    stopPublicationRecovery();
     // Try to shutdown workers gracefully (may not be initialized if Redis wasn't available)
     try {
       await shutdownWorkers();

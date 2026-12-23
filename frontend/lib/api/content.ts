@@ -38,6 +38,20 @@ export async function scheduleContent(
   return (await request(endpoints.scheduleContent, { token, params: { id }, body })).data;
 }
 
+export async function deleteContent(id: string): Promise<void> {
+  await request(endpoints.deleteContent, { token: requireToken(), params: { id } });
+}
+
+/** Tell the server what the user saw on the platform. */
+export async function resolvePublication(
+  id: string,
+  outcome: 'published' | 'not_published'
+): Promise<Publication> {
+  return (
+    await request(endpoints.resolvePublication, { token: requireToken(), params: { id }, body: { outcome } })
+  ).data;
+}
+
 export async function getContentPublications(
   contentId: string,
   token: string

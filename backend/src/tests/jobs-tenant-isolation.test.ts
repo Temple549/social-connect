@@ -40,8 +40,8 @@ async function call(owner: Types.ObjectId, path: string, method = 'GET') {
 async function seedJob(workspaceId: string): Promise<string> {
   const contentId = new Types.ObjectId().toString();
   const job = await initScheduledPublishingQueue().add(
-    JOB_NAMES.PUBLISH_CONTENT,
-    { contentId, workspaceId, scheduledFor: new Date(Date.now() + 3_600_000) },
+    JOB_NAMES.PUBLISH_PUBLICATION,
+    { contentId, workspaceId, publicationId: new Types.ObjectId().toString(), operationId: 'isolation' },
     { delay: 3_600_000, jobId: `isolation-${workspaceId}` }
   );
   createdJobIds.push(job.id!);
@@ -52,7 +52,7 @@ async function seedDeadLetter(workspaceId: string): Promise<string> {
   const id = await addToDeadLetterQueue({
     originalQueue: queueName,
     originalJobId: `isolation-dead-${workspaceId}`,
-    originalJobName: JOB_NAMES.PUBLISH_CONTENT,
+    originalJobName: JOB_NAMES.PUBLISH_PUBLICATION,
     originalJobData: { contentId: new Types.ObjectId().toString(), workspaceId },
     failureReason: `failure-${workspaceId}`,
     attemptsMade: 3,

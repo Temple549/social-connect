@@ -8,10 +8,6 @@ import {
   healthCheck,
 } from '../queues/queue-factory';
 import {
-  scheduleContentPublication,
-  initScheduledPublishingQueue,
-} from '../queues/scheduled-publishing.queue';
-import {
   scheduleFacebookInsightsSync,
   initAnalyticsSyncQueue,
 } from '../queues/analytics-sync.queue';
@@ -79,19 +75,6 @@ describe('Job Queue System', () => {
     assert.ok(health, 'Health check should return data');
     assert.ok(typeof health.healthy === 'boolean');
     assert.ok(Array.isArray(health.queues));
-  });
-
-  test('should schedule content publication', async () => {
-    initScheduledPublishingQueue();
-
-    const jobId = await scheduleContentPublication({
-      contentId: new Types.ObjectId().toString(),
-      workspaceId: new Types.ObjectId().toString(),
-      scheduledFor: new Date(Date.now() + 60000), // 1 minute from now
-    });
-
-    assert.ok(jobId, 'Job ID should be returned');
-    assert.ok(typeof jobId === 'string');
   });
 
   test('should schedule analytics sync', async () => {

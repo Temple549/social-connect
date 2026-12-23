@@ -1,12 +1,23 @@
-import { Types } from 'mongoose';
-import { Content } from '../models/Content';
-import { Media } from '../models/Media';
-import { SocialAccount } from '../models/SocialAccount';
 import env from '../config/env';
-import { getSocialAccountAccessToken } from './meta.service';
+import { publishingConfig } from '../config/publishing';
+import { SocialAccount } from '../models/SocialAccount';
+import { graphRequest } from './publishing/graph-request';
+import {
+  accessTokenFor,
+  findSubmittedPost,
+  loadPost,
+  noHooks,
+  PublishHooks,
+  PublishInput,
+  readPosts,
+  ReconcileInput,
+  ReconcileResult,
+} from './publishing/provider';
+import { PublishError, unclearOutcome } from './publishing/publish-error';
 
 const FACEBOOK_GRAPH_HOST = 'https://graph.facebook.com';
-const MAX_STATUS_POLLS = 5;
+/** Meta asks for few checks. If the image is not ready by then, a later attempt continues. */
+const CONTAINER_CHECKS = 2;
 
 export interface InstagramPublishResult {
   platformPostId: string;
@@ -23,34 +34,16 @@ function providerError(message: string, status = 502): Error & { status: number 
   return Object.assign(new Error(message), { status });
 }
 
-async function requestInstagram(
-  path: string,
-  accessToken: string,
-  method: 'GET' | 'POST',
-  fields?: Record<string, string>
-): Promise<Record<string, unknown>> {
-  const response = await fetch(`${FACEBOOK_GRAPH_HOST}/${env.META_API_VERSION}${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      ...(fields ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
-    },
-    body: fields ? new URLSearchParams(fields) : undefined,
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function containerStatus(containerId: string, accessToken: string): Promise<string> {
+  const body = await graphRequest({
+    stage: 'prepare',
+    method: 'GET',
+    path: `/${containerId}?fields=status_code`,
+    accessToken,
   });
-  const body = await response.text();
-  let parsed: unknown;
-
-  try {
-    parsed = JSON.parse(body);
-  } catch {
-    throw providerError('Instagram returned an invalid publishing response.');
-  }
-
-  if (!response.ok || typeof parsed !== 'object' || parsed === null) {
-    throw providerError('Instagram publishing failed.', response.status >= 400 && response.status < 500 ? 400 : 502);
-  }
-
-  return parsed as Record<string, unknown>;
+  return typeof body.status_code === 'string' ? body.status_code : '';
 }
 
 export async function getInstagramComments(input: {
@@ -126,89 +119,98 @@ export async function replyToInstagramComment(input: {
   return { platformCommentId: (parsed as { id: string }).id };
 }
 
-export async function publishInstagramContent(input: {
-  workspaceId: Types.ObjectId;
-  contentId: Types.ObjectId;
-  socialAccountId: Types.ObjectId;
-}): Promise<InstagramPublishResult> {
-  const content = await Content.findOne({
-    _id: input.contentId,
-    workspace: input.workspaceId,
-  }).lean();
-
-  if (!content) {
-    throw providerError('Content not found in this workspace.', 404);
+export async function publishInstagramContent(
+  input: PublishInput,
+  hooks: PublishHooks = noHooks
+): Promise<InstagramPublishResult> {
+  const { text, media, account } = await loadPost(input, 'instagram');
+  if (media.length !== 1 || media[0].type !== 'image' || media[0].mimeType !== 'image/jpeg') {
+    throw new PublishError('rejected', 'UNSUPPORTED_MEDIA', 'Instagram posts need exactly one JPEG image.');
   }
 
+  const accessToken = await accessTokenFor(input.socialAccountId, input.workspaceId);
+  const accountPath = `/${account.platformAccountId}`;
+
+  // Continue with the container of an earlier attempt, unless it can no longer be used.
+  let containerId = hooks.containerId;
+  let status = containerId ? await containerStatus(containerId, accessToken) : '';
+  if (status === 'PUBLISHED') {
+    // Only possible if an earlier attempt did succeed. Let the outcome check settle it.
+    await hooks.beforeSubmit(text);
+    throw unclearOutcome();
+  }
+  if (!containerId || status === 'ERROR' || status === 'EXPIRED') {
+    const container = await graphRequest({
+      stage: 'prepare',
+      method: 'POST',
+      path: `${accountPath}/media`,
+      accessToken,
+      fields: { image_url: media[0].url, caption: text },
+    });
+    if (typeof container.id !== 'string' || !container.id) {
+      throw new PublishError('retry', 'META_UNAVAILABLE', 'Instagram returned an unreadable response.');
+    }
+    containerId = container.id;
+    await hooks.saveContainer(containerId);
+    status = await containerStatus(containerId, accessToken);
+  }
+
+  for (let check = 1; status !== 'FINISHED' && check < CONTAINER_CHECKS; check += 1) {
+    if (status === 'ERROR' || status === 'EXPIRED') break;
+    await pause(publishingConfig.containerPollMs);
+    status = await containerStatus(containerId, accessToken);
+  }
+  if (status === 'ERROR' || status === 'EXPIRED') {
+    await hooks.saveContainer(null);
+    throw new PublishError('rejected', 'MEDIA_REJECTED', 'Instagram could not process the image. Try another image.');
+  }
+  if (status !== 'FINISHED') {
+    throw new PublishError('retry', 'MEDIA_PROCESSING', 'Instagram is still processing the image.');
+  }
+
+  await hooks.beforeSubmit(text);
+  const published = await graphRequest({
+    stage: 'submit',
+    method: 'POST',
+    path: `${accountPath}/media_publish`,
+    accessToken,
+    fields: { creation_id: containerId },
+  });
+  if (typeof published.id !== 'string' || !published.id) {
+    throw unclearOutcome();
+  }
+  return { platformPostId: published.id };
+}
+
+/** Ask Instagram what became of the container. Unlike Facebook, it gives a clear answer. */
+export async function reconcileInstagramPublication(input: ReconcileInput): Promise<ReconcileResult> {
   const account = await SocialAccount.findOne({
     _id: input.socialAccountId,
     workspace: input.workspaceId,
     platform: 'instagram',
   }).lean();
+  if (!account || !input.containerId) return { outcome: 'unknown' };
 
-  if (!account) {
-    throw providerError('Instagram account not found in this workspace.', 404);
-  }
-
-  const media = await Media.find({
-    content: input.contentId,
-    workspace: input.workspaceId,
-  }).sort({ createdAt: 1 }).lean();
-
-  if (media.length !== 1 || media[0].type !== 'image' || media[0].mimeType !== 'image/jpeg') {
-    throw providerError('Instagram V1 publishing requires exactly one JPEG image.', 400);
-  }
-
-  const accessToken = await getSocialAccountAccessToken(
-    input.socialAccountId.toHexString(),
-    input.workspaceId.toHexString()
-  );
-  const container = await requestInstagram(
-    `/${account.platformAccountId}/media`,
-    accessToken,
-    'POST',
-    {
-      image_url: media[0].url,
-      caption: content.caption?.trim() ?? '',
+  const accessToken = await accessTokenFor(input.socialAccountId, input.workspaceId);
+  switch (await containerStatus(input.containerId, accessToken)) {
+    case 'PUBLISHED': {
+      // The container does not name the post it became, so find it among recent posts.
+      const platformPostId = await graphRequest({
+        stage: 'prepare',
+        method: 'GET',
+        path: `/${account.platformAccountId}/media?fields=id,caption,timestamp&limit=25`,
+        accessToken,
+      })
+        .then((recent) => findSubmittedPost('instagram', readPosts(recent, 'caption', 'timestamp'), input))
+        .catch(() => null);
+      return { outcome: 'published', platformPostId };
     }
-  );
-  const containerId = typeof container.id === 'string' ? container.id : undefined;
-
-  if (!containerId) {
-    throw providerError('Instagram returned no media container ID.');
+    case 'FINISHED':
+      return { outcome: 'not_published', canRetry: true };
+    case 'ERROR':
+    case 'EXPIRED':
+      return { outcome: 'not_published', canRetry: false };
+    default:
+      return { outcome: 'unknown' };
   }
-
-  let statusCode = 'IN_PROGRESS';
-  for (let attempt = 0; attempt < MAX_STATUS_POLLS; attempt += 1) {
-    const status = await requestInstagram(
-      `/${containerId}?fields=status_code`,
-      accessToken,
-      'GET'
-    );
-    statusCode = typeof status.status_code === 'string' ? status.status_code : '';
-    if (statusCode === 'FINISHED') {
-      break;
-    }
-    if (statusCode === 'ERROR' || statusCode === 'EXPIRED') {
-      throw providerError('Instagram media container was not publishable.', 400);
-    }
-  }
-
-  if (statusCode !== 'FINISHED') {
-    throw providerError('Instagram media container did not finish processing.', 502);
-  }
-
-  const published = await requestInstagram(
-    `/${account.platformAccountId}/media_publish`,
-    accessToken,
-    'POST',
-    { creation_id: containerId }
-  );
-  const platformPostId = typeof published.id === 'string' ? published.id : undefined;
-
-  if (!platformPostId) {
-    throw providerError('Instagram returned no published media ID.');
-  }
-
-  return { platformPostId };
 }
