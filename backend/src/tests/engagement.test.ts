@@ -233,6 +233,17 @@ test('insights use names Meta knows and leave out what it does not report', asyn
   for (const metrics of Object.values(POST_METRICS)) assert.equal(new Set(metrics.map(({ label }) => label)).size, metrics.length);
 });
 
+test('a daily count never replaces the total of a post', async () => {
+  meta.metrics = { post_media_view: 5, post_total_media_view_unique: 2 };
+  const { id } = await published();
+  const { body } = await insights(id);
+  assert.deepEqual(body.data.map((m: any) => [m.name, m.period, m.value]), [
+    ['post_media_view', 'lifetime', 5], ['post_total_media_view_unique', 'lifetime', 2],
+  ]);
+  const summary = await call('getMetricsSummary', { token: owner.token });
+  assert.equal(summary.body.data.find((m: any) => m.name === 'post_total_media_view_unique').value, 2);
+});
+
 test('one retired metric does not hide the others', async () => {
   meta.metrics = { views: 50, viewers: 40, likes: 3 };
   meta.retired.add('viewers');

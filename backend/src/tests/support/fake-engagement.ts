@@ -82,9 +82,14 @@ export class FakeEngagement {
     if (edge === 'insights' && query.has('metric')) {
       const names = query.get('metric')!.split(',');
       if (names.some((name) => !KNOWN_METRICS[platform].includes(name) || this.retired.has(name))) return this.error(400, 100);
+      const reading = (name: string, period: string, value: unknown) => ({ name, period, values: [{ value }] });
+      const viewers = 'post_total_media_view_unique';
       return this.json({
-        data: names.filter((name) => name in this.metrics)
-          .map((name) => ({ name, period: 'lifetime', values: [{ value: this.metrics[name] }] })),
+        data: [
+          ...names.filter((name) => name in this.metrics).map((name) => reading(name, 'lifetime', this.metrics[name])),
+          // Seen live on 2026-12-24: the same metric again, counted for one day only
+          ...(names.includes(viewers) && viewers in this.metrics ? [reading(viewers, 'day', 0)] : []),
+        ],
       });
     }
     if (edge === 'insights') return this.json({ data: this.campaignResult ? [this.campaignResult] : [] });
