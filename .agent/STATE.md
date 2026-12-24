@@ -3,8 +3,8 @@
 Updated: 2026-12-23
 
 ## Current phase
-REA milestone R4 (Comments, Analytics, Ads) complete on `feat/r4-engagement`, tested with Meta
-simulated. **Waiting for owner approval before R5.** See rea/R4_REPORT.md. R3 is complete.
+REA milestone R4 (Comments, Analytics, Ads) complete on `feat/r4-engagement`. Facebook
+comments and insights were read live; replies, Instagram and ads were not. **Waiting for owner approval before R5.** See rea/R4_REPORT.md. R3 is complete.
 One text post was published to a real Facebook Page on 2026-12-24. See rea/R3_REPORT.md and PUBLISHING.md.
 A real Facebook Page and Instagram account were connected and checked on 2026-12-23.
 Live Instagram publishing, images, replies, insights and ads have not been tried, nor Cloudinary,

@@ -6,10 +6,12 @@ import { findPublishedPost, withAccountOf } from './published-post';
 
 const HOUR_MS = 60 * 60_000;
 
+/** Post totals. Meta may add the same metric counted per day, although nobody asked for it. */
+const TOTAL_PERIOD = 'lifetime';
+
 interface Reading {
   name: string;
   value: number;
-  period: string;
 }
 
 /** Meta sends a number, or for some metrics a count per type, which is added up. */
@@ -26,9 +28,10 @@ function numberIn(value: unknown): number | undefined {
 function readingsIn(body: Record<string, unknown>, asked: readonly string[]): Reading[] {
   return listIn(body).items.flatMap(({ name, period, values, total_value: total }) => {
     if (typeof name !== 'string' || !asked.includes(name)) return [];
+    if (period !== undefined && period !== TOTAL_PERIOD) return [];
     const latest = Array.isArray(values) ? values[values.length - 1] : total;
     const value = numberIn((latest as { value?: unknown } | undefined)?.value);
-    return value === undefined ? [] : [{ name, value, period: typeof period === 'string' ? period : 'lifetime' }];
+    return value === undefined ? [] : [{ name, value }];
   });
 }
 
@@ -75,12 +78,12 @@ export async function syncPublicationInsights(
 
   const measuredAt = new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS);
   return Promise.all(
-    readings.map(async ({ name, value, period }) => {
+    readings.map(async ({ name, value }) => {
       const save = () =>
         Metric.findOneAndUpdate(
           { workspace: workspaceId, publication: post._id, name, measuredAt },
           {
-            $set: { content: contentId, socialAccount: post.socialAccount, platform, value, period, sourceMetric: name },
+            $set: { content: contentId, socialAccount: post.socialAccount, platform, value, period: TOTAL_PERIOD, sourceMetric: name },
           },
           { returnDocument: 'after', upsert: true, runValidators: true }
         ).lean<IMetric>();

@@ -99,7 +99,7 @@ Added by the owner on 2026-12-23. It covered C3, C4, C5, H3, H4, M5 and most of 
 
 **Exit:** each displayed number maps to a documented Meta field.
 
-**Result:** met, with Meta simulated. See [R4_REPORT.md](R4_REPORT.md).
+**Result:** met. Facebook reading confirmed live; replies, Instagram and ads only simulated. See [R4_REPORT.md](R4_REPORT.md).
 
 ## R5 — Missing V1 features
 

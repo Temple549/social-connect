@@ -13,7 +13,7 @@ backend and web branches: only finished, working steps are brought over. Setup i
 | R2.2, R3 | All post states, publish now on the server's clock, reschedule, cancel, delete, review of unconfirmed posts, links to posts |
 | R4 | Comment threads, times and paging, Meta's current metrics, missing numbers shown as missing, ad spend in its own currency |
 
-Followed up to `feat/r4-engagement` at `0275d3e`. R5 and R6 are not started there.
+Followed up to `feat/r4-engagement` at `709da36` (includes the lifetime-only insights fix found by the live check). R5 and R6 are not started there.
 
 ## What the app adds to the backend
 
