@@ -306,3 +306,9 @@
 - Backend test suite passed (97/97); backend TypeScript build and frontend production build passed.
 - Meta OAuth and publishing remain unverified without a connected provider test account.
 - Full report: `LIVE_QA_REPORT_2026-09-29.md`.
+
+### Mobile app (2026-12-24)
+- Added the Expo app for Android and iOS in `mobile/`.
+- Added rotating refresh tokens with `/auth/refresh` and `/auth/logout`.
+- Added the mobile hand-off to the Meta OAuth callback page.
+- Duplicate registration emails now return 409 instead of 500.

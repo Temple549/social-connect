@@ -22,6 +22,7 @@ export interface MetaOAuthState {
   workspaceId: string;
   nonce: string;
   expiresAt: number;
+  client?: 'mobile';
 }
 
 export interface MetaUserToken {
@@ -104,7 +105,11 @@ function hashState(state: string): string {
   return createHash('sha256').update(state).digest('hex');
 }
 
-export async function createMetaOAuthState(userId: string, workspaceId: string): Promise<string> {
+export async function createMetaOAuthState(
+  userId: string,
+  workspaceId: string,
+  client?: 'mobile'
+): Promise<string> {
   if (!Types.ObjectId.isValid(userId) || !Types.ObjectId.isValid(workspaceId)) {
     throw createServiceError('Invalid OAuth state ownership context.', 400);
   }
@@ -114,6 +119,8 @@ export async function createMetaOAuthState(userId: string, workspaceId: string):
     workspaceId,
     nonce: randomBytes(32).toString('base64url'),
     expiresAt: Math.floor(Date.now() / 1000) + META_STATE_TTL_SECONDS,
+    // Tells the web callback page to hand the result back to the app.
+    ...(client ? { client } : {}),
   };
   const payload = Buffer.from(JSON.stringify(state), 'utf8').toString('base64url');
   const signedState = `${payload}.${signStatePayload(payload)}`;

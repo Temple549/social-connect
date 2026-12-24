@@ -1,9 +1,9 @@
 # Current State
 
-Updated: 2026-09-29
+Updated: 2026-12-24
 
 ## Current phase
-Phase 12 Frontend - Live Browser QA complete
+Phase 14 Mobile app - built; device testing pending
 
 ## Current task
 Continue Phase 13 production hardening; real Meta publishing QA requires connected provider accounts
@@ -119,3 +119,16 @@ Meta OAuth, actual Facebook/Instagram publishing, and provider-sourced analytics
 - one-workspace-per-user database enforcement
 - production upload scaling strategy
 - extract decryptToken/encryptToken to shared crypto utility
+
+## Mobile app status
+Exercised at phone size in Expo's web preview against a local backend with an in-memory
+database and simulated Meta and Cloudinary responses. Android and iOS bundles build. Not yet
+run on a physical device or simulator, and not yet connected to real Meta accounts.
+
+## Known web app contract mismatches
+Found while building the mobile app; not fixed:
+- `GET /social-accounts/meta` returns an array, but the web app reads `data.accounts`, so
+  connected accounts do not appear and publishing stays blocked.
+- "Publish Now" sends the current time, which scheduling rejects as not in the future.
+- Campaign sync and filtering send `adAccountId` where the API expects the record `id`.
+- `frontend/types/api.ts` differs from API output for publications, comments, and metrics.

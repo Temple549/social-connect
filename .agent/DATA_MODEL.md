@@ -155,6 +155,13 @@ Unique identity is workspace + campaign + dateStart + dateStop. Values are
 read-only normalized snapshots; raw Marketing API payloads and access tokens are
 not stored.
 
+## RefreshToken
+Fields:
+- user -> User
+- family (shared by all tokens from one sign-in)
+- tokenHash (SHA-256, unique; the token itself is never stored)
+- expiresAt (TTL index), rotatedAt, revokedAt
+
 ## Integrity rules
 
 - Media.workspace must match Content.workspace.

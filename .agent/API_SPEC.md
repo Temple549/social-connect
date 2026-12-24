@@ -5,6 +5,16 @@ Base path during development: `/api/v1`
 ## Auth
 POST /auth/register
 POST /auth/login
+POST /auth/refresh
+POST /auth/logout
+
+Register and login accept an optional `client: "mobile"`; the response then also contains
+`refreshToken`. A duplicate registration email returns 409.
+
+`POST /auth/refresh` takes `{ refreshToken }` and returns a new `{ accessToken, refreshToken }`.
+The submitted token is replaced. Invalid, expired, reused, or revoked tokens return 401.
+
+`POST /auth/logout` takes `{ refreshToken }` and revokes every token from that sign-in.
 
 ## Content
 POST /content
@@ -320,3 +330,6 @@ Response (200):
 }
 ```
 
+## Mobile Meta connection
+`GET /social-accounts/meta/connect?client=mobile` marks the signed OAuth state so the web
+callback page returns the result to the mobile app.

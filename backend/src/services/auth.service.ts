@@ -40,7 +40,7 @@ function createAuthError(message: string, status: number): Error & { status: num
   return Object.assign(new Error(message), { status });
 }
 
-function generateAccessToken(userId: Types.ObjectId): string {
+export function generateAccessToken(userId: Types.ObjectId): string {
   return jwt.sign(
     { sub: userId.toString() },
     env.JWT_ACCESS_SECRET,
@@ -58,7 +58,7 @@ export async function register(input: RegisterInput): Promise<AuthResult> {
     // Check for an existing account and create both documents in one transaction.
     const existing = await User.findOne({ email: normalizedEmail }).session(session);
     if (existing) {
-      throw new Error('An account with that email already exists.');
+      throw createAuthError('An account with that email already exists.', 409);
     }
 
     const [user] = await User.create([{

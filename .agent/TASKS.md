@@ -161,3 +161,14 @@ Legend:
 [done] Browser QA (2026-09-29; see LIVE_QA_REPORT_2026-09-29.md)
 [todo] Visual polish pass
 [done] Final production build (2026-09-29)
+
+## Phase 14 — Mobile app
+- [x] Expo app foundation, theme (light and dark), and navigation
+- [x] Registration, login, renewable sessions, and logout
+- [x] Home, content list, calendar, composer, and publish sheet
+- [x] Inbox, insights, ads, and profile
+- [x] Mobile Meta connection hand-off
+- [ ] Test on physical Android and iOS devices
+- [ ] Verify Meta connection from an installed build
+- [ ] Account deletion in the app (required by both app stores)
+- [ ] Push notifications

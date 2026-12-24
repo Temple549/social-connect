@@ -29,11 +29,23 @@ interface CallbackResponse {
   adAccounts: DiscoveredAdAccount[];
 }
 
+/** Sign-ins started in the mobile app carry a marker in the OAuth state. */
+function isMobileState(state: string | null): boolean {
+  if (!state) return false;
+  try {
+    const payload = state.split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(payload)).client === 'mobile';
+  } catch {
+    return false;
+  }
+}
+
 function CallbackContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(true);
+  const [appUrl, setAppUrl] = useState<string | null>(null);
 
   useEffect(() => {
     const processCallback = async () => {
@@ -41,6 +53,18 @@ function CallbackContent() {
       const errorDescription = searchParams.get('error_description');
       const code = searchParams.get('code');
       const state = searchParams.get('state');
+
+      // The app finishes the connection itself: selecting accounts needs its session.
+      if (isMobileState(state)) {
+        const params = new URLSearchParams();
+        if (code) params.set('code', code);
+        if (state) params.set('state', state);
+        if (errorParam) params.set('error', errorParam);
+        const url = `socialconnect://auth/callback?${params.toString()}`;
+        setAppUrl(url);
+        window.location.replace(url);
+        return;
+      }
 
       if (errorParam) {
         setError(errorDescription || 'Authentication failed. Please try again.');
@@ -91,6 +115,22 @@ function CallbackContent() {
 
     processCallback();
   }, [router, searchParams]);
+
+  if (appUrl) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+        <div className="text-center">
+          <p className="text-gray-900 font-medium">Return to the Social Connect app to finish.</p>
+          <a
+            href={appUrl}
+            className="mt-4 inline-block px-4 py-2 rounded-lg bg-blue-600 text-white font-medium"
+          >
+            Open the app
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   if (error) {
     return (

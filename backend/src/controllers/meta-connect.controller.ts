@@ -24,7 +24,8 @@ export async function connectMetaController(
       return;
     }
 
-    const state = await createMetaOAuthState(req.userId, req.workspaceId);
+    const client = req.query?.client === 'mobile' ? 'mobile' : undefined;
+    const state = await createMetaOAuthState(req.userId, req.workspaceId, client);
     const authorizationUrl = buildMetaAuthorizationUrl(
       state,
       [...META_OAUTH_PERMISSIONS]

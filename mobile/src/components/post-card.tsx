@@ -1,0 +1,81 @@
+import { useQuery } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+import { captionPreview, describeWhen, thumbnailUrl } from '@/lib/format';
+import { mediaFor } from '@/lib/queries';
+import { radius, space, useTheme } from '@/lib/theme';
+import type { Content, ContentStatus } from '@/lib/types';
+import { Badge, Card, Icon, Txt, type Tone } from './ui';
+
+const STATUS: Record<ContentStatus, { text: string; tone: Tone }> = {
+  draft: { text: 'Draft', tone: 'neutral' },
+  scheduled: { text: 'Scheduled', tone: 'accent' },
+  published: { text: 'Published', tone: 'success' },
+};
+
+export function StatusBadge({ status }: { status: ContentStatus }) {
+  return <Badge {...STATUS[status]} />;
+}
+
+export function PostThumbnail({ contentId }: { contentId: string }) {
+  const t = useTheme();
+  const { data } = useQuery(mediaFor(contentId));
+  const first = data?.[0];
+
+  return (
+    <View style={[styles.thumbnail, { backgroundColor: t.sunken }]}>
+      {first?.type === 'image' ? (
+        <Image
+          source={thumbnailUrl(first.url)}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          recyclingKey={first.id}
+          accessible={false}
+        />
+      ) : (
+        <Icon
+          name={first ? 'videocam-outline' : 'document-text-outline'}
+          size={22}
+          color={t.muted}
+        />
+      )}
+    </View>
+  );
+}
+
+export function PostCard({ content }: { content: Content }) {
+  const t = useTheme();
+  const caption = captionPreview(content);
+  const when = describeWhen(content);
+  return (
+    <Card
+      label={`${caption}. ${STATUS[content.status].text}. ${when}`}
+      onPress={() => router.push(`/post/${content.id}`)}
+      style={styles.row}
+    >
+      <PostThumbnail contentId={content.id} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Txt variant="label" numberOfLines={1}>
+          {caption}
+        </Txt>
+        <Txt variant="caption" color={t.muted} numberOfLines={1}>
+          {when}
+        </Txt>
+      </View>
+      <StatusBadge status={content.status} />
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  thumbnail: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.sm,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

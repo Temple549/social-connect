@@ -2,8 +2,9 @@
 
 ## Accepted
 
-### JWT access-token-only for initial V1
-Refresh tokens are deferred until a later security hardening phase.
+### JWT access-token-only for the web app in V1
+The web app uses access tokens only. Refresh tokens for browsers are deferred until a
+later security hardening phase. The mobile app uses refresh tokens (see below).
 
 ### Workspace is the tenant boundary
 All tenant resources are scoped to the authenticated workspace.
@@ -118,3 +119,30 @@ The frontend is built with Next.js 15 (App Router), TypeScript, and Tailwind CSS
 for styling. This stack provides server-side rendering, type safety, modern React
 patterns, and utility-first CSS. React Query handles API state management and
 caching. Radix UI provides accessible component primitives.
+
+### Mobile app: Expo and React Native
+The Android and iOS app lives in `mobile/` and is built with Expo, sharing the existing
+backend API. A native app was chosen over wrapping the website because camera, photo
+library, secure storage, and platform navigation are core to posting from a phone. Its
+response types follow the backend's actual output rather than `frontend/types/api.ts`,
+which has drifted from it.
+
+### Mobile sessions use rotating refresh tokens
+Clients that send `client: "mobile"` when registering or logging in also receive an opaque
+refresh token, valid for 60 days and replaced on every use. Only its SHA-256 hash is
+stored. Reusing a replaced token after a 60-second grace period revokes the whole sign-in;
+the grace period covers a phone that lost the response. Tokens live in the iOS Keychain or
+Android Keystore-backed storage.
+
+### Mobile Meta connection returns through the web callback
+Meta redirects to the registered web `/auth/callback` page. When the signed OAuth state
+carries `client: "mobile"`, that page forwards the code and state to
+`socialconnect://auth/callback`. Another app intercepting the link cannot attach accounts,
+because selection requires the session of the user who started the flow.
+
+### Mobile composer is limited to one photo
+Facebook publishing accepts at most one image and Instagram exactly one JPEG, so the mobile
+composer offers one photo and converts it to JPEG. Video follows when publishing supports it.
+
+### Push notifications are deferred to a later mobile version
+They need new backend work (device registration and delivery).

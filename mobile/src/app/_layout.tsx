@@ -1,0 +1,72 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { queryClient } from '@/lib/query';
+import { SessionProvider, useSession } from '@/lib/session';
+import { useTheme } from '@/lib/theme';
+
+SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <SessionProvider>
+        <StatusBar style="auto" />
+        <Navigator />
+      </SessionProvider>
+    </QueryClientProvider>
+  );
+}
+
+function Navigator() {
+  const t = useTheme();
+  const { isLoading, profile } = useSession();
+  const [iconsLoaded, iconsError] = useFonts(Ionicons.font);
+  const ready = !isLoading && (iconsLoaded || iconsError !== null);
+
+  useEffect(() => {
+    if (ready) SplashScreen.hide();
+  }, [ready]);
+
+  if (!ready) return null;
+
+  return (
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: t.bg },
+        headerTintColor: t.text,
+        headerShadowVisible: false,
+        headerBackButtonDisplayMode: 'minimal',
+        contentStyle: { backgroundColor: t.bg },
+      }}
+    >
+      <Stack.Protected guard={profile !== null} redirectTo="welcome">
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="compose" options={{ presentation: 'modal', headerShown: false }} />
+        <Stack.Screen name="post/[id]" options={{ title: 'Post' }} />
+        <Stack.Screen
+          name="publish/[id]"
+          options={{
+            presentation: 'formSheet',
+            headerShown: false,
+            sheetAllowedDetents: [0.7, 1],
+            sheetGrabberVisible: true,
+            sheetCornerRadius: 24,
+          }}
+        />
+        <Stack.Screen name="profile" options={{ title: 'Profile' }} />
+        <Stack.Screen name="auth/callback" options={{ title: 'Choose accounts' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={profile === null} redirectTo="(tabs)">
+        <Stack.Screen name="welcome" options={{ headerShown: false }} />
+        <Stack.Screen name="login" options={{ title: '' }} />
+        <Stack.Screen name="register" options={{ title: '' }} />
+      </Stack.Protected>
+    </Stack>
+  );
+}
