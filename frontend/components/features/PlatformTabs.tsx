@@ -1,4 +1,4 @@
-import { PLATFORM_ICONS, PLATFORM_NAMES } from '@/lib/analytics/metrics';
+import { PLATFORM_ICONS, PLATFORM_NAMES } from '@/lib/platforms';
 import type { Platform } from '@/types/api';
 
 const ACTIVE: Record<Platform, string> = {

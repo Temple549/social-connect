@@ -186,3 +186,10 @@ apart, and a number Meta does not report is "Not available", not zero.
 Hourly on the first day, every 6 hours in the first week, then daily. This replaces reading
 comments every 15 minutes for ever, which would exhaust Meta's limits. Opening a post still
 reads it at once.
+
+### Only posts that fit can be scheduled (2026-12-24, R5.1, owner approved)
+Checks come before scheduling instead of failing at publishing time. PNG images are not converted
+for Instagram; the user is asked for a JPEG. Converting was offered and not chosen.
+
+### Scheduled posts are locked (2026-12-24, R5.1, owner approved)
+Text and media can change only after the schedule is cancelled, so what was checked is what is sent.

@@ -46,11 +46,19 @@ export function contentStatusFrom(statuses: readonly PublicationStatus[]): Conte
   return CONTENT_PRIORITY.find(([status]) => statuses.includes(status))?.[1] ?? 'draft';
 }
 
-const LOCKED: ReadonlySet<ContentStatus> = new Set(['queued', 'publishing', 'needs_review']);
+const LOCKED: Partial<Record<ContentStatus, string>> = {
+  scheduled: 'This post is scheduled. Cancel the schedule to change it.',
+  queued: 'This post is about to be published. Cancel the schedule to change it.',
+  publishing: 'This post cannot be changed while it is being published.',
+  needs_review: 'This post cannot be changed until you confirm whether it was published.',
+  published: 'This post is already published and can no longer be changed here.',
+};
 
-/** Refuse edits while a post may be on its way out: what was sent must stay what is stored. */
+/**
+ * Refuse edits once a post was checked and accepted for publishing: what was checked must
+ * be what is sent, and what was sent must stay what is stored.
+ */
 export function assertEditable(status: ContentStatus): void {
-  if (LOCKED.has(status)) {
-    throw new ConflictError('This post cannot be changed while it is being published or checked.');
-  }
+  const reason = LOCKED[status];
+  if (reason) throw new ConflictError(reason);
 }

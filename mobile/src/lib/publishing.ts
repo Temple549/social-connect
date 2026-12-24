@@ -1,21 +1,4 @@
-import type { ContentStatus, Media, Platform, SocialAccount } from './contracts';
-
-/** Mirrors the backend's media rules so people find out before publishing, not after. */
-export function mediaBlocker(
-  platform: Platform,
-  caption: string | null,
-  media: Pick<Media, 'type' | 'mimeType'>[]
-): string | null {
-  if (platform === 'instagram') {
-    return media.length === 1 && media[0].mimeType === 'image/jpeg'
-      ? null
-      : 'Instagram needs exactly one JPEG photo';
-  }
-  if (media.some((item) => item.type === 'video')) return "Video isn't supported yet";
-  if (media.length > 1) return 'Facebook posts can have one photo';
-  if (media.length === 0 && !caption?.trim()) return 'Add a caption or photo first';
-  return null;
-}
+import type { ContentStatus, SocialAccount } from './contracts';
 
 /** Unknown permissions are allowed: accounts connected before they were recorded still work. */
 export function permissionBlocker(account: Pick<SocialAccount, 'capabilities'>): string | null {
@@ -32,5 +15,21 @@ export function actionsFor(status: ContentStatus) {
     canSchedule: isEditable || status === 'scheduled',
     canCancel: status === 'scheduled' || status === 'queued',
     canDelete: isEditable || status === 'scheduled',
+  };
+}
+
+/** The shapes Instagram accepts; the contract's `checkPost` decides, this only makes them. */
+const TALLEST = 4 / 5;
+const WIDEST = 1.91;
+
+/** The largest centred part of an image that Instagram accepts. */
+export function cropForInstagram(size: { width: number; height: number }) {
+  const width = Math.min(size.width, Math.floor(size.height * WIDEST));
+  const height = Math.min(size.height, Math.floor(size.width / TALLEST));
+  return {
+    originX: Math.floor((size.width - width) / 2),
+    originY: Math.floor((size.height - height) / 2),
+    width,
+    height,
   };
 }

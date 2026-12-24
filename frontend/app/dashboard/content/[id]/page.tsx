@@ -10,6 +10,7 @@ import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { ContentStatusBadge } from '@/components/features/ContentStatusBadge';
 import { MediaUpload } from '@/components/features/MediaUpload';
 import { MediaList } from '@/components/features/MediaList';
+import { PostReadiness } from '@/components/features/PostReadiness';
 import { PublishModal } from '@/components/features/PublishModal';
 import { PublicationStatus } from '@/components/features/PublicationStatus';
 import { Comments } from '@/components/features/Comments';
@@ -271,8 +272,10 @@ export default function ContentDetailPage() {
               </div>
             )}
             
-            <MediaList contentId={content.id} />
+            <MediaList contentId={content.id} editable={canEdit} />
           </div>
+
+          {canEdit && <PostReadiness contentId={content.id} caption={content.caption} />}
 
           {/* Publication Status */}
           {content.status !== 'draft' && (

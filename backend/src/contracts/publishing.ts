@@ -115,6 +115,9 @@ export const mediaSchema = z.object({
   fileName: z.string(),
   mimeType: z.string(),
   size: z.number(),
+  /** In pixels, as people see the image; null if unknown. */
+  width: z.number().nullable(),
+  height: z.number().nullable(),
   createdAt: dateTimeSchema,
   updatedAt: dateTimeSchema,
 });

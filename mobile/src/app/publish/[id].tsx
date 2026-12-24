@@ -4,20 +4,32 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { DateTimeField } from '@/components/date-time-field';
+import { PostIssues } from '@/components/post-issues';
+import { PostPreview } from '@/components/post-preview';
 import { QueryView } from '@/components/screen';
 import { Button, Chips, EmptyState, Icon, Notice, Txt } from '@/components/ui';
 import { scheduleContent } from '@/lib/api';
-import type {
-  Content,
-  Media,
-  Platform,
-  Publication,
-  ScheduleContentInput,
-  SocialAccount,
+import { ApiError } from '@/lib/client';
+import {
+  checkPost,
+  isPublishable,
+  type Content,
+  type Media,
+  type Platform,
+  type PostIssue,
+  type Publication,
+  type ScheduleContentInput,
+  type SocialAccount,
 } from '@/lib/contracts';
 import { platformName } from '@/lib/format';
-import { mediaBlocker, permissionBlocker } from '@/lib/publishing';
-import { accounts, contentDetail, invalidateContent, mediaFor, publicationsFor } from '@/lib/queries';
+import { actionsFor, permissionBlocker } from '@/lib/publishing';
+import {
+  accounts,
+  contentDetail,
+  invalidateContent,
+  mediaFor,
+  publicationsFor,
+} from '@/lib/queries';
 import { radius, space, useTheme } from '@/lib/theme';
 
 export default function Publish() {
@@ -77,10 +89,10 @@ function PublishForm({
   const client = useQueryClient();
   // A platform that already has the post is not offered again.
   const published = new Set(
-    earlier.filter(({ status }) => status === 'published').map(({ platform }) => platform)
+    earlier.filter(({ status }) => status === 'published').map(({ platform }) => platform),
   );
   const offered = all.filter(
-    ({ status, platform }) => status === 'connected' && !published.has(platform)
+    ({ status, platform }) => status === 'connected' && !published.has(platform),
   );
   const isRescheduling = post.status === 'scheduled';
 
@@ -88,7 +100,7 @@ function PublishForm({
   const [date, setDate] = useState(() =>
     isRescheduling && post.scheduledAt
       ? new Date(post.scheduledAt)
-      : setMinutes(startOfMinute(addHours(new Date(), 1)), 0)
+      : setMinutes(startOfMinute(addHours(new Date(), 1)), 0),
   );
   // A post goes to at most one account per platform.
   const [chosen, setChosen] = useState(() => currentTargets(post, earlier, offered));
@@ -100,7 +112,11 @@ function PublishForm({
       await invalidateContent(client, post.id);
       router.back();
     },
+    // The post may have been changed somewhere else.
+    onError: () => invalidateContent(client, post.id),
   });
+  /** Reasons from the server, if it judged the post differently from this phone. */
+  const refused = publish.error instanceof ApiError ? publish.error.issues : [];
 
   if (offered.length === 0) {
     return (
@@ -124,13 +140,21 @@ function PublishForm({
     );
   }
 
-  const blockerFor = (account: SocialAccount) =>
-    permissionBlocker(account) ?? mediaBlocker(account.platform, post.caption, media);
+  const issuesFor = (platform: Platform): PostIssue[] => {
+    const own = checkPost(platform, { caption: post.caption, media });
+    const known = new Set(own.map(({ code }) => code));
+    return [
+      ...own,
+      ...refused.filter((issue) => issue.platform === platform && !known.has(issue.code)),
+    ];
+  };
+  const selection = offered.filter(
+    (account) => chosen[account.platform] === account.id && !permissionBlocker(account),
+  );
+  const fits = selection.every(({ platform }) => isPublishable(issuesFor(platform)));
 
   const submit = () => {
-    const targets = offered
-      .filter((account) => chosen[account.platform] === account.id && !blockerFor(account))
-      .map(({ id, platform }) => ({ platform, socialAccountId: id }));
+    const targets = selection.map(({ id, platform }) => ({ platform, socialAccountId: id }));
     if (targets.length === 0) return setProblem('Choose at least one account.');
     if (when === 'later' && date <= new Date()) {
       return setProblem('Choose a time in the future.');
@@ -139,52 +163,62 @@ function PublishForm({
     publish.mutate({ scheduledAt: when === 'now' ? 'now' : date.toISOString(), targets });
   };
 
-  const error = problem ?? publish.error?.message;
+  // With reasons, each is shown beside its account instead.
+  const error = problem ?? (refused.length > 0 ? undefined : publish.error?.message);
 
   return (
     <View style={{ gap: space.lg }}>
       <View style={{ gap: space.sm }}>
         {offered.map((account) => {
-          const blocker = blockerFor(account);
+          const blocker = permissionBlocker(account);
           const selected = !blocker && chosen[account.platform] === account.id;
           return (
-            <Pressable
-              key={account.id}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: selected, disabled: blocker !== null }}
-              aria-checked={selected}
-              accessibilityLabel={`${platformName[account.platform]}, ${account.accountName}${blocker ? `. ${blocker}` : ''}`}
-              disabled={blocker !== null || publish.isPending}
-              onPress={() =>
-                setChosen(({ [account.platform]: _previous, ...others }) =>
-                  selected ? others : { ...others, [account.platform]: account.id }
-                )
-              }
-              style={[
-                styles.account,
-                { backgroundColor: t.surface, borderColor: selected ? t.primary : t.border },
-              ]}
-            >
-              <Icon
-                name={account.platform === 'facebook' ? 'logo-facebook' : 'logo-instagram'}
-                size={26}
-                color={blocker ? t.muted : t.text}
-              />
-              <View style={{ flex: 1 }}>
-                <Txt variant="label" color={blocker ? t.muted : t.text}>
-                  {account.accountName}
-                </Txt>
-                <Txt variant="caption" color={blocker ? t.warning : t.muted}>
-                  {blocker ?? platformName[account.platform]}
-                </Txt>
-              </View>
-              {blocker ? null : (
+            <View key={account.id} style={{ gap: space.sm }}>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: selected, disabled: blocker !== null }}
+                aria-checked={selected}
+                accessibilityLabel={`${platformName[account.platform]}, ${account.accountName}${blocker ? `. ${blocker}` : ''}`}
+                disabled={blocker !== null || publish.isPending}
+                onPress={() => {
+                  publish.reset();
+                  setProblem(null);
+                  setChosen(({ [account.platform]: _previous, ...others }) =>
+                    selected ? others : { ...others, [account.platform]: account.id },
+                  );
+                }}
+                style={[
+                  styles.account,
+                  { backgroundColor: t.surface, borderColor: selected ? t.primary : t.border },
+                ]}
+              >
                 <Icon
-                  name={selected ? 'checkmark-circle' : 'ellipse-outline'}
-                  color={selected ? t.accent : t.muted}
+                  name={account.platform === 'facebook' ? 'logo-facebook' : 'logo-instagram'}
+                  size={26}
+                  color={blocker ? t.muted : t.text}
                 />
-              )}
-            </Pressable>
+                <View style={{ flex: 1 }}>
+                  <Txt variant="label" color={blocker ? t.muted : t.text}>
+                    {account.accountName}
+                  </Txt>
+                  <Txt variant="caption" color={blocker ? t.warning : t.muted}>
+                    {blocker ?? platformName[account.platform]}
+                  </Txt>
+                </View>
+                {blocker ? null : (
+                  <Icon
+                    name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+                    color={selected ? t.accent : t.muted}
+                  />
+                )}
+              </Pressable>
+              {selected ? (
+                <>
+                  <PostIssues issues={issuesFor(account.platform)} />
+                  <PostPreview account={account} caption={post.caption} media={media} />
+                </>
+              ) : null}
+            </View>
           );
         })}
       </View>
@@ -200,9 +234,25 @@ function PublishForm({
       {when === 'later' ? <DateTimeField value={date} onChange={setDate} /> : null}
 
       {error ? <Notice tone="danger" text={error} /> : null}
+      {fits ? null : (
+        <Notice
+          tone="warning"
+          text="Fix the post, or clear the account it doesn't fit, to continue."
+          {...(actionsFor(post.status).canEdit
+            ? {
+                action: 'Edit post',
+                onPress: () => {
+                  router.back();
+                  router.push({ pathname: '/compose', params: { id: post.id } });
+                },
+              }
+            : {})}
+        />
+      )}
       <Button
         title={when === 'now' ? 'Publish now' : isRescheduling ? 'Save new time' : 'Schedule post'}
         loading={publish.isPending}
+        disabled={!fits}
         onPress={submit}
       />
       <Button

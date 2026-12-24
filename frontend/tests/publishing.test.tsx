@@ -116,7 +116,7 @@ describe('A post', () => {
     const blocked = { ...account('instagram'), capabilities: { publish: false, comments: true, insights: true } };
     const sent = stubApi({
       listSocialAccounts: { data: [account('facebook'), second, blocked] }, listPublications: { data: [] },
-      scheduleContent: { data: post('queued') },
+      getContent: { data: post('draft') }, listMedia: { data: [] }, scheduleContent: { data: post('queued') },
     });
     renderScreen(<PublishModal contentId={ID.content} onClose={vi.fn()} onSuccess={vi.fn()} />);
     await userEvent.click(await screen.findByRole('checkbox', { name: /My facebook/ }));
@@ -133,6 +133,7 @@ describe('A post', () => {
     stubApi({
       listSocialAccounts: { data: [account('facebook'), account('instagram')] },
       listPublications: { data: [publication({ status: 'published' }), publication({ id: ID.other, platform: 'instagram', status: 'failed' })] },
+      getContent: { data: post('failed') }, listMedia: { data: [] },
     });
     renderScreen(<PublishModal contentId={ID.content} onClose={vi.fn()} onSuccess={vi.fn()} />);
     expect(await screen.findByRole('checkbox', { name: /My instagram/ })).toBeTruthy();

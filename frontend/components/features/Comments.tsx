@@ -10,7 +10,7 @@ import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Pager } from '@/components/ui/Pager';
 import { usePublishedPlatforms } from '@/lib/hooks/usePublishedPlatforms';
-import { PLATFORM_NAMES } from '@/lib/analytics/metrics';
+import { PLATFORM_NAMES } from '@/lib/platforms';
 import { PlatformTabs } from './PlatformTabs';
 import { format } from 'date-fns';
 

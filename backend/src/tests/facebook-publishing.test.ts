@@ -80,6 +80,7 @@ test('publishes one image through the Page photos endpoint', async () => {
   (SocialAccount as any).findOne = () => mockLeanFindOne(mockAccount());
   (Media as any).find = () => mockMediaFind([{
     type: 'image',
+    mimeType: 'image/jpeg',
     url: 'https://cdn.example/photo.jpg',
   }]);
   (metaService as any).getSocialAccountAccessToken = async () => 'server-only-token';

@@ -31,7 +31,7 @@ test('a post shows what still needs attention first', () => {
   assert.equal(contentStatusFrom(['published', 'failed']), 'failed');
   assert.equal(contentStatusFrom(['failed', 'needs_review']), 'needs_review');
   assert.equal(contentStatusFrom(['needs_review', 'publishing']), 'publishing');
-  for (const status of ['queued', 'publishing', 'needs_review'] as const) {
+  for (const status of ['scheduled', 'queued', 'publishing', 'needs_review', 'published'] as const) {
     assert.throws(() => assertEditable(status), (error: { status?: number }) => error.status === 409);
   }
   assertEditable('draft');

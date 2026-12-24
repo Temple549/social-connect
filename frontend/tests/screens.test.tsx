@@ -67,6 +67,7 @@ describe('Publishing', () => {
   it('offers connected accounts and publishes now using the server clock', async () => {
     const sent = stubApi({
       listSocialAccounts: { data: [account('facebook'), account('instagram')] },
+      getContent: { data: { ...content, caption: 'Hello' } }, listMedia: { data: [] }, listPublications: { data: [] },
       scheduleContent: { data: { ...content, status: 'scheduled', scheduledAt: DATE } },
     });
     const onSuccess = vi.fn();

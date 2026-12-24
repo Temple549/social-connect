@@ -1,7 +1,7 @@
 import mongoose, { Types } from 'mongoose';
 import { log } from '../config/logger';
 import { publishingConfig } from '../config/publishing';
-import type { Platform, PublicationStatus } from '../contracts';
+import { checkPost, isPublishable, type Platform, type PublicationStatus } from '../contracts';
 import { NotFoundError, ConflictError, ValidationError } from '../errors';
 import { Content, IContent } from '../models/Content';
 import { IMedia, Media } from '../models/Media';
@@ -13,6 +13,7 @@ import { ensurePublicationJob, removePublicationJob } from '../queues/scheduled-
 import { enforceWorkspaceRateLimit, recordJobCreation } from '../queues/workspace-rate-limiter';
 import { deleteMediaAsset } from './cloudinary.service';
 import { PublicationService, StoredPublication } from './PublicationService';
+import { toCheckedPost } from './publishing/provider';
 import { assertEditable, contentStatusFrom } from './publishing/state';
 import { within } from '../utils/within';
 import { describePage, Page, PageRequest } from '../utils/pagination';
@@ -93,10 +94,16 @@ export async function updateContentCaption(
   }
 
   assertEditable(content.status);
-  content.caption = newCaption.trim() || undefined;
-  await content.save();
+  const caption = newCaption.trim();
+  // The status is part of the filter, so a post scheduled a moment ago is not changed
+  const updated = await Content.findOneAndUpdate(
+    { _id: contentId, workspace: workspaceId, status: content.status },
+    caption ? { $set: { caption } } : { $unset: { caption: 1 } },
+    { returnDocument: 'after', runValidators: true }
+  );
+  if (!updated) throw new ConflictError('This post changed. Reload it and try again.');
 
-  return content;
+  return updated;
 }
 
 const PLATFORM_NAMES: Record<Platform, string> = { facebook: 'Facebook', instagram: 'Instagram' };
@@ -117,6 +124,15 @@ function schedulingObstacle(publication: StoredPublication): string | undefined 
     default:
       return undefined;
   }
+}
+
+/** Refuse a post that one of the chosen platforms cannot take, with every reason. */
+function assertPublishable(caption: string | undefined, media: IMedia[], platforms: Platform[]): void {
+  const post = toCheckedPost(caption, media);
+  const issues = platforms.flatMap((platform) => checkPost(platform, post));
+  if (isPublishable(issues)) return;
+  const reasons = issues.filter(({ severity }) => severity === 'stop').map(({ message }) => message);
+  throw new ValidationError(reasons.join(' '), { issues });
 }
 
 /**
@@ -180,11 +196,19 @@ export async function scheduleContent(
         .lean<StoredPublication[]>();
       replaced = existing;
 
-      for (const target of targets) {
-        const current = existing.find((publication) => publication.platform === target.platform);
+      const currentFor = (platform: Platform) => existing.find((publication) => publication.platform === platform);
+      for (const { platform } of targets) {
+        const current = currentFor(platform);
         const obstacle = current && schedulingObstacle(current);
         if (obstacle) throw new ConflictError(obstacle);
+      }
+      assertPublishable(
+        found.caption,
+        await Media.find({ content: found._id, workspace }).session(session).lean<IMedia[]>(),
+        targets.map(({ platform }) => platform)
+      );
 
+      for (const target of targets) {
         const publication = await PublicationService.startOperation(
           {
             workspace,
@@ -195,7 +219,7 @@ export async function scheduleContent(
             dueAt,
             immediate,
           },
-          current,
+          currentFor(target.platform),
           session
         );
         if (!publication) throw new ConflictError('This post changed. Reload it and try again.');

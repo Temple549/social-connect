@@ -5,4 +5,5 @@ export * from './comments';
 export * from './common';
 export * from './endpoints';
 export * from './jobs';
+export * from './post-checks';
 export * from './publishing';

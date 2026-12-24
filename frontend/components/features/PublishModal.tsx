@@ -6,9 +6,15 @@ import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { getMetaAccounts } from '@/lib/api/social-accounts';
-import { getContentPublications, scheduleContent, ScheduleTarget } from '@/lib/api/content';
+import { APIError } from '@/lib/api/client';
+import { getContent, getContentPublications, scheduleContent, ScheduleTarget } from '@/lib/api/content';
+import { listMedia } from '@/lib/api/media';
+import { checkPost, isPublishable, type PostIssue } from '@/lib/contracts';
+import { PLATFORM_ICONS, PLATFORM_NAMES } from '@/lib/platforms';
 import { getToken } from '@/lib/auth/session';
 import type { SocialAccount } from '@/types/api';
+import { PostIssues } from './PostIssues';
+import { PostPreview } from './PostPreview';
 import { format } from 'date-fns';
 
 interface PublishModalProps {
@@ -19,9 +25,9 @@ interface PublishModalProps {
 
 type PublishMode = 'now' | 'schedule';
 
-const PLATFORMS = {
-  facebook: { name: 'Facebook', icon: '📘', checkbox: 'text-blue-600 focus:ring-blue-500' },
-  instagram: { name: 'Instagram', icon: '📷', checkbox: 'text-pink-600 focus:ring-pink-500' },
+const CHECKBOX = {
+  facebook: 'text-blue-600 focus:ring-blue-500',
+  instagram: 'text-pink-600 focus:ring-pink-500',
 } as const;
 
 /** Unknown permissions are allowed: accounts connected before they were recorded still work. */
@@ -35,6 +41,8 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
   const [scheduledDate, setScheduledDate] = useState('');
   const [scheduledTime, setScheduledTime] = useState('');
   const [error, setError] = useState<string | null>(null);
+  /** Reasons from the server, if it judged the post differently from this window. */
+  const [refused, setRefused] = useState<PostIssue[]>([]);
 
   const token = getToken();
 
@@ -50,6 +58,10 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
     queryFn: () => getContentPublications(contentId, token!),
     enabled: !!token,
   });
+  const content = useQuery({ queryKey: ['content', contentId], queryFn: () => getContent(contentId) });
+  const media = useQuery({ queryKey: ['media', contentId], queryFn: () => listMedia(contentId) });
+  const post = content.data && media.data ? { caption: content.data.caption, media: media.data } : undefined;
+
   const published = new Set(
     publications.filter(({ status }) => status === 'published').map(({ platform }) => platform)
   );
@@ -66,7 +78,13 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
       onClose();
     },
     onError: (err: Error) => {
-      setError(err.message || 'Failed to publish content');
+      const issues = err instanceof APIError ? err.issues : [];
+      setRefused(issues);
+      // With reasons, each is shown beside its account instead
+      setError(issues.length > 0 ? null : err.message || 'Failed to publish content');
+      // The post may have changed in another window
+      queryClient.invalidateQueries({ queryKey: ['content', contentId] });
+      queryClient.invalidateQueries({ queryKey: ['media', contentId] });
     },
   });
 
@@ -82,15 +100,22 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
 
   const hasConnectedAccounts = offered.length > 0;
 
+  const issuesFor = (platform: SocialAccount['platform']): PostIssue[] => {
+    const own = post ? checkPost(platform, post) : [];
+    const known = new Set(own.map(({ code }) => code));
+    return [...own, ...refused.filter((issue) => issue.platform === platform && !known.has(issue.code))];
+  };
+  const chosen = offered.filter((account) => selected[account.platform] === account.id);
+  const fits = !!post && chosen.every(({ platform }) => isPublishable(issuesFor(platform)));
+
   const handleToggleAccount = ({ id, platform }: SocialAccount) => {
     setSelected((prev) => ({ ...prev, [platform]: prev[platform] === id ? undefined : id }));
     setError(null);
+    setRefused([]);
   };
 
   const handlePublish = () => {
-    const targets: ScheduleTarget[] = offered
-      .filter((account) => selected[account.platform] === account.id)
-      .map(({ id, platform }) => ({ platform, socialAccountId: id }));
+    const targets: ScheduleTarget[] = chosen.map(({ id, platform }) => ({ platform, socialAccountId: id }));
 
     if (targets.length === 0) {
       setError('Please select at least one account to publish to');
@@ -122,7 +147,7 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
     publishMutation.mutate({ scheduledAt, targets });
   };
 
-  if (accountsLoading || publicationsLoading) {
+  if (accountsLoading || publicationsLoading || content.isLoading || media.isLoading) {
     return (
       <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
         <div className="bg-white rounded-lg max-w-md w-full p-6">
@@ -225,42 +250,63 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
           </label>
           <div className="space-y-3">
             {offered.map((account) => {
-              const platform = PLATFORMS[account.platform];
               const allowed = canPublish(account);
+              const isChosen = selected[account.platform] === account.id;
               return (
-                <label
-                  key={account.id}
-                  className={`flex items-center p-3 border border-gray-200 rounded-lg ${
-                    allowed ? 'hover:bg-gray-50 cursor-pointer' : 'opacity-60'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={selected[account.platform] === account.id}
-                    disabled={!allowed}
-                    onChange={() => handleToggleAccount(account)}
-                    className={`w-4 h-4 border-gray-300 rounded ${platform.checkbox}`}
-                  />
-                  <span className="ml-3 text-2xl">{platform.icon}</span>
-                  <span className="ml-2 min-w-0">
-                    <span className="block text-sm font-medium text-gray-900">{platform.name}</span>
-                    <span className="block truncate text-xs text-gray-500">{account.accountName}</span>
-                    {!allowed && (
-                      <span className="block text-xs text-red-600">
-                        Missing permission to publish. Reconnect this account.
-                      </span>
-                    )}
-                  </span>
-                </label>
+                <div key={account.id} className="rounded-lg border border-gray-200">
+                  <label
+                    className={`flex items-center p-3 ${allowed ? 'hover:bg-gray-50 cursor-pointer' : 'opacity-60'}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isChosen}
+                      disabled={!allowed}
+                      onChange={() => handleToggleAccount(account)}
+                      className={`w-4 h-4 border-gray-300 rounded ${CHECKBOX[account.platform]}`}
+                    />
+                    <span className="ml-3 text-2xl">{PLATFORM_ICONS[account.platform]}</span>
+                    <span className="ml-2 min-w-0">
+                      <span className="block text-sm font-medium text-gray-900">{PLATFORM_NAMES[account.platform]}</span>
+                      <span className="block truncate text-xs text-gray-500">{account.accountName}</span>
+                      {!allowed && (
+                        <span className="block text-xs text-red-600">
+                          Missing permission to publish. Reconnect this account.
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                  {isChosen && post && (
+                    <div className="space-y-3 border-t border-gray-100 p-3">
+                      <PostIssues issues={issuesFor(account.platform)} />
+                      <PostPreview account={account} {...post} />
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
         </div>
 
+        {(content.error || media.error) && (
+          <div className="mb-4">
+            <ErrorMessage
+              message="The post could not be loaded, so it cannot be checked."
+              onRetry={() => {
+                content.refetch();
+                media.refetch();
+              }}
+            />
+          </div>
+        )}
         {error && (
           <div className="mb-4">
             <ErrorMessage message={error} />
           </div>
+        )}
+        {post && !fits && (
+          <p role="status" className="mb-4 text-sm text-gray-700">
+            Fix the post, or clear the account it does not fit, to continue.
+          </p>
         )}
 
         {/* Actions */}
@@ -276,7 +322,7 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
           <Button
             onClick={handlePublish}
             isLoading={publishMutation.isPending}
-            disabled={publishMutation.isPending}
+            disabled={publishMutation.isPending || !fits}
             className="flex-1"
           >
             {mode === 'now' ? 'Publish Now' : 'Schedule'}

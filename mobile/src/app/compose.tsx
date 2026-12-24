@@ -2,14 +2,22 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PostReadiness } from '@/components/post-readiness';
 import { QueryView } from '@/components/screen';
 import { Button, Icon, IconButton, Notice, Txt } from '@/components/ui';
 import * as api from '@/lib/api';
 import { confirm } from '@/lib/confirm';
-import { MAX_CAPTION_LENGTH, type Media } from '@/lib/contracts';
-import { pickPhoto } from '@/lib/photo';
+import { checkPost, MAX_CAPTION_LENGTH, type CheckedPost, type Media } from '@/lib/contracts';
+import { cropPhoto, pickPhoto, type Photo } from '@/lib/photo';
 import { contentDetail, invalidateContent, mediaFor } from '@/lib/queries';
 import { radius, space, useTheme } from '@/lib/theme';
 
@@ -45,16 +53,28 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
   const [startCaption] = useState(initial.caption);
   const [startMedia] = useState(initial.media);
   const [caption, setCaption] = useState(startCaption);
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<Photo | null>(null);
+  const [uncropped, setUncropped] = useState<Photo | null>(null);
   const [removedPhoto, setRemovedPhoto] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [saved, setSaved] = useState(false);
   // What the server already has, so retrying after a failure resumes instead of duplicating.
   const server = useRef({ id: initial.id, media: initial.media, photoUri: '', photoId: '' });
 
-  const preview = photo ?? (removedPhoto ? null : (startMedia[0]?.url ?? null));
+  const savedPhoto = removedPhoto ? undefined : startMedia[0];
+  const preview = photo?.uri ?? savedPhoto?.url ?? null;
   const dirty = !saved && (caption !== startCaption || photo !== null || removedPhoto);
   const isEmpty = !caption.trim() && !preview;
+
+  // The size in bytes is only known after upload, but these photos are far below any limit.
+  const media: CheckedPost['media'] = photo
+    ? [{ type: 'image', mimeType: 'image/jpeg', size: 0, width: photo.width, height: photo.height }]
+    : removedPhoto
+      ? []
+      : startMedia;
+  const isWrongShape = checkPost('instagram', { caption, media }).some(
+    ({ code }) => code === 'SHAPE_NOT_SUPPORTED',
+  );
 
   const save = useMutation({
     mutationFn: async () => {
@@ -63,10 +83,10 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
       else state.id = (await api.createContent(caption.trim())).id;
       const contentId = state.id;
 
-      if (photo && photo !== state.photoUri) {
-        const uploaded = await api.uploadPhoto(contentId, photo, setProgress);
+      if (photo && photo.uri !== state.photoUri) {
+        const uploaded = await api.uploadPhoto(contentId, photo.uri, setProgress);
         state.media = [...state.media, uploaded];
-        state.photoUri = photo;
+        state.photoUri = photo.uri;
         state.photoId = uploaded.id;
       }
       // Platforms accept one photo, so replaced ones go once the new one is safely stored.
@@ -89,10 +109,21 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
 
   const pick = useMutation({
     mutationFn: pickPhoto,
-    onSuccess: (uri) => {
-      if (uri) setPhoto(uri);
+    onSuccess: (picked) => {
+      if (!picked) return;
+      setPhoto(picked);
+      setUncropped(null);
     },
   });
+
+  const crop = useMutation({
+    mutationFn: (original: Photo) => cropPhoto(original),
+    onSuccess: (cropped, original) => {
+      setPhoto(cropped);
+      setUncropped(original);
+    },
+  });
+  const isBusy = pick.isPending || crop.isPending || save.isPending;
 
   const allowLeaving = usePreventRemove(dirty || save.isPending, ({ repeat }) => {
     if (save.isPending) return;
@@ -111,7 +142,7 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
       },
     });
 
-  const error = save.error ?? pick.error;
+  const error = save.error ?? pick.error ?? crop.error;
 
   return (
     <KeyboardAvoidingView
@@ -124,7 +155,7 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
         <Button
           title={initial.id ? 'Save' : 'Save draft'}
           variant="plain"
-          disabled={isEmpty || save.isPending}
+          disabled={isEmpty || isBusy}
           onPress={() => saveThen(() => router.back())}
           style={{ paddingHorizontal: space.sm }}
         />
@@ -147,6 +178,7 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
                 label="Remove photo"
                 onPress={() => {
                   setPhoto(null);
+                  setUncropped(null);
                   setRemovedPhoto(startMedia.length > 0 || server.current.media.length > 0);
                 }}
               />
@@ -159,13 +191,38 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
           </View>
         )}
 
+        {isWrongShape ? (
+          <Button
+            title="Crop to fit Instagram"
+            icon="crop-outline"
+            loading={crop.isPending}
+            disabled={isBusy}
+            onPress={() => {
+              const { width, height } = media[0];
+              if (preview && width && height) crop.mutate({ uri: preview, width, height });
+            }}
+          />
+        ) : null}
+        {uncropped ? (
+          <Button
+            title="Undo crop"
+            variant="plain"
+            disabled={isBusy}
+            onPress={() => {
+              // A photo that was already saved is still on the server, so nothing needs uploading.
+              setPhoto(uncropped.uri === savedPhoto?.url ? null : uncropped);
+              setUncropped(null);
+            }}
+          />
+        ) : null}
+
         <View style={{ flexDirection: 'row', gap: space.md }}>
           <Button
             title="Camera"
             icon="camera-outline"
             variant="secondary"
             style={{ flex: 1 }}
-            disabled={pick.isPending || save.isPending}
+            disabled={isBusy}
             onPress={() => pick.mutate('camera')}
           />
           <Button
@@ -173,7 +230,7 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
             icon="images-outline"
             variant="secondary"
             style={{ flex: 1 }}
-            disabled={pick.isPending || save.isPending}
+            disabled={isBusy}
             onPress={() => pick.mutate('library')}
           />
         </View>
@@ -193,6 +250,7 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
             { color: t.text, backgroundColor: t.surface, borderColor: t.border },
           ]}
         />
+        {isEmpty ? null : <PostReadiness contentId={initial.id} post={{ caption, media }} />}
       </ScrollView>
 
       <View style={{ padding: space.lg, gap: space.sm }}>
@@ -203,7 +261,7 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
         ) : null}
         <Button
           title="Next"
-          disabled={isEmpty}
+          disabled={isEmpty || pick.isPending || crop.isPending}
           loading={save.isPending}
           onPress={() =>
             saveThen((contentId) => {

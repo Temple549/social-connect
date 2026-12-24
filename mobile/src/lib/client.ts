@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import type { z } from 'zod';
-import type { EndpointContract, ErrorCode } from './contracts';
+import { postIssueSchema, type EndpointContract, type ErrorCode, type PostIssue } from './contracts';
 import { mobileEndpoints, type MobileTokens } from './contracts/mobile';
 
 export class ApiError extends Error {
@@ -10,7 +10,9 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly code?: ErrorCode,
     /** Messages for individual form fields. */
-    public readonly fields: Record<string, string> = {}
+    public readonly fields: Record<string, string> = {},
+    /** Why a post does not fit a platform. */
+    public readonly issues: PostIssue[] = []
   ) {
     super(message);
     this.name = 'ApiError';
@@ -87,7 +89,7 @@ function buildUrl(
 }
 
 function toApiError({ status, body }: RawResponse): ApiError {
-  const error = (body as { error?: { code?: ErrorCode; message?: string; data?: { fields?: Record<string, string> } } } | undefined)
+  const error = (body as { error?: { code?: ErrorCode; message?: string; data?: { fields?: Record<string, string>; issues?: unknown } } } | undefined)
     ?.error;
   // An unexpected server error may carry internal details, so it is not shown as sent.
   if (!error?.message || error.code === 'INTERNAL_SERVER_ERROR') {
@@ -95,7 +97,8 @@ function toApiError({ status, body }: RawResponse): ApiError {
   }
   const fields = error.data?.fields ?? {};
   const [firstField] = Object.values(fields);
-  return new ApiError(firstField ?? error.message, status, error.code, fields);
+  const issues = postIssueSchema.array().safeParse(error.data?.issues).data;
+  return new ApiError(firstField ?? error.message, status, error.code, fields, issues);
 }
 
 /**

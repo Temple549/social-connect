@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-24 - REA R5.1: Checks and Preview
+- A post that cannot be published can no longer be scheduled; every reason is shown.
+- The publish window previews the post for each account.
+- Scheduled and published posts are locked. Video and WebP are no longer offered for upload.
+- Details: rea/R5.1_REPORT.md
+
 ## 2026-12-24 - REA R4: Comments, Analytics, Ads
 - Metric names match Meta's documentation. Missing numbers say "Not available".
 - Comments show authors, replies and all pages; comments without text no longer break the list.

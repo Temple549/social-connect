@@ -19,6 +19,12 @@ Targets are required, must belong to the authenticated workspace, and may
 contain at most one account per supported platform. Scheduling creates one
 Publication per target; the worker later executes them.
 
+A post that does not fit a chosen platform is refused with 400 and
+`data.issues: [{ platform, code, severity, message }]`; nothing is scheduled. `stop` must be
+fixed, `warning` need not be. The rules are `checkPost` in the contract.
+
+Captions and media can be changed only while a post is a draft or failed; otherwise 409.
+
 The same endpoint moves a scheduled post and retries a failed one. It answers 409 for a
 platform that is already published, being published, or in review. A platform left out
 stops waiting; one that failed keeps its result.

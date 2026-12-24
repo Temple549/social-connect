@@ -59,7 +59,13 @@ either sent or cancelled, never both.
 **Deleting** removes the post, its media, publications and jobs. It is refused while any publication is
 `publishing`, `needs_review` or `published`.
 
-While a post is queued, publishing or in review, its caption and media are locked.
+**Checks.** `checkPost` in `contracts/post-checks.ts` decides whether a post fits a platform. The publish window shows
+it, scheduling enforces it inside its transaction, and the worker applies it once more before sending. Only certain
+problems stop a post; doubtful ones are warnings.
+
+**Locks.** Only drafts and failed posts can be changed. From scheduling on, caption and media are locked, so what was
+checked is what is sent. Changing media writes to the post in the same transaction, so it cannot slip in while the post
+is being scheduled.
 
 ## Identity and ownership
 

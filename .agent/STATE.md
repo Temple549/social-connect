@@ -1,14 +1,14 @@
 # Current State
 
-Updated: 2026-12-23
+Updated: 2026-12-24
 
 ## Current phase
-REA milestone R4 (Comments, Analytics, Ads) complete on `feat/r4-engagement`. Facebook
-comments and insights were read live; replies, Instagram and ads were not. **Waiting for owner approval before R5.** See rea/R4_REPORT.md. R3 is complete.
-One text post was published to a real Facebook Page on 2026-12-24. See rea/R3_REPORT.md and PUBLISHING.md.
-A real Facebook Page and Instagram account were connected and checked on 2026-12-23.
-Live Instagram publishing, images, replies, insights and ads have not been tried, nor Cloudinary,
-Resend or Atlas.
+REA milestone R5, item 1 of 5 (R5.1, checks and preview) complete on `feat/r5.1-post-checks`.
+**Waiting for the owner to choose and approve the next item.** See rea/R5.1_REPORT.md. R0 to R4 are complete.
+
+Checked with real accounts, 2026-12-23 and 24: connecting a Facebook Page and an Instagram account,
+publishing one Facebook text post, reading its comments and insights.
+Never tried live: Instagram publishing, images, replies, Instagram insights, ads, Cloudinary, Resend, Atlas.
 
 ## Correction to earlier status
 The 2026-12-23 audit (rea/DISCOVERY_REPORT.md) found that several items recorded

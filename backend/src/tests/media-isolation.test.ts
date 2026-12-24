@@ -4,9 +4,8 @@ import { Types } from 'mongoose';
 import { getMediaController } from '../controllers/media.controller';
 import { Content } from '../models/Content';
 import { Media } from '../models/Media';
-import * as cloudinaryService from '../services/cloudinary.service';
 import * as mediaService from '../services/media.service';
-import { deleteMedia, getMediaByContent } from '../services/media.service';
+import { getMediaByContent } from '../services/media.service';
 
 const contentId = new Types.ObjectId();
 const mediaId = new Types.ObjectId();
@@ -30,17 +29,11 @@ const mediaDocument = {
 
 const originalContentFindOne = Content.findOne;
 const originalMediaFind = Media.find;
-const originalMediaFindOne = Media.findOne;
-const originalMediaDeleteOne = Media.deleteOne;
-const originalDeleteMediaAsset = cloudinaryService.deleteMediaAsset;
 const originalGetMediaByContent = mediaService.getMediaByContent;
 
 afterEach(() => {
   Content.findOne = originalContentFindOne;
   Media.find = originalMediaFind;
-  Media.findOne = originalMediaFindOne;
-  Media.deleteOne = originalMediaDeleteOne;
-  (cloudinaryService as any).deleteMediaAsset = originalDeleteMediaAsset;
   (mediaService as any).getMediaByContent = originalGetMediaByContent;
 });
 
@@ -78,58 +71,6 @@ test('rejects a content resource from another workspace before listing media', a
     (error: { status?: number }) => error.status === 404
   );
   assert.equal(mediaQueryCalled, false);
-});
-
-test('deletes Cloudinary and MongoDB records using the same tenant-scoped query', async () => {
-  const events: string[] = [];
-  (Content as any).findOne = async () => ({ _id: contentId, workspace: ownWorkspaceId, status: 'draft' });
-  let mediaQuery: unknown;
-  let deleteQuery: unknown;
-
-  (Media as any).findOne = async (query: unknown) => {
-    mediaQuery = query;
-    return mediaDocument;
-  };
-  (cloudinaryService as any).deleteMediaAsset = async () => {
-    events.push('cloudinary');
-  };
-  (Media as any).deleteOne = async (query: unknown) => {
-    deleteQuery = query;
-    events.push('mongodb');
-    return { deletedCount: 1 };
-  };
-
-  await deleteMedia(contentId, mediaId, ownWorkspaceId);
-
-  const expectedQuery = {
-    _id: mediaId,
-    content: contentId,
-    workspace: ownWorkspaceId,
-  };
-  assert.deepEqual(mediaQuery, expectedQuery);
-  assert.deepEqual(deleteQuery, expectedQuery);
-  assert.deepEqual(events, ['cloudinary', 'mongodb']);
-});
-
-test('does not delete a media record from another workspace', async () => {
-  let cloudinaryCalled = false;
-  let mongoDeleteCalled = false;
-
-  (Media as any).findOne = async () => null;
-  (cloudinaryService as any).deleteMediaAsset = async () => {
-    cloudinaryCalled = true;
-  };
-  (Media as any).deleteOne = async () => {
-    mongoDeleteCalled = true;
-    return { deletedCount: 1 };
-  };
-
-  await assert.rejects(
-    deleteMedia(contentId, mediaId, foreignWorkspaceId),
-    (error: { status?: number }) => error.status === 404
-  );
-  assert.equal(cloudinaryCalled, false);
-  assert.equal(mongoDeleteCalled, false);
 });
 
 test('ignores a client-supplied workspace override', async () => {

@@ -12,8 +12,9 @@ backend and web branches: only finished, working steps are brought over. Setup i
 | R2 | Meta connection through the backend, permissions per account, connection check, separate ads sign-in |
 | R2.2, R3 | All post states, publish now on the server's clock, reschedule, cancel, delete, review of unconfirmed posts, links to posts |
 | R4 | Comment threads, times and paging, Meta's current metrics, missing numbers shown as missing, ad spend in its own currency |
+| R5.1 | "Ready to publish?" for each platform while writing, reasons and a preview before publishing |
 
-Followed up to `feat/r4-engagement` at `709da36` (includes the lifetime-only insights fix found by the live check). R5 and R6 are not started there.
+Followed up to `feat/r5.1-post-checks` at `18ad895`. The other R5 items and R6 are not finished there.
 
 ## What the app adds to the backend
 
@@ -35,6 +36,8 @@ Shared files touched: `app.ts` (mounts the folder), `auth.service.ts` (exports a
 ## Decisions
 
 - One photo per post, converted to JPEG: Facebook accepts at most one image, Instagram exactly one JPEG.
+- An upright phone photo is too tall for Instagram, so the app offers a one-tap centred crop, with undo. It
+  runs on the phone; the server still only checks. Revisit when image fitting (R5.2) is finished there.
 - An installed app can be older than the server, so an unknown value in a response is tolerated.
 - Push notifications wait for a later version.
 

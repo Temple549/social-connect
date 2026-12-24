@@ -1,24 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { actionsFor, mediaBlocker, permissionBlocker } from './publishing.ts';
+import { actionsFor, cropForInstagram, permissionBlocker } from './publishing.ts';
 
-const jpeg = { type: 'image', mimeType: 'image/jpeg' } as const;
-const png = { type: 'image', mimeType: 'image/png' } as const;
-const video = { type: 'video', mimeType: 'video/mp4' } as const;
-
-test('Instagram takes exactly one JPEG', () => {
-  assert.equal(mediaBlocker('instagram', 'Hi', [jpeg]), null);
-  assert.ok(mediaBlocker('instagram', 'Hi', []));
-  assert.ok(mediaBlocker('instagram', 'Hi', [jpeg, jpeg]));
-  assert.ok(mediaBlocker('instagram', 'Hi', [png]));
-});
-
-test('Facebook takes text or one image, but not video or an empty post', () => {
-  assert.equal(mediaBlocker('facebook', 'Hi', []), null);
-  assert.equal(mediaBlocker('facebook', null, [jpeg]), null);
-  assert.ok(mediaBlocker('facebook', '  ', []));
-  assert.ok(mediaBlocker('facebook', 'Hi', [jpeg, jpeg]));
-  assert.ok(mediaBlocker('facebook', 'Hi', [video]));
+test('a crop is centred, inside the photo, and a shape Instagram accepts', () => {
+  for (const [width, height] of [[3024, 4032], [1080, 1920], [4000, 1000], [1537, 2049]]) {
+    const crop = cropForInstagram({ width, height });
+    const ratio = crop.width / crop.height;
+    assert.ok(ratio >= 0.8 && ratio <= 1.92, `${width}x${height} became ${ratio}`);
+    assert.ok(crop.originX * 2 + crop.width <= width && crop.originY * 2 + crop.height <= height);
+  }
+  assert.deepEqual(cropForInstagram({ width: 1080, height: 1080 }), {
+    originX: 0, originY: 0, width: 1080, height: 1080,
+  });
 });
 
 test('only a permission known to be missing blocks publishing', () => {

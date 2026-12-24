@@ -74,6 +74,8 @@ export function toPublication(document: IPublication): Publication {
 export function toMedia(media: MediaResult): Media {
   return {
     ...media,
+    width: media.width ?? null,
+    height: media.height ?? null,
     id: media.id.toString(),
     workspace: media.workspace.toString(),
     content: media.content.toString(),

@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { MetricGrid } from '@/components/metric-grid';
 import { PlatformChips } from '@/components/platform-chips';
 import { StatusBadge } from '@/components/post-card';
+import { PostReadiness } from '@/components/post-readiness';
 import { QueryView, ScreenScroll, usePullToRefresh } from '@/components/screen';
 import { Badge, Button, Card, Icon, Notice, SectionHeader, Txt, type Tone } from '@/components/ui';
 import { deleteContent, resolvePublication, unscheduleContent } from '@/lib/api';
@@ -82,6 +83,9 @@ function Details({ post }: { post: Content }) {
       </Txt>
 
       {post.status === 'draft' ? null : <Outcomes contentId={post.id} />}
+      {actionsFor(post.status).canEdit && media.data ? (
+        <PostReadiness contentId={post.id} post={{ caption: post.caption, media: media.data }} />
+      ) : null}
       <Actions post={post} />
 
       {selected ? (
