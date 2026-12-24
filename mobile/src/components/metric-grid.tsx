@@ -1,33 +1,64 @@
 import { StyleSheet, View } from 'react-native';
+import { POST_METRICS, type Platform } from '@/lib/contracts';
 import { formatNumber } from '@/lib/format';
-import { totalsByLabel } from '@/lib/metrics';
 import { space, useTheme } from '@/lib/theme';
-import type { Metric } from '@/lib/types';
 import { Card, Txt } from './ui';
 
-export function Stat({ label, value }: { label: string; value: string }) {
+/** Why a number can be missing, in Meta's terms. Same wording as the web app. */
+const MISSING_DATA_REASON: Record<Platform, string> = {
+  facebook:
+    'Facebook reports post insights only for Pages with at least 100 likes, and updates them about once a day.',
+  instagram: 'Instagram can take up to 48 hours to report insights.',
+};
+
+export function Stat({ label, value }: { label: string; value: string | null }) {
   const t = useTheme();
   return (
     <Card style={styles.stat}>
       <Txt variant="caption" color={t.muted}>
         {label}
       </Txt>
-      <Txt variant="title" style={{ fontSize: 24, lineHeight: 30 }}>
-        {value}
-      </Txt>
+      {value === null ? (
+        <Txt color={t.muted}>Not available</Txt>
+      ) : (
+        <Txt
+          variant="title"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={{ fontSize: 22, lineHeight: 30 }}
+        >
+          {value}
+        </Txt>
+      )}
     </Card>
   );
 }
 
-export function MetricGrid({ metrics, empty }: { metrics: Metric[]; empty: string }) {
+/** Every metric for a platform. A number Meta did not report is shown as missing, not zero. */
+export function MetricGrid({
+  platform,
+  readings,
+}: {
+  platform: Platform;
+  readings: { platform: Platform; name: string; value: number }[];
+}) {
   const t = useTheme();
-  const totals = totalsByLabel(metrics);
-  if (totals.length === 0) return <Txt color={t.muted}>{empty}</Txt>;
+  const metrics = POST_METRICS[platform].map(({ name, label }) => ({
+    label,
+    value: readings.find((item) => item.platform === platform && item.name === name)?.value,
+  }));
   return (
-    <View style={styles.grid}>
-      {totals.map((total) => (
-        <Stat key={total.label} label={total.label} value={formatNumber(total.value)} />
-      ))}
+    <View style={{ gap: space.sm }}>
+      <View style={styles.grid}>
+        {metrics.map(({ label, value }) => (
+          <Stat key={label} label={label} value={value === undefined ? null : formatNumber(value)} />
+        ))}
+      </View>
+      {metrics.some(({ value }) => value === undefined) ? (
+        <Txt variant="caption" color={t.muted}>
+          {MISSING_DATA_REASON[platform]}
+        </Txt>
+      ) : null}
     </View>
   );
 }

@@ -1,10 +1,10 @@
-import type { Media, Platform } from './types';
+import type { ContentStatus, Media, Platform, SocialAccount } from './contracts';
 
-/** Mirrors the backend's V1 limits so people find out before publishing, not after. */
-export function publishBlocker(
+/** Mirrors the backend's media rules so people find out before publishing, not after. */
+export function mediaBlocker(
   platform: Platform,
-  caption: string | undefined,
-  media: Media[]
+  caption: string | null,
+  media: Pick<Media, 'type' | 'mimeType'>[]
 ): string | null {
   if (platform === 'instagram') {
     return media.length === 1 && media[0].mimeType === 'image/jpeg'
@@ -17,5 +17,20 @@ export function publishBlocker(
   return null;
 }
 
-/** The server only accepts future times, and picks up due posts every 30 seconds. */
-export const PUBLISH_NOW_DELAY_MS = 20_000;
+/** Unknown permissions are allowed: accounts connected before they were recorded still work. */
+export function permissionBlocker(account: Pick<SocialAccount, 'capabilities'>): string | null {
+  return account.capabilities?.publish === false
+    ? 'Not allowed to publish. Reconnect this account.'
+    : null;
+}
+
+/** What the backend lets a person do with a post in each state. */
+export function actionsFor(status: ContentStatus) {
+  const isEditable = status === 'draft' || status === 'failed';
+  return {
+    canEdit: isEditable,
+    canSchedule: isEditable || status === 'scheduled',
+    canCancel: status === 'scheduled' || status === 'queued',
+    canDelete: isEditable || status === 'scheduled',
+  };
+}

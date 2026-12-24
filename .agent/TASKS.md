@@ -1,5 +1,9 @@
 # Master Task Queue
 
+> **Current queue: [rea/ROADMAP.md](rea/ROADMAP.md).** R0, R1, R2 and R2.2 are done; R3 and R4
+> are done; R5 waits for approval. The phases below are history. Several [done] items were found not to work end to
+> end; see rea/DISCOVERY_REPORT.md.
+
 Legend:
 - [done] verified complete
 - [next] current priority
@@ -131,14 +135,20 @@ Legend:
 
 ## Phase 13 — Production hardening
 
-[todo] Centralized error model
-[todo] Zod validation layer
-[todo] Rate limiting
-[todo] Observability/logging
-[todo] Security audit
+[done] Security audit (2026-09-29; see SECURITY_AUDIT.md)
+[done] Rate limiting (custom in-memory implementation)
+[done] HTTP security headers
+[done] Centralized error model
+[done] Zod validation layer
+[done] Observability/logging
+[done] API documentation
+[done] Deployment configuration
+[done] Background job reliability improvements
+[done] End-to-end tests
+
+See [frontend/E2E_TESTING.md](../frontend/E2E_TESTING.md) for complete documentation.
 [todo] API documentation
-[todo] Background job reliability
-[todo] Database migration/index review
+[todo] Background job reliability improvements
 [todo] Deployment configuration
 [todo] Production environment validation
 [todo] End-to-end tests
@@ -147,28 +157,39 @@ Legend:
 ## PHASE 13 — PUBLIC LANDING PAGE
 
 [done] Audit current frontend and existing design system
-[todo] Establish Social Connect landing-page visual direction
-[todo] Build navigation/header
-[todo] Build hero + real product visual
-[todo] Build product/problem narrative
-[todo] Build feature sections
-[todo] Build workflow section
-[todo] Build analytics/campaign section
-[todo] Build final CTA
-[todo] Build footer
-[todo] Responsive refinement
+[done] Establish Social Connect landing-page visual direction
+[done] Build navigation/header
+[done] Build hero + real product visual
+[done] Build product/problem narrative
+[done] Build feature sections
+[done] Build workflow section
+[done] Build analytics/campaign section
+[done] Build final CTA
+[done] Build footer
+[next] Responsive refinement
 [todo] Accessibility audit
 [done] Browser QA (2026-09-29; see LIVE_QA_REPORT_2026-09-29.md)
 [todo] Visual polish pass
 [done] Final production build (2026-09-29)
+[done] Responsive refinement
 
-## Phase 14 — Mobile app
-- [x] Expo app foundation, theme (light and dark), and navigation
-- [x] Registration, login, renewable sessions, and logout
-- [x] Home, content list, calendar, composer, and publish sheet
-- [x] Inbox, insights, ads, and profile
-- [x] Mobile Meta connection hand-off
-- [ ] Test on physical Android and iOS devices
-- [ ] Verify Meta connection from an installed build
-- [ ] Account deletion in the app (required by both app stores)
-- [ ] Push notifications
+
+SECURITY / HARDENING / SCALE
+
+[done] Full repository security audit (2026-09-29)
+[done] Authentication security audit (JWT algorithm, rate limiting, password security)
+[done] Authorization / tenant-isolation audit (15 regression tests created)
+[done] API security audit (CORS, security headers, error sanitization)
+[done] Input-validation audit (ObjectId, enum, date validation verified)
+[done] Upload / Cloudinary security audit (magic bytes, size limits, secret exposure)
+[done] Meta OAuth security audit (CSRF protection, token encryption)
+[done] Database security audit (indexes optimized, no N+1 queries)
+[done] Frontend security audit (XSS protection, safe rendering)
+[done] Dependency audit (recent versions, no obvious vulnerabilities)
+[done] Secret/configuration audit (.env gitignored, no exposure)
+[done] Performance/scalability audit (indexes, query patterns)
+[done] Fix discovered issues (2 CRITICAL, 4 HIGH, 2 MEDIUM - all fixed)
+[done] Regression testing (tenant isolation test suite created)
+[done] Production build verification (TypeScript verified)
+[done] Security audit report (SECURITY_AUDIT.md created)
+[todo] Live browser security QA (requires running database)

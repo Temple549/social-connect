@@ -1,5 +1,8 @@
 import { NextFunction, Request, Response } from 'express';
 import { Workspace } from '../models/Workspace';
+import { log } from '../config/logger';
+import { redactUrl } from '../utils/redact-url';
+import { AuthenticationError, AuthorizationError, NotFoundError } from '../errors';
 
 declare global {
   namespace Express {
@@ -11,11 +14,11 @@ declare global {
 
 export async function requireWorkspace(
   req: Request,
-  res: Response,
+  _res: Response,
   next: NextFunction
 ): Promise<void> {
   if (!req.userId) {
-    res.status(401).json({ message: 'Authentication is required.' });
+    next(new AuthenticationError('Authentication is required.'));
     return;
   }
 
@@ -23,16 +26,31 @@ export async function requireWorkspace(
     const workspace = await Workspace.findOne({ owner: req.userId });
 
     if (!workspace) {
-      res.status(404).json({ message: 'No workspace found for this account.' });
+      log.warn('No workspace found for authenticated user', { userId: req.userId });
+      next(new NotFoundError('No workspace found for this account.', 'Workspace'));
       return;
     }
 
     if (workspace.status !== 'active') {
-      res.status(403).json({ message: 'This workspace is not active.' });
+      log.warn('Inactive workspace access attempt', { 
+        userId: req.userId,
+        workspaceId: workspace._id.toString(),
+        workspaceStatus: workspace.status 
+      });
+      next(new AuthorizationError('This workspace is not active.'));
       return;
     }
 
     req.workspaceId = workspace._id.toString();
+    
+    // Log workspace context establishment for security auditing
+    log.debug('Workspace context established', {
+      userId: req.userId,
+      workspaceId: req.workspaceId,
+      url: redactUrl(req.originalUrl),
+      method: req.method
+    });
+    
     next();
   } catch (error) {
     next(error);

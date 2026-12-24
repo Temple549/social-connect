@@ -25,19 +25,24 @@ Fields:
 - accessToken
 - tokenExpiresAt
 - status: connected | disconnected | expired | error
+- dataAccessExpiresAt: when Meta stops sharing data, if reported
+- lastCheckedAt: when Meta last confirmed the token
+- grantedPermissions: permissions covering this account; absent if saved before R2
+- pageTasks: the person's tasks on the Page
 
 Unique compound index:
 workspace + platform + platformAccountId
+
+A pending MetaOAuthConnection also has tokenExpiresAt, when the user token ends.
+The pending connection itself ends at expiresAt.
 
 ## Content
 Fields:
 - workspace -> Workspace
 - createdBy -> User
 - caption
-- status: draft | scheduled | published
+- status: draft | scheduled | queued | publishing | published | failed | needs_review (follows from the Publications)
 - scheduledAt
-- processingAt
-- processingBy
 
 Scheduling contract:
 - a scheduled Content has one or more explicit target SocialAccounts supplied
@@ -47,7 +52,6 @@ Scheduling contract:
 Indexes:
 - workspace
 - workspace + status + scheduledAt
-- status + scheduledAt + processingAt
 
 ## Media
 Fields:
@@ -71,29 +75,33 @@ Fields:
 - content -> Content
 - socialAccount -> SocialAccount
 - platform: facebook | instagram
-- status: pending | publishing | published | failed
-- attempts: number, default 0, maximum 3 for scheduled execution
+- status: pending | queued | publishing | published | failed | needs_review
+- attempts: number, default 0, maximum 5 per operation
 - lastAttemptAt
 - nextAttemptAt
 - platformPostId
+- permalink: Instagram's public link, if known
+- platformAccountId: Meta's ID of the account, so old posts work after reconnecting
+- nextSyncAt: when comments and insights are read next
 - publishedAt
 - error.message
 - error.code
 
-Scheduled publication creation:
-- scheduling creates one pending Publication for each explicit target
-- the unique workspace + content + platform constraint prevents duplicate
-	platform targets
-- transient failures use nextAttemptAt for bounded retry scheduling; after three
-	attempts the Publication remains failed without another automatic retry
-- ambiguous provider outcomes are recorded as failed with
-	`PROVIDER_OUTCOME_UNKNOWN` and are not retried automatically
+Added in R2.2: operationId, dueAt, leaseOwner, leaseExpiresAt, submittedAt, submittedText,
+providerContainerId, reconcileAttempts. Their purpose is in [PUBLISHING.md](PUBLISHING.md).
 
 Indexes:
 - workspace
 - content
 - workspace + status
 - unique workspace + content + platform
+- status + dueAt; status + leaseExpiresAt (recovery)
+- platform + platformPostId
+
+## PublicationAttempt
+One record per try: workspace, publication, operationId, number, leaseOwner, outcome (running | published |
+retry | failed | unknown | abandoned), startedAt, submittedAt, finishedAt, errorCode, httpStatus, providerCode,
+platformPostId. Unique: operationId + number. No tokens or text from Meta.
 
 ## Comment
 Fields:
@@ -109,6 +117,7 @@ Fields:
 - status: active | deleted
 - canReply
 - repliedAt
+- postedAt: when it was posted on the platform, if reported
 - createdAt, updatedAt
 
 Unique compound index:
@@ -131,7 +140,7 @@ Fields:
 
 Metric values are normalized numeric snapshots. Raw provider responses and
 credentials are not stored. Unique identity is workspace + publication + metric
-name + measuredAt.
+name + measuredAt, which is rounded down to the hour. Names are listed in `POST_METRICS`.
 
 ## AdCampaign
 Fields:
@@ -142,25 +151,10 @@ Fields:
 Unique compound index:
 workspace + adAccountId + campaignId
 
-## AdCampaignMetric
-Fields:
-- workspace -> Workspace
-- campaign -> AdCampaign
-- adAccountId, campaignId
-- dateStart, dateStop
-- impressions, clicks, spend, reach
-- source
-
-Unique identity is workspace + campaign + dateStart + dateStop. Values are
+Campaign results are read from Meta for the chosen dates and are not stored. AdAccount
+has a `currency` (ISO 4217); its token is removed when it is disconnected. Values are
 read-only normalized snapshots; raw Marketing API payloads and access tokens are
 not stored.
-
-## RefreshToken
-Fields:
-- user -> User
-- family (shared by all tokens from one sign-in)
-- tokenHash (SHA-256, unique; the token itself is never stored)
-- expiresAt (TTL index), rotatedAt, revokedAt
 
 ## Integrity rules
 

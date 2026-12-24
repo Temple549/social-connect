@@ -3,10 +3,11 @@
 import { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getContent, updateContent, scheduleContent } from '@/lib/api/content';
+import { deleteContent, getContent, unscheduleContent, updateContent } from '@/lib/api/content';
 import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
+import { ContentStatusBadge } from '@/components/features/ContentStatusBadge';
 import { MediaUpload } from '@/components/features/MediaUpload';
 import { MediaList } from '@/components/features/MediaList';
 import { PublishModal } from '@/components/features/PublishModal';
@@ -32,13 +33,16 @@ export default function ContentDetailPage() {
   const { data: content, isLoading, error } = useQuery({
     queryKey: ['content', contentId],
     queryFn: () => getContent(contentId),
+    // Keep up with the publisher while an outcome is expected
+    refetchInterval: (query) =>
+      ['scheduled', 'queued', 'publishing'].includes(query.state.data?.status ?? '') ? 10_000 : false,
   });
 
   useEffect(() => {
-    if (content) {
+    if (content && !isEditing) {
       setCaption(content.caption || '');
     }
-  }, [content]);
+  }, [content, isEditing]);
 
   const updateMutation = useMutation({
     mutationFn: (data: { caption?: string }) => updateContent(contentId, data),
@@ -53,9 +57,32 @@ export default function ContentDetailPage() {
     },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: () => deleteContent(contentId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['content', 'list'] });
+      router.push('/dashboard/content');
+    },
+    onError: (error: Error) => {
+      setServerError(error.message);
+    },
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: () => unscheduleContent(contentId),
+    onError: (error: Error) => {
+      setServerError(error.message);
+    },
+    // Also after a refusal: it usually means the post has just started publishing
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['content'] });
+      queryClient.invalidateQueries({ queryKey: ['publications', contentId] });
+    },
+  });
+
   const handleSave = () => {
     setServerError(null);
-    updateMutation.mutate({ caption: caption.trim() || undefined });
+    updateMutation.mutate({ caption: caption.trim() });
   };
 
   const handleCancel = () => {
@@ -91,21 +118,16 @@ export default function ContentDetailPage() {
     );
   }
 
-  const getStatusBadge = (status: string) => {
-    const styles = {
-      draft: 'bg-gray-100 text-gray-800',
-      scheduled: 'bg-blue-100 text-blue-800',
-      published: 'bg-green-100 text-green-800',
-    };
-    return (
-      <span
-        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-          styles[status as keyof typeof styles] || styles.draft
-        }`}
-      >
-        {status.charAt(0).toUpperCase() + status.slice(1)}
-      </span>
-    );
+  const canEdit = content.status === 'draft' || content.status === 'failed';
+  const scheduleLabel = { draft: 'Schedule', scheduled: 'Reschedule', failed: 'Reschedule' }[
+    content.status as string
+  ];
+
+  const handleDelete = () => {
+    if (window.confirm('Delete this post and its media? This cannot be undone.')) {
+      setServerError(null);
+      deleteMutation.mutate();
+    }
   };
 
   return (
@@ -121,13 +143,35 @@ export default function ContentDetailPage() {
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold text-gray-900">Content Details</h1>
           <div className="flex items-center gap-3">
-            {getStatusBadge(content.status)}
-            {content.status === 'draft' && (
+            <ContentStatusBadge status={content.status} />
+            {scheduleLabel && (
+              <Button size="sm" onClick={() => setShowScheduleModal(true)}>
+                {scheduleLabel}
+              </Button>
+            )}
+            {(content.status === 'scheduled' || content.status === 'queued') && (
               <Button
                 size="sm"
-                onClick={() => setShowScheduleModal(true)}
+                variant="secondary"
+                onClick={() => {
+                  setServerError(null);
+                  cancelMutation.mutate();
+                }}
+                isLoading={cancelMutation.isPending}
+                disabled={cancelMutation.isPending}
               >
-                Schedule
+                {content.status === 'scheduled' ? 'Cancel schedule' : 'Cancel publishing'}
+              </Button>
+            )}
+            {(canEdit || content.status === 'scheduled') && (
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={handleDelete}
+                isLoading={deleteMutation.isPending}
+                disabled={deleteMutation.isPending}
+              >
+                Delete
               </Button>
             )}
           </div>
@@ -171,7 +215,7 @@ export default function ContentDetailPage() {
               <label className="block text-sm font-medium text-gray-700">
                 Caption
               </label>
-              {!isEditing && content.status === 'draft' && (
+              {!isEditing && canEdit && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -221,7 +265,7 @@ export default function ContentDetailPage() {
           <div className="border-t border-gray-200 pt-4">
             <h3 className="text-sm font-medium text-gray-700 mb-4">Media</h3>
             
-            {content.status === 'draft' && (
+            {canEdit && (
               <div className="mb-6">
                 <MediaUpload contentId={content.id} />
               </div>
@@ -231,7 +275,7 @@ export default function ContentDetailPage() {
           </div>
 
           {/* Publication Status */}
-          {(content.status === 'scheduled' || content.status === 'published') && (
+          {content.status !== 'draft' && (
             <PublicationStatus contentId={content.id} />
           )}
 
@@ -257,6 +301,7 @@ export default function ContentDetailPage() {
           onSuccess={() => {
             setShowScheduleModal(false);
             queryClient.invalidateQueries({ queryKey: ['content', contentId] });
+            queryClient.invalidateQueries({ queryKey: ['publications', contentId] });
           }}
         />
       )}

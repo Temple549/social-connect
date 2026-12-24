@@ -1,0 +1,123 @@
+// GENERATED from backend/src/contracts by `npm run contracts:sync`. Do not edit here.
+
+import { z } from 'zod';
+import { dateTimeSchema, idSchema, paginationQuerySchema, platformSchema } from './common';
+
+export const MAX_CAPTION_LENGTH = 2200;
+
+/** A post's status summarises its publications; see .agent/PUBLISHING.md. */
+export const contentStatusSchema = z.enum([
+  'draft',
+  'scheduled',
+  'queued',
+  'publishing',
+  'published',
+  'failed',
+  'needs_review',
+]);
+export type ContentStatus = z.infer<typeof contentStatusSchema>;
+
+export const publicationStatusSchema = z.enum([
+  /** Waiting for its scheduled time. */
+  'pending',
+  /** Due now, or waiting for an automatic retry (see nextAttemptAt). */
+  'queued',
+  'publishing',
+  'published',
+  'failed',
+  /** Meta did not confirm the outcome. It is never sent again until the user decides. */
+  'needs_review',
+]);
+export type PublicationStatus = z.infer<typeof publicationStatusSchema>;
+
+export const contentSchema = z.object({
+  id: idSchema,
+  workspace: idSchema,
+  createdBy: idSchema,
+  caption: z.string().nullable(),
+  status: contentStatusSchema,
+  scheduledAt: dateTimeSchema.nullable(),
+  createdAt: dateTimeSchema,
+  updatedAt: dateTimeSchema,
+});
+export type Content = z.infer<typeof contentSchema>;
+
+const captionSchema = z
+  .string({ message: 'Caption must be a string.' })
+  .trim()
+  .max(MAX_CAPTION_LENGTH, {
+    message: `Caption must not exceed ${MAX_CAPTION_LENGTH} characters.`,
+  });
+
+export const createContentSchema = z.object({ caption: captionSchema.optional() });
+export type CreateContentInput = z.infer<typeof createContentSchema>;
+
+/** An empty caption clears it; leaving it out changes nothing. */
+export const updateContentSchema = z.object({ caption: captionSchema.optional() });
+export type UpdateContentInput = z.infer<typeof updateContentSchema>;
+
+export const listContentQuerySchema = paginationQuerySchema.extend({
+  status: contentStatusSchema.optional(),
+});
+
+export const scheduleTargetSchema = z.object({
+  platform: platformSchema,
+  socialAccountId: idSchema,
+});
+export type ScheduleTarget = z.infer<typeof scheduleTargetSchema>;
+
+export const scheduleContentSchema = z.object({
+  /** "now" publishes as soon as possible. Otherwise a future time with a UTC offset. */
+  scheduledAt: z.union([z.literal('now'), z.iso.datetime({ offset: true })], {
+    message: 'scheduledAt must be "now" or an ISO 8601 timestamp with a time zone.',
+  }),
+  targets: z
+    .array(scheduleTargetSchema)
+    .min(1, { message: 'At least one publication target is required.' })
+    .max(2, { message: 'At most two publication targets are allowed.' }),
+});
+export type ScheduleContentInput = z.infer<typeof scheduleContentSchema>;
+
+export const publicationSchema = z.object({
+  id: idSchema,
+  workspace: idSchema,
+  content: idSchema,
+  socialAccount: idSchema,
+  platform: platformSchema,
+  status: publicationStatusSchema,
+  attempts: z.number().int(),
+  platformPostId: z.string().nullable(),
+  /** Link to the public post; null until it is known. */
+  platformUrl: z.string().nullable(),
+  publishedAt: dateTimeSchema.nullable(),
+  lastAttemptAt: dateTimeSchema.nullable(),
+  /** Set only when another automatic attempt is planned. */
+  nextAttemptAt: dateTimeSchema.nullable(),
+  error: z.object({ message: z.string(), code: z.string().nullable() }).nullable(),
+  createdAt: dateTimeSchema,
+  updatedAt: dateTimeSchema,
+});
+export type Publication = z.infer<typeof publicationSchema>;
+
+/** The user's answer after looking at the Page or profile. */
+export const resolvePublicationSchema = z.object({
+  outcome: z.enum(['published', 'not_published'], {
+    message: 'outcome must be "published" or "not_published".',
+  }),
+});
+
+export const mediaSchema = z.object({
+  id: idSchema,
+  workspace: idSchema,
+  content: idSchema,
+  uploadedBy: idSchema,
+  type: z.enum(['image', 'video']),
+  url: z.string(),
+  publicId: z.string(),
+  fileName: z.string(),
+  mimeType: z.string(),
+  size: z.number(),
+  createdAt: dateTimeSchema,
+  updatedAt: dateTimeSchema,
+});
+export type Media = z.infer<typeof mediaSchema>;

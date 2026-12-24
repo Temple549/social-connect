@@ -1,17 +1,13 @@
 import { NextFunction, Request, Response } from 'express';
+import env from '../config/env';
+import { endpoints } from '../contracts';
 import {
   buildMetaAuthorizationUrl,
   createMetaOAuthState,
 } from '../services/meta.service';
-
-export const META_OAUTH_PERMISSIONS = [
-  'pages_show_list',
-  'pages_read_engagement',
-  'instagram_basic',
-  'instagram_content_publish',
-  'instagram_manage_comments',
-  'ads_read',
-] as const;
+import { META_ADS_OAUTH_PERMISSIONS, META_OAUTH_PERMISSIONS } from '../services/meta-permissions';
+import { queryOf } from '../middleware/validation.middleware';
+import { respond } from '../utils/respond';
 
 export async function connectMetaController(
   req: Request,
@@ -19,21 +15,35 @@ export async function connectMetaController(
   next: NextFunction
 ): Promise<void> {
   try {
-    if (!req.userId || !req.workspaceId) {
-      res.status(401).json({ message: 'Authentication and workspace are required.' });
-      return;
-    }
-
-    const client = req.query?.client === 'mobile' ? 'mobile' : undefined;
-    const state = await createMetaOAuthState(req.userId, req.workspaceId, client);
+    const state = await createMetaOAuthState(req.userId!, req.workspaceId!, 'social');
     const authorizationUrl = buildMetaAuthorizationUrl(
       state,
-      [...META_OAUTH_PERMISSIONS]
+      META_OAUTH_PERMISSIONS,
+      {
+        rerequest: queryOf(req, endpoints.connectMeta).rerequest === 'true',
+        configId: env.META_LOGIN_CONFIG_ID,
+      }
     );
 
-    // Return the URL as JSON instead of redirecting
-    // This allows the frontend to navigate to it without CORS issues
-    res.status(200).json({ url: authorizationUrl });
+    respond(res, endpoints.connectMeta, { data: { url: authorizationUrl } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function connectMetaAdsController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const state = await createMetaOAuthState(req.userId!, req.workspaceId!, 'ads');
+    const authorizationUrl = buildMetaAuthorizationUrl(
+      state,
+      META_ADS_OAUTH_PERMISSIONS
+    );
+
+    respond(res, endpoints.connectMetaAds, { data: { url: authorizationUrl } });
   } catch (error) {
     next(error);
   }

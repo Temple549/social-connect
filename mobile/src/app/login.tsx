@@ -44,6 +44,11 @@ export default function Login() {
       />
       <Button title="Sign in" onPress={submit} loading={mutation.isPending} />
       <Button
+        title="Forgot password?"
+        variant="plain"
+        onPress={() => router.push({ pathname: '/forgot-password', params: { email: email.trim() } })}
+      />
+      <Button
         title="Create an account"
         variant="plain"
         onPress={() => router.replace('/register')}

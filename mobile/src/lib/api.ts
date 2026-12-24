@@ -1,119 +1,119 @@
 import { Platform as Device } from 'react-native';
-import { publicRequest, request, upload } from './client';
-import type {
-  AdAccount,
-  AuthResult,
-  Campaign,
-  CampaignInsights,
-  Comment,
-  Content,
-  DiscoveredAccounts,
-  Media,
-  Metric,
-  Platform,
-  Publication,
-  SocialAccount,
-} from './types';
+import { request, upload } from './client';
+import {
+  endpoints,
+  MAX_PAGE_SIZE,
+  type ContentStatus,
+  type LoginInput,
+  type Platform,
+  type RegisterInput,
+  type ScheduleContentInput,
+} from './contracts';
+import { mobileEndpoints } from './contracts/mobile';
 
-export interface RegisterInput {
-  firstName: string;
-  lastName: string;
-  workspaceName: string;
-  email: string;
-  password: string;
-}
-
-// `client: 'mobile'` asks the server for a refresh token alongside the access token.
-export const login = (input: { email: string; password: string }) =>
-  publicRequest<AuthResult>('/auth/login', { ...input, client: 'mobile' });
-export const register = (input: RegisterInput) =>
-  publicRequest<AuthResult>('/auth/register', { ...input, client: 'mobile' });
+// Account
+export const login = async (body: LoginInput) =>
+  (await request(mobileEndpoints.mobileLogin, { body })).data;
+export const register = async (body: RegisterInput) =>
+  (await request(mobileEndpoints.mobileRegister, { body })).data;
 export const logout = (refreshToken: string) =>
-  publicRequest<unknown>('/auth/logout', { refreshToken });
+  request(mobileEndpoints.mobileLogout, { body: { refreshToken } });
+export const forgotPassword = async (email: string) =>
+  (await request(endpoints.forgotPassword, { body: { email } })).data.message;
 
-export const listContent = () => request<Content[]>('/content');
-export const getContent = (id: string) => request<Content>(`/content/${id}`);
-export const createContent = (caption: string) =>
-  request<Content>('/content', 'POST', { caption });
-export const updateContent = (id: string, caption: string) =>
-  request<Content>(`/content/${id}`, 'PATCH', { caption });
+// Posts
+export const listContent = (
+  query: { status?: ContentStatus; page?: number; limit?: number } = {}
+) => request(endpoints.listContent, { query });
+export const getContent = async (id: string) =>
+  (await request(endpoints.getContent, { params: { id } })).data;
+export const createContent = async (caption: string) =>
+  (await request(endpoints.createContent, { body: { caption } })).data;
+export const updateContent = async (id: string, caption: string) =>
+  (await request(endpoints.updateContent, { params: { id }, body: { caption } })).data;
+/** `scheduledAt: 'now'` publishes as soon as possible, using the server's clock. */
+export const scheduleContent = async (id: string, body: ScheduleContentInput) =>
+  (await request(endpoints.scheduleContent, { params: { id }, body })).data;
+export const unscheduleContent = async (id: string) =>
+  (await request(endpoints.unscheduleContent, { params: { id } })).data;
+export const deleteContent = (id: string) => request(endpoints.deleteContent, { params: { id } });
 
-export interface ScheduleInput {
-  scheduledAt: string;
-  targets: { platform: Platform; socialAccountId: string }[];
-}
-export const scheduleContent = (id: string, input: ScheduleInput) =>
-  request<Content>(`/content/${id}/schedule`, 'PATCH', input);
-export const listPublications = (id: string) =>
-  request<Publication[]>(`/content/${id}/publications`);
+export const listPublications = async (contentId: string) =>
+  (await request(endpoints.listPublications, { params: { contentId } })).data;
+/** Tell the server what the user saw on the platform. */
+export const resolvePublication = async (id: string, outcome: 'published' | 'not_published') =>
+  (await request(endpoints.resolvePublication, { params: { id }, body: { outcome } })).data;
 
-export const listMedia = (contentId: string) => request<Media[]>(`/content/${contentId}/media`);
+export const listMedia = async (id: string) =>
+  (await request(endpoints.listMedia, { params: { id } })).data;
 export const deleteMedia = (contentId: string, mediaId: string) =>
-  request<unknown>(`/content/${contentId}/media/${mediaId}`, 'DELETE');
-
+  request(endpoints.deleteMedia, { params: { contentId, mediaId } });
 /** `uri` must point at a JPEG; see `lib/photo.ts`. */
-export const uploadPhoto = (
-  contentId: string,
+export const uploadPhoto = async (
+  id: string,
   uri: string,
   onProgress: (fraction: number) => void
-) =>
-  upload<Media>(
-    `/content/${contentId}/media`,
-    async () => {
-      const form = new FormData();
-      if (Device.OS === 'web') {
-        form.append('file', await (await fetch(uri)).blob(), 'photo.jpg');
-      } else {
-        // React Native streams the file from disk when given this shape.
-        form.append('file', { uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
-      }
-      return form;
-    },
-    onProgress
-  );
+) => {
+  const createForm = async () => {
+    const form = new FormData();
+    if (Device.OS === 'web') {
+      form.append('file', await (await fetch(uri)).blob(), 'photo.jpg');
+    } else {
+      // React Native streams the file from disk when given this shape.
+      form.append('file', { uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+    }
+    return form;
+  };
+  return (await upload(endpoints.uploadMedia, { id }, createForm, onProgress)).data;
+};
 
-export const listComments = (contentId: string, platform: Platform) =>
-  request<Comment[]>(`/content/${contentId}/comments?platform=${platform}`);
-export const replyToComment = (contentId: string, commentId: string, message: string) =>
-  request<Comment>(`/content/${contentId}/comments/${commentId}/replies`, 'POST', { message });
+// Comments
+export const listComments = (id: string, query: { platform: Platform; page: number }) =>
+  request(endpoints.listComments, { params: { id }, query });
+export const replyToComment = async (id: string, commentId: string, message: string) =>
+  (await request(endpoints.replyToComment, { params: { id, commentId }, body: { message } })).data;
 
-export const listMetrics = () => request<Metric[]>('/analytics/metrics');
-/** Fetches fresh numbers from the platform and stores them. */
-export const syncInsights = (contentId: string, platform: Platform) =>
-  request<Metric[]>(`/content/${contentId}/insights?platform=${platform}`);
+// Insights
+export const getMetricsSummary = async () => (await request(endpoints.getMetricsSummary)).data;
+export const getContentInsights = async (id: string, platform: Platform) =>
+  (await request(endpoints.getContentInsights, { params: { id }, query: { platform } })).data;
 
-export const listAccounts = () => request<SocialAccount[]>('/social-accounts/meta');
-export const disconnectAccount = (id: string) =>
-  request<unknown>(`/social-accounts/meta/${id}`, 'DELETE');
+// Connected accounts
+export const listAccounts = async () => (await request(endpoints.listSocialAccounts)).data;
+export const verifyAccount = async (accountId: string) =>
+  (await request(endpoints.verifySocialAccount, { params: { accountId } })).data;
+export const disconnectAccount = (accountId: string) =>
+  request(endpoints.disconnectSocialAccount, { params: { accountId } });
 /** The backend keeps disconnected ad accounts on record; to the person they are gone. */
 export const listAdAccounts = async () =>
-  (await request<{ adAccounts: AdAccount[] }>('/social-accounts/ad-accounts')).adAccounts.filter(
-    (account) => account.status !== 'disconnected'
-  );
+  (await request(endpoints.listAdAccounts)).data.filter(({ status }) => status !== 'disconnected');
 export const disconnectAdAccount = (id: string) =>
-  request<unknown>(`/social-accounts/ad-accounts/${id}`, 'DELETE');
+  request(endpoints.disconnectAdAccount, { params: { id } });
 
-export const startMetaConnect = () =>
-  request<{ url: string }>('/social-accounts/meta/connect?client=mobile');
-export const discoverAccounts = (code: string, state: string) =>
-  request<DiscoveredAccounts>(
-    `/social-accounts/meta/callback?${new URLSearchParams({ code, state }).toString()}`
-  );
-export const selectAccount = (connectionId: string, pageId: string, platform: Platform) =>
-  request<unknown>('/social-accounts/meta/select', 'POST', { connectionId, pageId, platform });
-export const selectAdAccount = (connectionId: string, adAccountId: string) =>
-  request<unknown>('/social-accounts/meta/select-ad-account', 'POST', {
-    connectionId,
-    adAccountId,
-  });
-
-export const listCampaigns = async (adAccountId: string) =>
-  (await request<{ campaigns: Campaign[] }>(`/campaigns?adAccountId=${adAccountId}`)).campaigns;
-export const syncCampaigns = (adAccountId: string) =>
-  request<{ syncedCount: number }>('/campaigns/sync', 'POST', { adAccountId });
-export const getCampaignInsights = async (id: string, dateStart: string, dateStop: string) =>
+export interface ConnectOptions {
+  purpose?: 'social' | 'ads';
+  /** Ask again for permissions the person declined before. */
+  rerequest?: boolean;
+}
+export const startMetaConnect = async ({ purpose, rerequest }: ConnectOptions) =>
   (
-    await request<{ insights: CampaignInsights }>(
-      `/campaigns/${id}/insights?dateStart=${dateStart}&dateStop=${dateStop}`
-    )
-  ).insights;
+    await request(mobileEndpoints.mobileConnectMeta, {
+      query: { purpose, rerequest: rerequest ? 'true' : undefined },
+    })
+  ).data.url;
+export const completeMetaConnect = async (code: string, state: string) =>
+  (await request(endpoints.completeMetaConnection, { body: { code, state } })).data;
+export const selectAccount = async (connectionId: string, pageId: string, platform: Platform) =>
+  (await request(endpoints.selectSocialAccount, { body: { connectionId, pageId, platform } })).data;
+/** `adAccountId` is Meta's ID from the discovery response. */
+export const selectAdAccount = async (connectionId: string, adAccountId: string) =>
+  (await request(endpoints.selectAdAccount, { body: { connectionId, adAccountId } })).data;
+
+// Ads
+export const listCampaigns = async (adAccountId: string) =>
+  (await request(endpoints.listCampaigns, { query: { adAccountId, limit: MAX_PAGE_SIZE } })).data;
+export const syncCampaigns = async (adAccountId: string) =>
+  (await request(endpoints.syncCampaigns, { body: { adAccountId } })).data;
+export const getCampaignInsights = async (id: string, dateStart: string, dateStop: string) =>
+  (await request(endpoints.getCampaignInsights, { params: { id }, query: { dateStart, dateStop } }))
+    .data;

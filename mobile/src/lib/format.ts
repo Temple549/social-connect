@@ -1,5 +1,5 @@
 import { format, isToday, isTomorrow, isYesterday } from 'date-fns';
-import type { Content, Platform } from './types';
+import type { Content, Platform } from './contracts';
 
 export const platformName: Record<Platform, string> = {
   facebook: 'Facebook',
@@ -16,7 +16,7 @@ export function formatWhen(value: string | Date): string {
 }
 
 export function describeWhen(content: Content): string {
-  return content.scheduledAt
+  return content.scheduledAt && content.status !== 'draft'
     ? formatWhen(content.scheduledAt)
     : `Created ${formatWhen(content.createdAt).replace(/^[TY]/, (letter) => letter.toLowerCase())}`;
 }
@@ -33,3 +33,14 @@ export function thumbnailUrl(url: string): string {
 }
 
 export const formatNumber = (value: number) => value.toLocaleString();
+
+/** Money in the ad account's own currency; a plain number when Meta did not say which. */
+export function formatMoney(value: number, currency: string | null): string {
+  return currency
+    ? new Intl.NumberFormat(undefined, {
+        style: 'currency',
+        currency,
+        currencyDisplay: 'narrowSymbol',
+      }).format(value)
+    : value.toFixed(2);
+}

@@ -24,6 +24,45 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+@layer base {
+  input:not([type]):not([type='checkbox']):not([type='radio']):not([type='file']),
+  input[type='text'],
+  input[type='search'],
+  input[type='email'],
+  input[type='url'],
+  input[type='tel'],
+  input[type='password'],
+  input[type='number'],
+  input[type='date'],
+  input[type='month'],
+  input[type='week'],
+  input[type='time'],
+  input[type='datetime-local'],
+  textarea,
+  select {
+    @apply bg-white text-gray-900;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    @apply text-gray-500;
+    opacity: 1;
+  }
+
+  input:disabled,
+  textarea:disabled,
+  select:disabled {
+    @apply cursor-not-allowed bg-gray-100 text-gray-500;
+  }
+
+  input:-webkit-autofill,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: #111827;
+    box-shadow: 0 0 0 1000px #ffffff inset;
+  }
+}
+
 @layer utilities {
   .text-balance {
     text-wrap: balance;

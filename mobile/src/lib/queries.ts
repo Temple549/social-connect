@@ -1,13 +1,60 @@
-import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 import * as api from './api';
-import type { Platform } from './types';
+import { MAX_PAGE_SIZE, type Content, type ContentStatus, type Platform, type Publication } from './contracts';
 
 const POLL_MS = 10_000;
+const HOUR_MS = 60 * 60_000;
+/** The link to a new post is saved shortly after the post itself. */
+const LINK_WAIT_MS = 60_000;
 
-export const contentList = queryOptions({ queryKey: ['content'], queryFn: api.listContent });
+const nextPage = ({ pagination }: { pagination: { page: number; totalPages: number } }) =>
+  pagination.page < pagination.totalPages ? pagination.page + 1 : undefined;
+
+export const contentPages = (status?: ContentStatus) =>
+  infiniteQueryOptions({
+    queryKey: ['content', 'pages', status ?? 'all'],
+    queryFn: ({ pageParam }) => api.listContent({ status, page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: nextPage,
+  });
+
+/** One page of posts with a status, newest first. */
+export const contentWith = (status: ContentStatus, limit: number = MAX_PAGE_SIZE) =>
+  queryOptions({
+    queryKey: ['content', 'with', status, limit],
+    queryFn: () => api.listContent({ status, limit }),
+  });
+
+/** When to look at a post again: often while it is going out, and once its time comes. */
+function nextLook({ status, scheduledAt }: Pick<Content, 'status' | 'scheduledAt'>): number | false {
+  if (status === 'queued' || status === 'publishing') return POLL_MS;
+  if (status !== 'scheduled' || !scheduledAt) return false;
+  return Math.min(Math.max(Date.parse(scheduledAt) - Date.now(), POLL_MS), HOUR_MS);
+}
 
 export const contentDetail = (id: string) =>
-  queryOptions({ queryKey: ['content', id], queryFn: () => api.getContent(id) });
+  queryOptions({
+    queryKey: ['content', 'detail', id],
+    queryFn: () => api.getContent(id),
+    // What can be done with a post depends on this, so opening it always checks.
+    staleTime: 0,
+    refetchInterval: ({ state }) => (state.data ? nextLook(state.data) : false),
+  });
+
+function isExpectingNews({ status, platformUrl, publishedAt }: Publication): boolean {
+  if (status === 'published') {
+    return !platformUrl && !!publishedAt && Date.now() - Date.parse(publishedAt) < LINK_WAIT_MS;
+  }
+  return status === 'queued' || status === 'publishing';
+}
+
+export const publicationsFor = (id: string) =>
+  queryOptions({
+    queryKey: ['publications', id],
+    queryFn: () => api.listPublications(id),
+    staleTime: 0,
+    refetchInterval: ({ state }) => (state.data?.some(isExpectingNews) ? POLL_MS : false),
+  });
 
 export const mediaFor = (id: string) =>
   queryOptions({
@@ -16,28 +63,29 @@ export const mediaFor = (id: string) =>
     staleTime: 5 * 60_000,
   });
 
-export const publicationsFor = (id: string) =>
-  queryOptions({
-    queryKey: ['publications', id],
-    queryFn: () => api.listPublications(id),
-    // Follow a post while it is on its way out.
-    refetchInterval: (query) =>
-      query.state.data?.some((item) => item.status === 'pending' || item.status === 'publishing')
-        ? POLL_MS
-        : false,
-  });
-
 export const accounts = queryOptions({ queryKey: ['accounts'], queryFn: api.listAccounts });
 
 export const adAccounts = queryOptions({ queryKey: ['ad-accounts'], queryFn: api.listAdAccounts });
 
 export const commentsFor = (id: string, platform: Platform) =>
-  queryOptions({
+  infiniteQueryOptions({
     queryKey: ['comments', id, platform],
-    queryFn: () => api.listComments(id, platform),
+    queryFn: ({ pageParam }) => api.listComments(id, { platform, page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: nextPage,
   });
 
-export const metrics = queryOptions({ queryKey: ['metrics'], queryFn: api.listMetrics });
+export const metricsSummary = queryOptions({
+  queryKey: ['metrics-summary'],
+  queryFn: api.getMetricsSummary,
+});
+
+export const insightsFor = (id: string, platform: Platform) =>
+  queryOptions({
+    queryKey: ['insights', id, platform],
+    queryFn: () => api.getContentInsights(id, platform),
+    staleTime: 5 * 60_000,
+  });
 
 export const campaignsFor = (adAccountId: string) =>
   queryOptions({
@@ -51,5 +99,12 @@ export function invalidateContent(client: QueryClient, id: string) {
     client.invalidateQueries({ queryKey: ['content'] }),
     client.invalidateQueries({ queryKey: ['media', id] }),
     client.invalidateQueries({ queryKey: ['publications', id] }),
+  ]);
+}
+
+export function invalidateAccounts(client: QueryClient) {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: accounts.queryKey }),
+    client.invalidateQueries({ queryKey: adAccounts.queryKey }),
   ]);
 }

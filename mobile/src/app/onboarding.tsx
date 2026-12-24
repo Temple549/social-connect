@@ -33,7 +33,7 @@ export default function Onboarding() {
         <Button
           title="Continue with Meta"
           loading={connect.isPending}
-          onPress={() => connect.mutate()}
+          onPress={() => connect.mutate({})}
         />
         <Button title="Skip for now" variant="plain" onPress={() => router.dismissTo('/')} />
       </View>

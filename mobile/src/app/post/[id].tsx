@@ -1,17 +1,28 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { MetricGrid } from '@/components/metric-grid';
+import { PlatformChips } from '@/components/platform-chips';
 import { StatusBadge } from '@/components/post-card';
 import { QueryView, ScreenScroll, usePullToRefresh } from '@/components/screen';
-import { Badge, Button, Card, Icon, SectionHeader, Txt, type Tone } from '@/components/ui';
+import { Badge, Button, Card, Icon, Notice, SectionHeader, Txt, type Tone } from '@/components/ui';
+import { deleteContent, resolvePublication, unscheduleContent } from '@/lib/api';
+import { confirm } from '@/lib/confirm';
+import type { Content, Platform, Publication } from '@/lib/contracts';
 import { describeWhen, formatWhen, platformName } from '@/lib/format';
-import { contentDetail, invalidateContent, mediaFor, publicationsFor } from '@/lib/queries';
+import { actionsFor } from '@/lib/publishing';
+import {
+  contentDetail,
+  insightsFor,
+  invalidateContent,
+  mediaFor,
+  publicationsFor,
+} from '@/lib/queries';
 import { radius, space, useTheme } from '@/lib/theme';
-import type { Content, Publication } from '@/lib/types';
-import { usePostInsights } from '@/lib/use-post-insights';
+import { usePublishedPlatforms } from '@/lib/use-published-platforms';
 
 export default function Post() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -28,21 +39,15 @@ export default function Post() {
 function Details({ post }: { post: Content }) {
   const t = useTheme();
   const client = useQueryClient();
-  const isDraft = post.status === 'draft';
   const media = useQuery(mediaFor(post.id));
-  const publications = useQuery({ ...publicationsFor(post.id), enabled: !isDraft });
-  const live = publications.data?.filter((item) => item.status === 'published') ?? [];
-  const settled =
-    publications.data !== undefined &&
-    publications.data.length > 0 &&
-    publications.data.every((item) => item.status === 'published' || item.status === 'failed');
+  const { platforms, selected, select } = usePublishedPlatforms(post.id);
 
-  // Once every platform has answered, the post's own status may have changed too.
+  // The post and its platforms are saved together, so a new status means new outcomes.
   useEffect(() => {
-    if (settled && post.status === 'scheduled') {
-      client.invalidateQueries({ queryKey: ['content'] });
-    }
-  }, [settled, post.status, client]);
+    client.invalidateQueries({ queryKey: publicationsFor(post.id).queryKey });
+    client.invalidateQueries({ queryKey: ['content', 'with'] });
+    client.invalidateQueries({ queryKey: ['content', 'pages'] });
+  }, [post.status, post.id, client]);
 
   return (
     <View style={{ gap: space.lg }}>
@@ -76,34 +81,17 @@ function Details({ post }: { post: Content }) {
         {post.caption ?? 'No caption'}
       </Txt>
 
-      {isDraft ? (
-        <View style={{ gap: space.md }}>
-          <Button
-            title="Publish or schedule"
-            icon="paper-plane-outline"
-            onPress={() => router.push(`/publish/${post.id}`)}
-          />
-          <Button
-            title="Edit"
-            icon="create-outline"
-            variant="secondary"
-            onPress={() => router.push({ pathname: '/compose', params: { id: post.id } })}
-          />
-        </View>
-      ) : null}
+      {post.status === 'draft' ? null : <Outcomes contentId={post.id} />}
+      <Actions post={post} />
 
-      {publications.data?.length ? (
-        <View style={{ gap: space.sm }}>
-          <SectionHeader title="Platforms" />
-          {publications.data.map((item) => (
-            <PublicationRow key={item._id} publication={item} />
-          ))}
-        </View>
-      ) : null}
-
-      {live.length > 0 ? (
+      {selected ? (
         <>
-          <Performance contentId={post.id} publications={live} />
+          <Performance
+            contentId={post.id}
+            platforms={platforms}
+            selected={selected}
+            onSelect={select}
+          />
           <Button
             title="View comments"
             icon="chatbubble-outline"
@@ -116,68 +104,192 @@ function Details({ post }: { post: Content }) {
   );
 }
 
-function describePublication(item: Publication): { text: string; tone: Tone; detail?: string } {
-  if (item.status === 'published') {
-    return {
-      text: 'Published',
-      tone: 'success',
-      detail: item.publishedAt ? formatWhen(item.publishedAt) : undefined,
-    };
-  }
-  if (item.status === 'publishing') return { text: 'Publishing', tone: 'accent' };
-  if (item.nextAttemptAt) {
-    return {
-      text: 'Trying again',
-      tone: 'warning',
-      detail: `Next try ${formatWhen(item.nextAttemptAt)}`,
-    };
-  }
-  if (item.status === 'pending') return { text: 'Waiting', tone: 'accent' };
-  return {
-    text: 'Failed',
-    tone: 'danger',
-    detail:
-      item.error?.code === 'PROVIDER_OUTCOME_UNKNOWN'
-        ? `We couldn't confirm this. Check ${platformName[item.platform]} before posting again.`
-        : (item.error?.message ?? 'This post could not be published.'),
-  };
+function Actions({ post }: { post: Content }) {
+  const client = useQueryClient();
+  const { canEdit, canSchedule, canCancel, canDelete } = actionsFor(post.status);
+  const cancel = useMutation({
+    mutationFn: () => unscheduleContent(post.id),
+    // Also after a refusal: it usually means the post has just started publishing.
+    onSettled: () => invalidateContent(client, post.id),
+  });
+  const remove = useMutation({
+    mutationFn: () => deleteContent(post.id),
+    onSuccess: () => {
+      router.back();
+      client.removeQueries({ queryKey: contentDetail(post.id).queryKey });
+      return client.invalidateQueries({ queryKey: ['content'] });
+    },
+  });
+  const error = cancel.error ?? remove.error;
+  if (!canSchedule && !canCancel && !canDelete && !error) return null;
+
+  return (
+    <View style={{ gap: space.md }}>
+      {error ? <Notice tone="danger" text={error.message} /> : null}
+      {canSchedule ? (
+        <Button
+          title={
+            { draft: 'Publish or schedule', failed: 'Try again' }[post.status as string] ??
+            'Change time or accounts'
+          }
+          icon="paper-plane-outline"
+          onPress={() => router.push(`/publish/${post.id}`)}
+        />
+      ) : null}
+      {canEdit ? (
+        <Button
+          title="Edit"
+          icon="create-outline"
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/compose', params: { id: post.id } })}
+        />
+      ) : null}
+      {canCancel ? (
+        <Button
+          title={post.status === 'scheduled' ? 'Cancel schedule' : 'Cancel publishing'}
+          icon="close-circle-outline"
+          variant="secondary"
+          loading={cancel.isPending}
+          onPress={() => cancel.mutate()}
+        />
+      ) : null}
+      {canDelete ? (
+        <Button
+          title="Delete post"
+          variant="danger"
+          loading={remove.isPending}
+          onPress={() =>
+            confirm(
+              'Delete this post?',
+              "The post and its photo will be deleted. This can't be undone.",
+              'Delete',
+              () => remove.mutate()
+            )
+          }
+        />
+      ) : null}
+    </View>
+  );
 }
 
-function PublicationRow({ publication }: { publication: Publication }) {
-  const t = useTheme();
-  const { text, tone, detail } = describePublication(publication);
+const OUTCOME: Record<Publication['status'], { text: string; tone: Tone }> = {
+  pending: { text: 'Scheduled', tone: 'accent' },
+  queued: { text: 'Queued', tone: 'accent' },
+  publishing: { text: 'Publishing', tone: 'accent' },
+  published: { text: 'Published', tone: 'success' },
+  failed: { text: 'Failed', tone: 'danger' },
+  needs_review: { text: 'Needs review', tone: 'warning' },
+};
+
+function Outcomes({ contentId }: { contentId: string }) {
+  const client = useQueryClient();
+  const query = useQuery(publicationsFor(contentId));
+  const resolve = useMutation({
+    mutationFn: ({ id, outcome }: { id: string; outcome: 'published' | 'not_published' }) =>
+      resolvePublication(id, outcome),
+    onSettled: () => invalidateContent(client, contentId),
+  });
   return (
-    <Card style={styles.row}>
-      <Icon name={publication.platform === 'facebook' ? 'logo-facebook' : 'logo-instagram'} />
-      <View style={{ flex: 1 }}>
-        <Txt variant="label">{platformName[publication.platform]}</Txt>
-        {detail ? (
-          <Txt variant="caption" color={t.muted}>
-            {detail}
-          </Txt>
-        ) : null}
+    <View style={{ gap: space.sm }}>
+      <SectionHeader title="Platforms" />
+      {resolve.error ? <Notice tone="danger" text={resolve.error.message} /> : null}
+      <QueryView query={query}>
+        {(items) =>
+          items.map((item) => (
+            <Outcome
+              key={item.id}
+              publication={item}
+              isResolving={resolve.isPending}
+              onResolve={(outcome) => resolve.mutate({ id: item.id, outcome })}
+            />
+          ))
+        }
+      </QueryView>
+    </View>
+  );
+}
+
+function Outcome({
+  publication,
+  isResolving,
+  onResolve,
+}: {
+  publication: Publication;
+  isResolving: boolean;
+  onResolve: (outcome: 'published' | 'not_published') => void;
+}) {
+  const t = useTheme();
+  const { platform, status, publishedAt, nextAttemptAt, error, platformUrl } = publication;
+  const { text, tone } = OUTCOME[status] ?? { text: status, tone: 'neutral' };
+  const details = [
+    status === 'published' && publishedAt ? formatWhen(publishedAt) : null,
+    error?.message,
+    nextAttemptAt ? `Next try ${formatWhen(nextAttemptAt)}` : null,
+  ].filter(Boolean);
+
+  return (
+    <Card style={{ gap: space.md }}>
+      <View style={styles.row}>
+        <Icon name={platform === 'facebook' ? 'logo-facebook' : 'logo-instagram'} />
+        <View style={{ flex: 1 }}>
+          <Txt variant="label">{platformName[platform]}</Txt>
+          {details.map((detail) => (
+            <Txt key={detail} variant="caption" color={t.muted}>
+              {detail}
+            </Txt>
+          ))}
+        </View>
+        <Badge text={text} tone={tone} />
       </View>
-      <Badge text={text} tone={tone} />
+      {status === 'needs_review' ? (
+        <View style={{ gap: space.sm }}>
+          <Txt variant="caption" color={t.muted}>
+            {`Look on ${platformName[platform]}, then tell us what you see.`}
+          </Txt>
+          <Button
+            title="It was published"
+            variant="secondary"
+            disabled={isResolving}
+            onPress={() => onResolve('published')}
+          />
+          <Button
+            title="It was not published"
+            variant="secondary"
+            disabled={isResolving}
+            onPress={() => onResolve('not_published')}
+          />
+        </View>
+      ) : null}
+      {status === 'published' && platformUrl ? (
+        <Button
+          title={`View on ${platformName[platform]}`}
+          icon="open-outline"
+          variant="secondary"
+          onPress={() => WebBrowser.openBrowserAsync(platformUrl)}
+        />
+      ) : null}
     </Card>
   );
 }
 
 function Performance({
   contentId,
-  publications,
+  platforms,
+  selected,
+  onSelect,
 }: {
   contentId: string;
-  publications: Publication[];
+  platforms: Platform[];
+  selected: Platform;
+  onSelect: (platform: Platform) => void;
 }) {
-  const query = usePostInsights(
-    contentId,
-    publications.map((item) => item.platform)
-  );
+  const query = useQuery(insightsFor(contentId, selected));
   return (
     <View style={{ gap: space.sm }}>
       <SectionHeader title="Performance" />
+      <PlatformChips platforms={platforms} value={selected} onChange={onSelect} />
       <QueryView query={query}>
-        {(items) => <MetricGrid metrics={items} empty="No numbers from the platforms yet." />}
+        {(readings) => <MetricGrid platform={selected} readings={readings} />}
       </QueryView>
     </View>
   );

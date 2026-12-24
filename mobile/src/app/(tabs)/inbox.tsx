@@ -1,29 +1,54 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform as Device, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform as Device,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PlatformChips } from '@/components/platform-chips';
 import { PostThumbnail } from '@/components/post-card';
 import { QueryView, ScreenScroll, TabScreen, usePullToRefresh } from '@/components/screen';
-import { Button, Card, Chips, EmptyState, Field, Icon, IconButton, Txt } from '@/components/ui';
+import { Button, Card, EmptyState, Field, Icon, IconButton, Txt } from '@/components/ui';
 import { replyToComment } from '@/lib/api';
-import { captionPreview, describeWhen, platformName } from '@/lib/format';
-import { commentsFor, contentList, publicationsFor } from '@/lib/queries';
+import {
+  MAX_REPLY_LENGTH,
+  type Comment,
+  type CommentReply,
+  type Content,
+  type Platform,
+} from '@/lib/contracts';
+import { captionPreview, describeWhen, formatWhen, platformName } from '@/lib/format';
+import { commentsFor, contentDetail, contentWith } from '@/lib/queries';
 import { space, useTheme } from '@/lib/theme';
-import type { Comment, Content, Platform } from '@/lib/types';
-
-const MAX_REPLY = 2000;
+import { usePublishedPlatforms } from '@/lib/use-published-platforms';
 
 export default function Inbox() {
   const { post: requested } = useLocalSearchParams<{ post?: string }>();
-  const query = useQuery(contentList);
+  const published = useQuery(contentWith('published'));
+  // A post can be live on one platform while the other failed, so it may not be in the list.
+  const [asked] = useQueries({
+    queries: [{ ...contentDetail(requested ?? ''), enabled: Boolean(requested) }],
+  });
 
   return (
     <TabScreen title="Inbox">
-      <QueryView query={query}>
-        {(items) => {
-          // A post can be live on one platform while the other failed, so include what was asked for.
-          const posts = items.filter((item) => item.status === 'published' || item.id === requested);
+      <QueryView query={published}>
+        {({ data }) => {
+          const extra =
+            asked.data && !data.some((item) => item.id === asked.data.id) ? [asked.data] : [];
+          const posts = [...extra, ...data];
           const current = posts.find((item) => item.id === requested) ?? posts[0];
           return current ? (
             <PostComments key={current.id} post={current} posts={posts} />
@@ -42,21 +67,15 @@ export default function Inbox() {
 
 function PostComments({ post, posts }: { post: Content; posts: Content[] }) {
   const t = useTheme();
+  const client = useQueryClient();
   const [picking, setPicking] = useState(false);
-  const [preferred, setPreferred] = useState<Platform | null>(null);
-  const publications = useQuery(publicationsFor(post.id));
-  const live = (publications.data ?? [])
-    .filter((item) => item.status === 'published')
-    .map((item) => item.platform);
-  const platform = preferred && live.includes(preferred) ? preferred : live[0];
-  const comments = useQuery({
-    ...commentsFor(post.id, platform ?? 'facebook'),
-    enabled: platform !== undefined,
-  });
-  const refreshControl = usePullToRefresh(async () => {
-    await publications.refetch();
-    if (platform) await comments.refetch();
-  });
+  const { query, platforms, selected, select } = usePublishedPlatforms(post.id);
+  const refreshControl = usePullToRefresh(() =>
+    Promise.all([
+      query.refetch(),
+      client.invalidateQueries({ queryKey: ['comments', post.id] }),
+    ])
+  );
 
   return (
     <KeyboardAvoidingView
@@ -81,32 +100,12 @@ function PostComments({ post, posts }: { post: Content; posts: Content[] }) {
           <Icon name="chevron-down" color={t.muted} />
         </Card>
 
-        <QueryView query={publications}>
+        <QueryView query={query}>
           {() =>
-            platform ? (
+            selected ? (
               <>
-                {live.length > 1 ? (
-                  <Chips
-                    options={live.map((value) => ({ value, label: platformName[value] }))}
-                    value={platform}
-                    onChange={setPreferred}
-                  />
-                ) : (
-                  <Txt variant="caption" color={t.muted}>
-                    {platformName[platform]}
-                  </Txt>
-                )}
-                <QueryView query={comments}>
-                  {(items) =>
-                    items.length === 0 ? (
-                      <EmptyState icon="chatbubble-outline" title="No comments on this post" />
-                    ) : (
-                      items.map((item) => (
-                        <CommentCard key={item._id} contentId={post.id} comment={item} />
-                      ))
-                    )
-                  }
-                </QueryView>
+                <PlatformChips platforms={platforms} value={selected} onChange={select} />
+                <CommentList key={selected} contentId={post.id} platform={selected} />
               </>
             ) : (
               <EmptyState icon="chatbubble-outline" title="This post isn't live yet" />
@@ -153,32 +152,77 @@ function PostComments({ post, posts }: { post: Content; posts: Content[] }) {
   );
 }
 
+function CommentList({ contentId, platform }: { contentId: string; platform: Platform }) {
+  const query = useInfiniteQuery(commentsFor(contentId, platform));
+  return (
+    <QueryView query={query}>
+      {({ pages }) => {
+        const comments = pages.flatMap((page) => page.data);
+        return comments.length === 0 ? (
+          <EmptyState icon="chatbubble-outline" title="No comments on this post" />
+        ) : (
+          <>
+            {comments.map((item) => (
+              <CommentCard key={item.id} contentId={contentId} comment={item} />
+            ))}
+            {query.hasNextPage ? (
+              <Button
+                title="Show more comments"
+                variant="secondary"
+                loading={query.isFetchingNextPage}
+                onPress={() => query.fetchNextPage()}
+              />
+            ) : null}
+          </>
+        );
+      }}
+    </QueryView>
+  );
+}
+
+function CommentText({ comment }: { comment: CommentReply }) {
+  const t = useTheme();
+  return (
+    <>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: space.sm }}>
+        <Txt variant="label">{comment.authorName ?? 'Name not shared'}</Txt>
+        {comment.postedAt ? (
+          <Txt variant="caption" color={t.muted}>
+            {formatWhen(comment.postedAt)}
+          </Txt>
+        ) : null}
+      </View>
+      {comment.message ? (
+        <Txt selectable>{comment.message}</Txt>
+      ) : (
+        <Txt color={t.muted}>Sticker, photo or other comment without text</Txt>
+      )}
+    </>
+  );
+}
+
 function CommentCard({ contentId, comment }: { contentId: string; comment: Comment }) {
   const t = useTheme();
+  const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
-  // The platforms only return top-level comments, so remember what was just sent.
-  const [sent, setSent] = useState<string[]>([]);
   const reply = useMutation({
-    mutationFn: (message: string) => replyToComment(contentId, comment._id, message),
-    onSuccess: (_result, message) => {
-      setSent((current) => [...current, message]);
+    mutationFn: (message: string) => replyToComment(contentId, comment.id, message),
+    onSuccess: () => {
       setText('');
       setOpen(false);
     },
+    // Also after an error: Meta may have posted the reply without confirming it.
+    onSettled: () => client.invalidateQueries({ queryKey: ['comments', contentId] }),
   });
   const message = text.trim();
 
   return (
     <Card style={{ gap: space.sm }}>
-      <Txt variant="label">{comment.authorName ?? `${platformName[comment.platform]} user`}</Txt>
-      <Txt selectable>{comment.message}</Txt>
-      {sent.map((item, index) => (
-        <View key={index} style={[styles.reply, { borderLeftColor: t.border }]}>
-          <Txt variant="caption" color={t.muted}>
-            You replied
-          </Txt>
-          <Txt>{item}</Txt>
+      <CommentText comment={comment} />
+      {comment.replies.map((item) => (
+        <View key={item.id} style={[styles.reply, { borderLeftColor: t.border }]}>
+          <CommentText comment={item} />
         </View>
       ))}
       {open ? (
@@ -188,12 +232,22 @@ function CommentCard({ contentId, comment }: { contentId: string; comment: Comme
             value={text}
             onChangeText={setText}
             error={reply.error?.message}
-            maxLength={MAX_REPLY}
+            maxLength={MAX_REPLY_LENGTH}
+            editable={!reply.isPending}
             multiline
             autoFocus
           />
           <View style={{ flexDirection: 'row', gap: space.sm }}>
-            <Button title="Cancel" variant="secondary" onPress={() => setOpen(false)} style={{ flex: 1 }} />
+            <Button
+              title="Cancel"
+              variant="secondary"
+              disabled={reply.isPending}
+              onPress={() => {
+                setOpen(false);
+                reply.reset();
+              }}
+              style={{ flex: 1 }}
+            />
             <Button
               title="Send"
               loading={reply.isPending}
@@ -221,5 +275,5 @@ function CommentCard({ contentId, comment }: { contentId: string; comment: Comme
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  reply: { borderLeftWidth: 2, paddingLeft: space.md },
+  reply: { borderLeftWidth: 2, paddingLeft: space.md, gap: 2 },
 });

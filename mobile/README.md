@@ -6,7 +6,7 @@ same backend API as the web app in `../frontend`.
 ## Run it on your phone
 
 1. Install **Expo Go** from the App Store or Google Play.
-2. Start the backend: `npm run dev` in `../backend` (port 5000).
+2. Start the backend: `npm run dev` in `../backend` (port 5000). It needs MongoDB and Redis.
 3. In this folder run `npm install`, then `npm start`.
 4. With the phone on the same Wi-Fi as the computer, scan the QR code.
 
@@ -16,13 +16,18 @@ connect, allow Node.js through Windows Firewall on private networks.
 
 ## Connecting Facebook and Instagram
 
-Meta sends people back to the web app's `/auth/callback` page, which hands over to the app
-through the `socialconnect://` link. For this to work on a phone:
+Meta sends people back to the backend, which returns them to the app through the
+`socialconnect://` link. For this to work on a phone:
 
-- The web app must be deployed at an address the phone can open, not `localhost`.
-- The backend's `META_OAUTH_REDIRECT_URI` must be that site's `/auth/callback` address, and
-  the same address must be registered in the Meta developer dashboard.
+- The backend must run at a public `https://` address, not `localhost`, and Meta must have its
+  `/api/v1/social-accounts/meta/callback` address registered. See `.agent/rea/META_SETUP.md`.
 - On Android, use an installed build. Expo Go cannot receive `socialconnect://` links there.
+
+## API contract
+
+`src/lib/contracts/` is a generated copy of the backend's contract. After the backend's
+contract changes, run `npm run contracts:sync`, then `npm run typecheck` to see what the app
+must follow. `npm run contracts:check` reports a copy that is out of date.
 
 ## Builds for the stores
 
@@ -44,6 +49,7 @@ to start without it. Choose the final `ios.bundleIdentifier` and `android.packag
 npm run typecheck
 npm run lint
 npm test
+npm run contracts:check
 ```
 
 ## Layout

@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 // Dashboard pages require authentication and cannot be statically generated
 export const dynamic = 'force-dynamic';
 
@@ -14,12 +16,12 @@ export default function DashboardPage() {
           <p className="text-sm text-gray-600">
             Create and manage your social media content
           </p>
-          <a
+          <Link
             href="/dashboard/content"
             className="mt-4 inline-block text-blue-600 hover:text-blue-700 text-sm font-medium"
           >
             View Content →
-          </a>
+          </Link>
         </div>
 
         <div className="bg-white p-6 rounded-lg shadow">
@@ -27,12 +29,12 @@ export default function DashboardPage() {
           <p className="text-sm text-gray-600">
             Connect and manage your social media accounts
           </p>
-          <a
+          <Link
             href="/dashboard/accounts"
             className="mt-4 inline-block text-blue-600 hover:text-blue-700 text-sm font-medium"
           >
             Manage Accounts →
-          </a>
+          </Link>
         </div>
 
         <div className="bg-white p-6 rounded-lg shadow">
@@ -40,12 +42,12 @@ export default function DashboardPage() {
           <p className="text-sm text-gray-600">
             Track your social media performance
           </p>
-          <a
+          <Link
             href="/dashboard/analytics"
             className="mt-4 inline-block text-blue-600 hover:text-blue-700 text-sm font-medium"
           >
             View Analytics →
-          </a>
+          </Link>
         </div>
       </div>
     </div>

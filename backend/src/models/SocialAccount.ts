@@ -8,6 +8,12 @@ export interface ISocialAccount {
     pageId: string;
     encryptedAccessToken: string;
     tokenExpiresAt?: Date;
+    dataAccessExpiresAt?: Date;
+    lastCheckedAt?: Date;
+    /** Permissions that cover this account. Absent on accounts saved before R2. */
+    grantedPermissions?: string[];
+    /** The person's tasks on the Page. */
+    pageTasks?: string[];
     status: 'connected' | 'disconnected' | 'expired' | 'error';
     createdAt: Date;
     updatedAt: Date;
@@ -48,7 +54,20 @@ const socialAccountSchema = new Schema<ISocialAccount>(
     },
     tokenExpiresAt: {
         type: Date,
-        
+    },
+    dataAccessExpiresAt: {
+        type: Date,
+    },
+    lastCheckedAt: {
+        type: Date,
+    },
+    grantedPermissions: {
+        type: [String],
+        default: undefined,
+    },
+    pageTasks: {
+        type: [String],
+        default: undefined,
     },
     status: {
         type: String,

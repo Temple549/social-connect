@@ -1,0 +1,134 @@
+services:
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: social-connect-backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=production
+      - PORT=5000
+      - API_VERSION=v1
+      - MONGODB_URI=${MONGODB_URI}
+      - MONGODB_DB_NAME=${MONGODB_DB_NAME:-socialconnect}
+      - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
+      - JWT_ACCESS_EXPIRES_IN=${JWT_ACCESS_EXPIRES_IN:-10m}
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET}
+      - META_APP_ID=${META_APP_ID}
+      - META_APP_SECRET=${META_APP_SECRET}
+      - META_OAUTH_REDIRECT_URI=${META_OAUTH_REDIRECT_URI}
+      - META_API_VERSION=${META_API_VERSION:-v26.0}
+      - META_LOGIN_CONFIG_ID=${META_LOGIN_CONFIG_ID:-}
+      - META_TOKEN_ENCRYPTION_KEY=${META_TOKEN_ENCRYPTION_KEY}
+      - RESEND_API_KEY=${RESEND_API_KEY:?Set RESEND_API_KEY in .env}
+      - MAIL_FROM=${MAIL_FROM:?Set MAIL_FROM in .env}
+      - OPERATOR_USER_IDS=${OPERATOR_USER_IDS:-}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - REDIS_DB=${REDIS_DB:-0}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - social-connect-network
+    # The health check is defined in the Dockerfile
+
+  # Frontend Next.js
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # The API address as seen from the user's browser. Changing it needs a rebuild.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:5000/api/v1}
+    container_name: social-connect-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - social-connect-network
+    # The health check is defined in the Dockerfile
+
+  # Redis for background jobs
+  redis:
+    image: redis:7-alpine
+    container_name: social-connect-redis
+    restart: unless-stopped
+    ports:
+      # This machine only: Redis has no password here
+      - "127.0.0.1:6379:6379"
+    # Queued jobs survive a restart. MongoDB can rebuild them if this file is lost.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    networks:
+      - social-connect-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # MongoDB (for local development/testing)
+  mongodb:
+    image: mongo:7.0
+    container_name: social-connect-mongodb
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017"
+    # The app uses transactions, which need a replica set, which needs a key file.
+    entrypoint:
+      - bash
+      - -c
+      - |
+        key=/data/configdb/replica.key
+        [ -s "$$key" ] || head -c 512 /dev/urandom | base64 -w 0 > "$$key"
+        chown mongodb:mongodb "$$key" && chmod 400 "$$key"
+        exec docker-entrypoint.sh mongod --replSet rs0 --keyFile "$$key" --bind_ip_all
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_ROOT_USERNAME:-admin}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD:-password}
+      - MONGO_INITDB_DATABASE=${MONGODB_DB_NAME:-socialconnect}
+    volumes:
+      - mongodb-data:/data/db
+      - mongodb-config:/data/configdb
+    networks:
+      - social-connect-network
+    healthcheck:
+      # Also sets up the replica set the first time
+      test:
+        - CMD-SHELL
+        - |
+          mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD" --eval '
+            try { rs.status() } catch (e) { rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "mongodb:27017" }] }) }
+            quit(db.hello().isWritablePrimary ? 0 : 1)'
+      interval: 5s
+      timeout: 10s
+      retries: 12
+      start_period: 40s
+
+volumes:
+  mongodb-data:
+    driver: local
+  mongodb-config:
+    driver: local
+  redis-data:
+    driver: local
+
+networks:
+  social-connect-network:
+    driver: bridge

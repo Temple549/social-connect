@@ -1,12 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
-import { apiRequest, APIError } from '@/lib/api/client';
-import { AuthResult } from '@/types/api';
+import { APIError, endpoints, request } from '@/lib/api/client';
 import { saveSession } from '@/lib/auth/session';
 
 export default function LoginPage() {
@@ -18,6 +18,12 @@ export default function LoginPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('expired')) {
+      setServerError('Your session has ended. Please sign in again.');
+    }
+  }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -53,15 +59,11 @@ export default function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      const result = await apiRequest<AuthResult>('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify(formData),
-      });
+      const { data: result } = await request(endpoints.login, { body: formData });
 
       saveSession(result);
       router.push('/dashboard');
     } catch (error) {
-      console.error('Login error:', error); // Log full error for debugging
       if (error instanceof APIError) {
         if (error.status === 401) {
           setServerError('Invalid email or password');
@@ -124,6 +126,15 @@ export default function LoginPage() {
               required
               autoComplete="current-password"
             />
+
+            <div className="text-right">
+              <Link
+                href="/auth/forgot-password"
+                className="text-sm font-medium text-blue-600 hover:text-blue-500"
+              >
+                Forgot password?
+              </Link>
+            </div>
           </div>
 
           <Button

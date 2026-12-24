@@ -1,6 +1,6 @@
-import { apiRequest } from './client';
+import type { Media } from '@/types/api';
 import { getToken } from '../auth/session';
-import { Media } from '@/types/api';
+import { buildUrl, endpoints, readResponse, request } from './client';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -59,24 +59,10 @@ export async function uploadMedia(
     });
 
     xhr.addEventListener('load', () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        try {
-          const data = JSON.parse(xhr.responseText);
-          resolve(data);
-        } catch (error) {
-          reject(new Error('Invalid response from server'));
-        }
-      } else {
-        try {
-          const errorData = JSON.parse(xhr.responseText);
-          reject(
-            new Error(
-              errorData.message || `Upload failed with status ${xhr.status}`
-            )
-          );
-        } catch {
-          reject(new Error(`Upload failed with status ${xhr.status}`));
-        }
+      try {
+        resolve(readResponse(endpoints.uploadMedia, xhr.status, xhr.responseText, true).data);
+      } catch (error) {
+        reject(error);
       }
     });
 
@@ -88,8 +74,7 @@ export async function uploadMedia(
       reject(new Error('Upload cancelled'));
     });
 
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
-    xhr.open('POST', `${apiUrl}/content/${contentId}/media`);
+    xhr.open('POST', buildUrl(endpoints.uploadMedia, { params: { id: contentId } }));
     xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     xhr.send(formData);
   });
@@ -99,10 +84,7 @@ export async function listMedia(contentId: string): Promise<Media[]> {
   const token = getToken();
   if (!token) throw new Error('Not authenticated');
 
-  return apiRequest<Media[]>(`/content/${contentId}/media`, {
-    method: 'GET',
-    token,
-  });
+  return (await request(endpoints.listMedia, { token, params: { id: contentId } })).data;
 }
 
 export async function deleteMedia(
@@ -112,8 +94,5 @@ export async function deleteMedia(
   const token = getToken();
   if (!token) throw new Error('Not authenticated');
 
-  await apiRequest(`/content/${contentId}/media/${mediaId}`, {
-    method: 'DELETE',
-    token,
-  });
+  await request(endpoints.deleteMedia, { token, params: { contentId, mediaId } });
 }

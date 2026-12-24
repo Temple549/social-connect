@@ -1,23 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, subDays } from 'date-fns';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { MetricGrid, Stat } from '@/components/metric-grid';
+import { PlatformChips } from '@/components/platform-chips';
 import { PostCard } from '@/components/post-card';
 import { QueryView, ScreenScroll, TabScreen, usePullToRefresh } from '@/components/screen';
 import { Badge, Button, Card, Chips, EmptyState, Icon, Notice, SectionHeader, Txt } from '@/components/ui';
-import { getCampaignInsights, listPublications, syncCampaigns } from '@/lib/api';
-import { formatNumber } from '@/lib/format';
-import { adAccounts, campaignsFor, contentList, metrics } from '@/lib/queries';
+import { getCampaignInsights, syncCampaigns } from '@/lib/api';
+import type { AdAccount, Campaign, Platform } from '@/lib/contracts';
+import { formatMoney, formatNumber } from '@/lib/format';
+import { adAccounts, campaignsFor, contentWith, metricsSummary } from '@/lib/queries';
 import { space, useTheme } from '@/lib/theme';
-import type { AdAccount, Campaign, Metric, Platform } from '@/lib/types';
-import { fetchPostInsights } from '@/lib/use-post-insights';
+import { useMetaConnect } from '@/lib/use-meta-connect';
 
-type Scope = 'all' | Platform;
-
-/** Each post costs a request to the platform, so a refresh covers only recent ones. */
-const SYNC_LIMIT = 10;
+const RECENT_POSTS = 10;
 
 export default function Insights() {
   const [tab, setTab] = useState<'posts' | 'ads'>('posts');
@@ -40,38 +37,21 @@ export default function Insights() {
 
 function PostInsights() {
   const client = useQueryClient();
-  const [scope, setScope] = useState<Scope>('all');
-  const stored = useQuery(metrics);
-  const content = useQuery(contentList);
-  const published = (content.data ?? []).filter((item) => item.status === 'published');
-
-  const sync = useMutation({
-    mutationFn: async () => {
-      const results = await Promise.allSettled(
-        published.slice(0, SYNC_LIMIT).map(async (item) => {
-          const live = (await listPublications(item.id)).filter(
-            (publication) => publication.status === 'published'
-          );
-          return fetchPostInsights(
-            item.id,
-            live.map((publication) => publication.platform)
-          );
-        })
-      );
-      await client.invalidateQueries({ queryKey: metrics.queryKey });
-      if (results.some((result) => result.status === 'rejected')) {
-        throw new Error("Some posts couldn't be updated. Showing the last numbers we have.");
-      }
-    },
-  });
-  const refreshControl = usePullToRefresh(() => sync.mutateAsync());
+  const [platform, setPlatform] = useState<Platform>('facebook');
+  const summary = useQuery(metricsSummary);
+  const published = useQuery(contentWith('published', RECENT_POSTS));
+  const refreshControl = usePullToRefresh(() =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: metricsSummary.queryKey }),
+      published.refetch(),
+    ])
+  );
 
   return (
     <ScreenScroll refreshControl={refreshControl}>
-      {sync.error ? <Notice tone="warning" text={sync.error.message} /> : null}
-      <QueryView query={stored}>
-        {(all) =>
-          all.length === 0 && published.length === 0 ? (
+      <QueryView query={summary}>
+        {(totals) =>
+          totals.length === 0 && published.data?.data.length === 0 ? (
             <EmptyState
               icon="stats-chart-outline"
               title="No numbers yet"
@@ -79,54 +59,50 @@ function PostInsights() {
             />
           ) : (
             <>
-              <Chips
-                options={[
-                  { value: 'all', label: 'All' },
-                  { value: 'facebook', label: 'Facebook' },
-                  { value: 'instagram', label: 'Instagram' },
-                ]}
-                value={scope}
-                onChange={setScope}
+              <PlatformChips
+                platforms={['facebook', 'instagram']}
+                value={platform}
+                onChange={setPlatform}
               />
-              <MetricGrid metrics={inScope(all, scope)} empty="Nothing here yet." />
-              <Button
-                title="Update numbers"
-                icon="refresh"
-                variant="secondary"
-                loading={sync.isPending}
-                onPress={() => sync.mutate()}
-              />
-              {published.length > 0 ? <SectionHeader title="Published posts" /> : null}
-              {published.map((item) => (
-                <PostCard key={item.id} content={item} />
-              ))}
+              <MetricGrid platform={platform} readings={totals} />
             </>
           )
         }
       </QueryView>
+      {published.data?.data.length ? <SectionHeader title="Recent posts" /> : null}
+      {published.data?.data.map((item) => (
+        <PostCard key={item.id} content={item} />
+      ))}
     </ScreenScroll>
   );
 }
 
-function inScope(all: Metric[], scope: Scope): Metric[] {
-  return scope === 'all' ? all : all.filter((item) => item.platform === scope);
-}
-
 function AdInsights() {
   const query = useQuery(adAccounts);
+  const connect = useMetaConnect();
   const refreshControl = usePullToRefresh(query.refetch);
   return (
     <ScreenScroll refreshControl={refreshControl}>
       <QueryView query={query}>
         {(all) => {
           const connected = all.filter((account) => account.status === 'connected');
+          const expired = all.filter((account) => account.status !== 'connected');
           return connected.length === 0 ? (
             <EmptyState
               icon="megaphone-outline"
-              title="No ad account connected"
-              text="Connect a Meta ad account to follow your campaigns."
+              title={expired.length > 0 ? 'Ad account access has expired' : 'No ad account connected'}
+              text={
+                expired.length > 0
+                  ? `Connect again to keep following ${expired.map((item) => item.accountName).join(', ')}.`
+                  : 'Connect a Meta ad account to follow your campaigns.'
+              }
             >
-              <Button title="Connect accounts" onPress={() => router.push('/profile')} />
+              {connect.error ? <Notice tone="danger" text={connect.error.message} /> : null}
+              <Button
+                title="Connect ad account"
+                loading={connect.isPending}
+                onPress={() => connect.mutate({ purpose: 'ads' })}
+              />
             </EmptyState>
           ) : (
             connected.map((account) => <AdAccountCampaigns key={account.id} account={account} />)
@@ -213,25 +189,25 @@ function CampaignResults({ id }: { id: string }) {
   return (
     <QueryView query={query}>
       {(data) => {
-        // The API sends no currency, so spend is labelled rather than given a symbol.
+        // Null means Meta did not report the number, which is not the same as zero.
+        const show = (value: number | null) => (value === null ? null : formatNumber(value));
         const stats = [
-          { label: 'Spend (account currency)', value: data.spend?.toFixed(2) },
-          { label: 'Reach', value: data.reach },
-          { label: 'Impressions', value: data.impressions },
-          { label: 'Clicks', value: data.clicks },
-        ].filter((stat) => stat.value !== undefined);
+          {
+            label: 'Spend',
+            value: data.spend === null ? null : formatMoney(data.spend, data.currency),
+          },
+          { label: 'Reach', value: show(data.reach) },
+          { label: 'Impressions', value: show(data.impressions) },
+          { label: 'Clicks', value: show(data.clicks) },
+        ];
         return (
           <View style={{ gap: space.sm }}>
             <Txt variant="caption" color={t.muted}>
-              {stats.length > 0 ? 'Last 30 days' : 'No results in the last 30 days.'}
+              Last 30 days
             </Txt>
             <View style={styles.grid}>
               {stats.map(({ label, value }) => (
-                <Stat
-                  key={label}
-                  label={label}
-                  value={typeof value === 'number' ? formatNumber(value) : String(value)}
-                />
+                <Stat key={label} label={label} value={value} />
               ))}
             </View>
           </View>

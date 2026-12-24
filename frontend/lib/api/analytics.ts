@@ -1,32 +1,21 @@
-import { apiRequest } from './client';
-import { Metric } from '@/types/api';
+import type { Metric, MetricTotal, Platform } from '@/types/api';
+import { endpoints, request } from './client';
 
-export interface MetricsQuery {
-  platform?: 'facebook' | 'instagram';
-  contentId?: string;
-}
-
-export async function getMetrics(query: MetricsQuery, token: string): Promise<Metric[]> {
-  const params = new URLSearchParams();
-  if (query.platform) params.append('platform', query.platform);
-  if (query.contentId) params.append('contentId', query.contentId);
-
-  const queryString = params.toString();
-  const endpoint = `/analytics/metrics${queryString ? `?${queryString}` : ''}`;
-
-  return apiRequest<Metric[]>(endpoint, {
-    method: 'GET',
-    token,
-  });
+/** Total of each metric per platform, from the newest reading of every post. */
+export async function getMetricsSummary(token: string): Promise<MetricTotal[]> {
+  return (await request(endpoints.getMetricsSummary, { token })).data;
 }
 
 export async function getContentInsights(
   contentId: string,
-  platform: 'facebook' | 'instagram',
+  platform: Platform,
   token: string
 ): Promise<Metric[]> {
-  return apiRequest<Metric[]>(`/content/${contentId}/insights?platform=${platform}`, {
-    method: 'GET',
-    token,
-  });
+  return (
+    await request(endpoints.getContentInsights, {
+      token,
+      params: { id: contentId },
+      query: { platform },
+    })
+  ).data;
 }

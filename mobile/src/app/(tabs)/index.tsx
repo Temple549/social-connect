@@ -1,29 +1,28 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { PostCard } from '@/components/post-card';
-import { QueryView, ScreenScroll, TabScreen, usePullToRefresh } from '@/components/screen';
+import { ScreenScroll, TabScreen, usePullToRefresh } from '@/components/screen';
 import { Button, Card, EmptyState, Notice, SectionHeader, Txt } from '@/components/ui';
+import type { Content } from '@/lib/contracts';
 import { platformName } from '@/lib/format';
-import { accounts, contentList } from '@/lib/queries';
+import { accounts, contentWith, invalidateAccounts } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { space, useTheme } from '@/lib/theme';
-import type { Content } from '@/lib/types';
 
 const PREVIEW_COUNT = 3;
+
+const bySchedule = (a: Content, b: Content) =>
+  (a.scheduledAt ?? '').localeCompare(b.scheduledAt ?? '');
 
 export default function Home() {
   const t = useTheme();
   const client = useQueryClient();
   const { profile, needsOnboarding } = useSession();
-  const content = useQuery(contentList);
   const connections = useQuery(accounts);
   const refreshControl = usePullToRefresh(() =>
-    Promise.all([
-      client.invalidateQueries({ queryKey: contentList.queryKey }),
-      client.invalidateQueries({ queryKey: accounts.queryKey }),
-    ])
+    Promise.all([client.invalidateQueries({ queryKey: ['content'] }), invalidateAccounts(client)])
   );
 
   useEffect(() => {
@@ -75,14 +74,66 @@ export default function Home() {
             <Button title="Connect accounts" onPress={() => router.push('/profile')} />
           </Card>
         ) : null}
-        <QueryView query={content}>{(items) => <Overview items={items} />}</QueryView>
+        <Overview />
       </ScreenScroll>
     </TabScreen>
   );
 }
 
-function Overview({ items }: { items: Content[] }) {
-  if (items.length === 0) {
+function Overview() {
+  const t = useTheme();
+  const results = useQueries({
+    queries: [
+      contentWith('needs_review', PREVIEW_COUNT),
+      contentWith('failed', PREVIEW_COUNT),
+      // The next post to go out may be the oldest one created, so all of these are read.
+      contentWith('scheduled'),
+      contentWith('queued', PREVIEW_COUNT),
+      contentWith('publishing', PREVIEW_COUNT),
+      contentWith('draft', PREVIEW_COUNT + 1),
+      contentWith('published', PREVIEW_COUNT + 1),
+    ],
+  });
+  const failed = results.find((result) => result.isError && !result.data);
+  if (failed) {
+    return (
+      <EmptyState
+        icon="cloud-offline-outline"
+        title="Couldn't load your posts"
+        text={failed.error?.message}
+      >
+        <Button
+          title="Try again"
+          variant="secondary"
+          onPress={() => results.forEach((result) => result.refetch())}
+        />
+      </EmptyState>
+    );
+  }
+  if (results.some((result) => result.fetchStatus === 'paused' && !result.data)) {
+    return (
+      <EmptyState
+        icon="cloud-offline-outline"
+        title="You're offline"
+        text="Your posts will load when you're back online."
+      />
+    );
+  }
+  if (results.some((result) => !result.data)) {
+    return (
+      <View style={{ paddingVertical: 48 }}>
+        <ActivityIndicator color={t.muted} accessibilityLabel="Loading" />
+      </View>
+    );
+  }
+
+  const [review, failures, scheduled, queued, publishing, drafts, published] = results.map(
+    (result) => result.data?.data ?? []
+  );
+  const attention = [...review, ...failures];
+  const upNext = [...publishing, ...queued, ...[...scheduled].sort(bySchedule)];
+
+  if ([attention, upNext, drafts, published].every((items) => items.length === 0)) {
     return (
       <EmptyState
         icon="create-outline"
@@ -94,14 +145,9 @@ function Overview({ items }: { items: Content[] }) {
     );
   }
 
-  const upNext = items
-    .filter((item) => item.status === 'scheduled')
-    .sort((a, b) => (a.scheduledAt ?? '').localeCompare(b.scheduledAt ?? ''));
-  const drafts = items.filter((item) => item.status === 'draft');
-  const published = items.filter((item) => item.status === 'published');
-
   return (
     <>
+      {attention.length > 0 ? <Section title="Needs attention" items={attention} /> : null}
       <Section title="Up next" items={upNext} empty="Nothing scheduled." />
       {drafts.length > 0 ? <Section title="Drafts" items={drafts} /> : null}
       {published.length > 0 ? <Section title="Recently published" items={published} /> : null}

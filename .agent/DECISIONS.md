@@ -2,9 +2,8 @@
 
 ## Accepted
 
-### JWT access-token-only for the web app in V1
-The web app uses access tokens only. Refresh tokens for browsers are deferred until a
-later security hardening phase. The mobile app uses refresh tokens (see below).
+### JWT access-token-only for initial V1
+Refresh tokens are deferred until a later security hardening phase.
 
 ### Workspace is the tenant boundary
 All tenant resources are scoped to the authenticated workspace.
@@ -71,7 +70,7 @@ connected accounts because that would make a scheduled action change behavior
 when accounts are connected later; it also does not infer targets from a
 client-supplied platform alone.
 
-### Scheduled publication retry policy
+### Scheduled publication retry policy (replaced on 2026-12-23 by "Unknown outcomes are checked, never repeated")
 Scheduled Publications receive at most three total provider attempts. Only
 transient provider responses represented by HTTP 408 or 429 statuses are
 retried, using delays of one minute, five minutes, and fifteen minutes. Provider
@@ -104,15 +103,15 @@ workspace and explicit ad-account identity; it cannot be inferred from a Page
 or Instagram SocialAccount because Marketing API access requires an ad-account
 authorization contract and `ads_read` permission.
 
-### Meta ad-account authorization extends existing Meta OAuth
-The existing Meta OAuth flow is extended to include `ads_read` permission and
-ad-account discovery. Ad accounts are stored in a separate AdAccount model
-rather than reusing SocialAccount, because ad accounts have different permission
-scope, identity contract, and lifecycle from Page/Instagram publishing accounts.
-This preserves clear separation between publishing credentials and Ads monitoring
-credentials while reusing the OAuth authorization flow. Migration of existing
-Meta connections to request ads_read is deferred; users must reconnect to enable
-Ads monitoring.
+### Meta ad-account authorization requires separate OAuth flow
+The initial approach of combining `ads_read` with social publishing permissions
+was rejected by Meta's Facebook Login. Ad account authorization must use a
+separate dedicated advertising OAuth flow that requests `ads_read` independently.
+Ad accounts are stored in a separate AdAccount model rather than reusing
+SocialAccount, preserving clear separation between publishing credentials and Ads
+monitoring credentials. Migration of existing Meta connections is deferred; users
+must complete a future dedicated advertising authorization flow to enable Ads
+monitoring.
 
 ### Frontend stack: Next.js 15 + TypeScript + Tailwind CSS
 The frontend is built with Next.js 15 (App Router), TypeScript, and Tailwind CSS
@@ -120,29 +119,70 @@ for styling. This stack provides server-side rendering, type safety, modern Reac
 patterns, and utility-first CSS. React Query handles API state management and
 caching. Radix UI provides accessible component primitives.
 
-### Mobile app: Expo and React Native
-The Android and iOS app lives in `mobile/` and is built with Expo, sharing the existing
-backend API. A native app was chosen over wrapping the website because camera, photo
-library, secure storage, and platform navigation are core to posting from a phone. Its
-response types follow the backend's actual output rather than `frontend/types/api.ts`,
-which has drifted from it.
+### REA governs this repository (2026-12-23, owner approved)
+The REA Agent Kit was written for a fresh rebuild and forbids touching this
+repository. The owner chose to continue the existing application with the REA
+method instead, superseding kit decision D-001. `.agent/` stays the source of
+truth, with REA's loop, gates and templates in `.agent/rea/`. Work stops for
+approval after each roadmap milestone. The existing `frontend/` and `backend/`
+layout and read-only Ads monitoring are kept.
 
-### Mobile sessions use rotating refresh tokens
-Clients that send `client: "mobile"` when registering or logging in also receive an opaque
-refresh token, valid for 60 days and replaced on every use. Only its SHA-256 hash is
-stored. Reusing a replaced token after a 60-second grace period revokes the whole sign-in;
-the grace period covers a phone that lost the response. Tokens live in the iOS Keychain or
-Android Keystore-backed storage.
+### Job data is workspace-scoped; system metrics need an operator (2026-12-23)
+Job lists, details, dead-letter data and retries are limited to the caller's
+workspace. System-wide queue metrics are limited to user IDs in
+`OPERATOR_USER_IDS`, empty by default. V1 has no administrator role, so an
+environment setting avoids inventing one.
 
-### Mobile Meta connection returns through the web callback
-Meta redirects to the registered web `/auth/callback` page. When the signed OAuth state
-carries `client: "mobile"`, that page forwards the code and state to
-`socialconnect://auth/callback`. Another app intercepting the link cannot attach accounts,
-because selection requires the session of the user who started the flow.
+### Mongoose 9 (2026-12-23, owner approved)
+The critical SRV validation advisory in the MongoDB driver has no fix for
+Mongoose 8. Tests pass against MongoDB 7; the upgrade has not been exercised
+against the hosted Atlas database.
 
-### Mobile composer is limited to one photo
-Facebook publishing accepts at most one image and Instagram exactly one JPEG, so the mobile
-composer offers one photo and converts it to JPEG. Video follows when publishing supports it.
+### One API contract in Zod, copied to the frontend (2026-12-23, R1)
+`backend/src/contracts/` defines every endpoint. The frontend uses a generated copy
+instead of a shared package, because the two apps have separate Docker builds and
+deployments and a monorepo would be a larger change. CI fails when the copy differs.
 
-### Push notifications are deferred to a later mobile version
-They need new backend work (device registration and delivery).
+### Publish now is an explicit value (2026-12-23, R1)
+`scheduledAt: "now"` publishes as soon as possible. Treating a missing time as "now"
+was rejected because a client bug could then publish by accident.
+
+### The person who starts a Meta connection must finish it (2026-12-23, R2)
+Facebook's return only redirects to the frontend; the signed-in user then completes
+the connection. Completing it in the redirect would let someone else's link place a
+victim's Pages in an attacker's workspace.
+
+### Meta calls are signed without a timestamp (2026-12-23, R2, owner approved)
+Meta refuses `appsecret_time` when it is even seconds in the future, which broke a real
+connection. Meta also documents a proof over the token alone. It does not expire, but
+it is useless without the token it belongs to.
+
+### Unknown outcomes are checked, never repeated (2026-12-23, R2.2, owner approved)
+Replaces the earlier retry policy. Retries go from 3 to 5 attempts with jitter, only for posts that were
+certainly not published. HTTP 408 on the final call no longer retries: a timeout does not say
+whether the post exists. An outcome Meta cannot confirm goes to the user. Exactly-once delivery is not
+claimed, because Meta offers no idempotency key.
+
+### MongoDB is the source of truth for publishing (2026-12-23, R2.2)
+Queue jobs are pointers that can be rebuilt. This replaced the unused database poller
+(`ScheduledContentWorker`), which was removed.
+
+### Posts more than an hour late are not published automatically (2026-12-23, R2.2)
+After a long outage, a late post may no longer make sense. It fails and the user can reschedule it.
+
+### Cancelling removes only what was not sent (2026-12-24, R3)
+Waiting publications are deleted, so an old job finds nothing to do. Published, failed and unclear ones keep
+their result.
+
+### Posts that are or may be public cannot be deleted here (2026-12-23, R2.2)
+Deleting only our record would suggest that the real post is gone.
+
+
+### Facebook and Instagram numbers are never added together (2026-12-24, R4)
+Meta defines views, viewers and engagement differently on each platform. Screens show them
+apart, and a number Meta does not report is "Not available", not zero.
+
+### Comments and insights are collected for 30 days (2026-12-24, R4)
+Hourly on the first day, every 6 hours in the first week, then daily. This replaces reading
+comments every 15 minutes for ever, which would exhaust Meta's limits. Opening a post still
+reads it at once.

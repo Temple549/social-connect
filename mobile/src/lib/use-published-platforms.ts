@@ -1,0 +1,16 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import type { Platform } from './contracts';
+import { publicationsFor } from './queries';
+
+/** The platforms a post is public on, and which of them the person is looking at. */
+export function usePublishedPlatforms(contentId: string) {
+  const [choice, setChoice] = useState<Platform | null>(null);
+  const query = useQuery(publicationsFor(contentId));
+  const platforms = (query.data ?? [])
+    .filter(({ status }) => status === 'published')
+    .map(({ platform }) => platform);
+  const selected: Platform | undefined =
+    choice && platforms.includes(choice) ? choice : platforms[0];
+  return { query, platforms, selected, select: setChoice };
+}

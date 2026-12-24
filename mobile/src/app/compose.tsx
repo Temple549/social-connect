@@ -8,10 +8,10 @@ import { QueryView } from '@/components/screen';
 import { Button, Icon, IconButton, Notice, Txt } from '@/components/ui';
 import * as api from '@/lib/api';
 import { confirm } from '@/lib/confirm';
+import { MAX_CAPTION_LENGTH, type Media } from '@/lib/contracts';
 import { pickPhoto } from '@/lib/photo';
 import { contentDetail, invalidateContent, mediaFor } from '@/lib/queries';
 import { radius, space, useTheme } from '@/lib/theme';
-import type { Media } from '@/lib/types';
 
 /** Creates a post, or edits a draft when opened with `?id=`. */
 export default function Compose() {
@@ -122,7 +122,7 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
         <IconButton name="close" label="Close" onPress={() => router.back()} />
         <Txt variant="label">{initial.id ? 'Edit post' : 'New post'}</Txt>
         <Button
-          title="Save draft"
+          title={initial.id ? 'Save' : 'Save draft'}
           variant="plain"
           disabled={isEmpty || save.isPending}
           onPress={() => saveThen(() => router.back())}
@@ -185,6 +185,7 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
           value={caption}
           onChangeText={setCaption}
           editable={!save.isPending}
+          maxLength={MAX_CAPTION_LENGTH}
           multiline
           textAlignVertical="top"
           style={[

@@ -6,13 +6,19 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { DateTimeField } from '@/components/date-time-field';
 import { QueryView } from '@/components/screen';
 import { Button, Chips, EmptyState, Icon, Notice, Txt } from '@/components/ui';
-import * as api from '@/lib/api';
-import { serverNow } from '@/lib/client';
+import { scheduleContent } from '@/lib/api';
+import type {
+  Content,
+  Media,
+  Platform,
+  Publication,
+  ScheduleContentInput,
+  SocialAccount,
+} from '@/lib/contracts';
 import { platformName } from '@/lib/format';
-import { PUBLISH_NOW_DELAY_MS, publishBlocker } from '@/lib/publishing';
-import { accounts, contentDetail, invalidateContent, mediaFor } from '@/lib/queries';
+import { mediaBlocker, permissionBlocker } from '@/lib/publishing';
+import { accounts, contentDetail, invalidateContent, mediaFor, publicationsFor } from '@/lib/queries';
 import { radius, space, useTheme } from '@/lib/theme';
-import type { Content, Media, Platform, SocialAccount } from '@/lib/types';
 
 export default function Publish() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -20,6 +26,7 @@ export default function Publish() {
   const content = useQuery(contentDetail(id));
   const media = useQuery(mediaFor(id));
   const connections = useQuery(accounts);
+  const publications = useQuery(publicationsFor(id));
 
   return (
     <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={styles.sheet}>
@@ -28,13 +35,13 @@ export default function Publish() {
         {(post) => (
           <QueryView query={media}>
             {(items) => (
-              <QueryView query={connections}>
-                {(all) => (
-                  <PublishForm
-                    post={post}
-                    media={items}
-                    connected={all.filter((account) => account.status === 'connected')}
-                  />
+              <QueryView query={publications}>
+                {(earlier) => (
+                  <QueryView query={connections}>
+                    {(all) => (
+                      <PublishForm post={post} media={items} earlier={earlier} accounts={all} />
+                    )}
+                  </QueryView>
                 )}
               </QueryView>
             )}
@@ -45,37 +52,66 @@ export default function Publish() {
   );
 }
 
+/** The accounts this post is already set to go to, so rescheduling keeps them. */
+function currentTargets(post: Content, earlier: Publication[], offered: SocialAccount[]) {
+  if (post.status === 'draft') return {};
+  const chosen: Partial<Record<Platform, string>> = {};
+  for (const { platform, socialAccount } of earlier) {
+    if (offered.some(({ id }) => id === socialAccount)) chosen[platform] = socialAccount;
+  }
+  return chosen;
+}
+
 function PublishForm({
   post,
   media,
-  connected,
+  earlier,
+  accounts: all,
 }: {
   post: Content;
   media: Media[];
-  connected: SocialAccount[];
+  earlier: Publication[];
+  accounts: SocialAccount[];
 }) {
   const t = useTheme();
   const client = useQueryClient();
-  const [when, setWhen] = useState<'now' | 'later'>('now');
-  const [date, setDate] = useState(() => setMinutes(startOfMinute(addHours(new Date(), 1)), 0));
-  // One account per platform is the backend's rule for a post.
-  const [chosen, setChosen] = useState<Partial<Record<Platform, string>>>({});
+  // A platform that already has the post is not offered again.
+  const published = new Set(
+    earlier.filter(({ status }) => status === 'published').map(({ platform }) => platform)
+  );
+  const offered = all.filter(
+    ({ status, platform }) => status === 'connected' && !published.has(platform)
+  );
+  const isRescheduling = post.status === 'scheduled';
+
+  const [when, setWhen] = useState<'now' | 'later'>(isRescheduling ? 'later' : 'now');
+  const [date, setDate] = useState(() =>
+    isRescheduling && post.scheduledAt
+      ? new Date(post.scheduledAt)
+      : setMinutes(startOfMinute(addHours(new Date(), 1)), 0)
+  );
+  // A post goes to at most one account per platform.
+  const [chosen, setChosen] = useState(() => currentTargets(post, earlier, offered));
   const [problem, setProblem] = useState<string | null>(null);
 
   const publish = useMutation({
-    mutationFn: (input: api.ScheduleInput) => api.scheduleContent(post.id, input),
+    mutationFn: (input: ScheduleContentInput) => scheduleContent(post.id, input),
     onSuccess: async () => {
       await invalidateContent(client, post.id);
       router.back();
     },
   });
 
-  if (connected.length === 0) {
+  if (offered.length === 0) {
     return (
       <EmptyState
         icon="link-outline"
-        title="No connected accounts"
-        text="Your post is saved as a draft. Connect Facebook or Instagram to publish it."
+        title="No account to publish to"
+        text={
+          published.size > 0
+            ? 'This post is already on your connected accounts.'
+            : 'Your post is saved. Connect Facebook or Instagram to publish it.'
+        }
       >
         <Button
           title="Connect accounts"
@@ -88,19 +124,19 @@ function PublishForm({
     );
   }
 
+  const blockerFor = (account: SocialAccount) =>
+    permissionBlocker(account) ?? mediaBlocker(account.platform, post.caption, media);
+
   const submit = () => {
-    const targets = Object.entries(chosen).map(([platform, socialAccountId]) => ({
-      platform: platform as Platform,
-      socialAccountId,
-    }));
+    const targets = offered
+      .filter((account) => chosen[account.platform] === account.id && !blockerFor(account))
+      .map(({ id, platform }) => ({ platform, socialAccountId: id }));
     if (targets.length === 0) return setProblem('Choose at least one account.');
-    if (when === 'later' && date <= serverNow()) {
+    if (when === 'later' && date <= new Date()) {
       return setProblem('Choose a time in the future.');
     }
     setProblem(null);
-    const scheduledAt =
-      when === 'later' ? date : new Date(serverNow().getTime() + PUBLISH_NOW_DELAY_MS);
-    publish.mutate({ scheduledAt: scheduledAt.toISOString(), targets });
+    publish.mutate({ scheduledAt: when === 'now' ? 'now' : date.toISOString(), targets });
   };
 
   const error = problem ?? publish.error?.message;
@@ -108,9 +144,9 @@ function PublishForm({
   return (
     <View style={{ gap: space.lg }}>
       <View style={{ gap: space.sm }}>
-        {connected.map((account) => {
-          const blocker = publishBlocker(account.platform, post.caption, media);
-          const selected = chosen[account.platform] === account.id;
+        {offered.map((account) => {
+          const blocker = blockerFor(account);
+          const selected = !blocker && chosen[account.platform] === account.id;
           return (
             <Pressable
               key={account.id}
@@ -161,21 +197,19 @@ function PublishForm({
         value={when}
         onChange={setWhen}
       />
-      {when === 'later' ? (
-        <DateTimeField value={date} onChange={setDate} />
-      ) : (
-        <Txt variant="caption" color={t.muted}>
-          Your post goes out within about a minute.
-        </Txt>
-      )}
+      {when === 'later' ? <DateTimeField value={date} onChange={setDate} /> : null}
 
       {error ? <Notice tone="danger" text={error} /> : null}
       <Button
-        title={when === 'now' ? 'Publish now' : 'Schedule post'}
+        title={when === 'now' ? 'Publish now' : isRescheduling ? 'Save new time' : 'Schedule post'}
         loading={publish.isPending}
         onPress={submit}
       />
-      <Button title="Keep as draft" variant="plain" onPress={() => router.back()} />
+      <Button
+        title={post.status === 'draft' ? 'Keep as draft' : 'Close'}
+        variant="plain"
+        onPress={() => router.back()}
+      />
     </View>
   );
 }

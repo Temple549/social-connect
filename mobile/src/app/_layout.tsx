@@ -66,6 +66,7 @@ function Navigator() {
         <Stack.Screen name="welcome" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ title: '' }} />
         <Stack.Screen name="register" options={{ title: '' }} />
+        <Stack.Screen name="forgot-password" options={{ title: '' }} />
       </Stack.Protected>
     </Stack>
   );

@@ -1,11 +1,14 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { listContent } from '@/lib/api/content';
+import { ContentStatusBadge } from '@/components/features/ContentStatusBadge';
 import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Pager } from '@/components/ui/Pager';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { format } from 'date-fns';
 
@@ -14,10 +17,13 @@ export const dynamic = 'force-dynamic';
 
 export default function ContentListPage() {
   const router = useRouter();
-  const { data: content, isLoading, error, refetch } = useQuery({
-    queryKey: ['content'],
-    queryFn: listContent,
+  const [page, setPage] = useState(1);
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['content', 'list', page],
+    queryFn: () => listContent({ page }),
+    placeholderData: keepPreviousData,
   });
+  const content = data?.data;
 
   const handleCreate = () => {
     router.push('/dashboard/content/new');
@@ -53,23 +59,6 @@ export default function ContentListPage() {
       />
     );
   }
-
-  const getStatusBadge = (status: string) => {
-    const styles = {
-      draft: 'bg-gray-100 text-gray-800',
-      scheduled: 'bg-blue-100 text-blue-800',
-      published: 'bg-green-100 text-green-800',
-    };
-    return (
-      <span
-        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-          styles[status as keyof typeof styles] || styles.draft
-        }`}
-      >
-        {status.charAt(0).toUpperCase() + status.slice(1)}
-      </span>
-    );
-  };
 
   return (
     <div>
@@ -107,7 +96,7 @@ export default function ContentListPage() {
                     </div>
                   </div>
                   <div className="ml-4 flex-shrink-0">
-                    {getStatusBadge(item.status)}
+                    <ContentStatusBadge status={item.status} />
                   </div>
                 </div>
               </div>
@@ -115,6 +104,7 @@ export default function ContentListPage() {
           ))}
         </ul>
       </div>
+      {data && <Pager pagination={data.pagination} onPageChange={setPage} />}
     </div>
   );
 }

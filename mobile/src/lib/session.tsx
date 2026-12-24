@@ -1,10 +1,11 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 import * as api from './api';
-import { getTokens, setTokenListener, setTokens, type Tokens } from './client';
+import { getTokens, setTokenListener, setTokens } from './client';
+import type { LoginInput, RegisterInput, User, Workspace } from './contracts';
+import type { MobileAuthResult, MobileTokens } from './contracts/mobile';
 import { queryClient } from './query';
 import { deleteItem, readItem, writeItem } from './storage';
-import type { AuthResult, User, Workspace } from './types';
 
 const TOKENS_KEY = 'social_connect_tokens';
 const PROFILE_KEY = 'social_connect_profile';
@@ -20,8 +21,8 @@ interface SessionValue {
   /** True until the welcome steps have been shown to someone who just registered. */
   needsOnboarding: boolean;
   finishOnboarding: () => void;
-  signIn: (input: { email: string; password: string }) => Promise<void>;
-  signUp: (input: api.RegisterInput) => Promise<void>;
+  signIn: (input: LoginInput) => Promise<void>;
+  signUp: (input: RegisterInput) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -38,7 +39,7 @@ export function useProfile(): Profile | null {
   return useSession().profile;
 }
 
-async function readStoredSession(): Promise<{ tokens: Tokens; profile: Profile } | null> {
+async function readStoredSession(): Promise<{ tokens: MobileTokens; profile: Profile } | null> {
   try {
     const [tokens, profile] = await Promise.all([readItem(TOKENS_KEY), readItem(PROFILE_KEY)]);
     return tokens && profile ? { tokens: JSON.parse(tokens), profile: JSON.parse(profile) } : null;
@@ -77,7 +78,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     });
   }, []);
 
-  const start = useCallback(async (result: AuthResult) => {
+  const start = useCallback(async (result: MobileAuthResult) => {
     const tokens = { accessToken: result.accessToken, refreshToken: result.refreshToken };
     const nextProfile = { user: result.user, workspace: result.workspace };
 

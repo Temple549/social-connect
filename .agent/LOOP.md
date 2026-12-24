@@ -6,6 +6,8 @@ This is the execution algorithm for the coding agent.
 
 Repeat until the current phase is complete or a stop condition is reached.
 
+Every major frontend milestone must pass Live Browser QA before it is marked complete.
+
 ### Step 1 — Rehydrate context
 
 Read:

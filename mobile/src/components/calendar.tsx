@@ -13,7 +13,7 @@ import {
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { radius, space, useTheme } from '@/lib/theme';
-import type { Content } from '@/lib/types';
+import type { Content } from '@/lib/contracts';
 import { PostCard } from './post-card';
 import { Card, IconButton, SectionHeader, Txt } from './ui';
 

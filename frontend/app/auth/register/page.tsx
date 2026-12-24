@@ -5,8 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
-import { apiRequest, APIError } from '@/lib/api/client';
-import { AuthResult } from '@/types/api';
+import { APIError, endpoints, request } from '@/lib/api/client';
 import { saveSession } from '@/lib/auth/session';
 
 export default function RegisterPage() {
@@ -73,10 +72,7 @@ export default function RegisterPage() {
     setIsSubmitting(true);
 
     try {
-      const result = await apiRequest<AuthResult>('/auth/register', {
-        method: 'POST',
-        body: JSON.stringify(formData),
-      });
+      const { data: result } = await request(endpoints.register, { body: formData });
 
       // Save session
       saveSession(result);
@@ -85,6 +81,7 @@ export default function RegisterPage() {
       router.push('/dashboard');
     } catch (error) {
       if (error instanceof APIError) {
+        setErrors(error.fields);
         setServerError(error.message);
       } else {
         setServerError('Registration failed. Please try again.');

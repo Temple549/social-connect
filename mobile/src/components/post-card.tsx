@@ -2,20 +2,27 @@ import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
+import type { Content, ContentStatus } from '@/lib/contracts';
 import { captionPreview, describeWhen, thumbnailUrl } from '@/lib/format';
 import { mediaFor } from '@/lib/queries';
 import { radius, space, useTheme } from '@/lib/theme';
-import type { Content, ContentStatus } from '@/lib/types';
 import { Badge, Card, Icon, Txt, type Tone } from './ui';
 
 const STATUS: Record<ContentStatus, { text: string; tone: Tone }> = {
   draft: { text: 'Draft', tone: 'neutral' },
   scheduled: { text: 'Scheduled', tone: 'accent' },
+  queued: { text: 'Queued', tone: 'accent' },
+  publishing: { text: 'Publishing', tone: 'accent' },
   published: { text: 'Published', tone: 'success' },
+  failed: { text: 'Failed', tone: 'danger' },
+  needs_review: { text: 'Needs review', tone: 'warning' },
 };
 
+/** A newer server may send a status this version does not know. */
+const statusOf = (status: ContentStatus) => STATUS[status] ?? { text: status, tone: 'neutral' };
+
 export function StatusBadge({ status }: { status: ContentStatus }) {
-  return <Badge {...STATUS[status]} />;
+  return <Badge {...statusOf(status)} />;
 }
 
 export function PostThumbnail({ contentId }: { contentId: string }) {
@@ -50,7 +57,7 @@ export function PostCard({ content }: { content: Content }) {
   const when = describeWhen(content);
   return (
     <Card
-      label={`${caption}. ${STATUS[content.status].text}. ${when}`}
+      label={`${caption}. ${statusOf(content.status).text}. ${when}`}
       onPress={() => router.push(`/post/${content.id}`)}
       style={styles.row}
     >

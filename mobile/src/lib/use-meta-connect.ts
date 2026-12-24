@@ -2,20 +2,20 @@ import { useMutation } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { startMetaConnect } from './api';
+import { startMetaConnect, type ConnectOptions } from './api';
 
-/** Must match the address the web app's /auth/callback page redirects to. */
+/** Must match the address in the backend's meta-callback controller. */
 const CALLBACK_URL = 'socialconnect://auth/callback';
 
 /**
- * Opens Meta's sign-in in the system browser. Meta returns to the web callback page,
- * which hands the result to this app. On iOS it arrives here; on Android the link may
- * also open /auth/callback directly, which is why that screen dedupes by `state`.
+ * Opens Meta's sign-in in the system browser. Meta returns to the backend, which sends the
+ * browser on to this app. On iOS the result arrives here; on Android the link may also open
+ * /auth/callback directly, which is why that screen dedupes by `state`.
  */
 export function useMetaConnect() {
   return useMutation({
-    mutationFn: async () => {
-      const { url } = await startMetaConnect();
+    mutationFn: async (options: ConnectOptions) => {
+      const url = await startMetaConnect(options);
       const result = await WebBrowser.openAuthSessionAsync(url, CALLBACK_URL);
       if (result.type !== 'success') return;
 

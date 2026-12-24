@@ -1,19 +1,20 @@
 import Constants from 'expo-constants';
+import type { z } from 'zod';
+import type { EndpointContract, ErrorCode } from './contracts';
+import { mobileEndpoints, type MobileTokens } from './contracts/mobile';
 
 export class ApiError extends Error {
   constructor(
     message: string,
     /** HTTP status, or 0 when the server could not be reached. */
-    public readonly status: number
+    public readonly status: number,
+    public readonly code?: ErrorCode,
+    /** Messages for individual form fields. */
+    public readonly fields: Record<string, string> = {}
   ) {
     super(message);
     this.name = 'ApiError';
   }
-}
-
-export interface Tokens {
-  accessToken: string;
-  refreshToken: string;
 }
 
 function resolveBaseUrl(): string {
@@ -30,22 +31,17 @@ function resolveBaseUrl(): string {
 const BASE_URL = resolveBaseUrl();
 const REQUEST_TIMEOUT_MS = 30_000;
 const UPLOAD_TIMEOUT_MS = 120_000;
+const SESSION_OVER = 'Please sign in again.';
 
-let tokens: Tokens | null = null;
-let onTokensChanged: (next: Tokens | null) => Promise<void> = async () => {};
+let tokens: MobileTokens | null = null;
+let onTokensChanged: (next: MobileTokens | null) => Promise<void> = async () => {};
 let refreshing: Promise<void> | null = null;
-let clockOffsetMs = 0;
 
-/** Current time according to the server, so a wrong phone clock cannot break "publish now". */
-export function serverNow(): Date {
-  return new Date(Date.now() + clockOffsetMs);
-}
-
-export function setTokens(next: Tokens | null): void {
+export function setTokens(next: MobileTokens | null): void {
   tokens = next;
 }
 
-export function getTokens(): Tokens | null {
+export function getTokens(): MobileTokens | null {
   return tokens;
 }
 
@@ -59,12 +55,12 @@ interface RawResponse {
   body: unknown;
 }
 
-function messageFrom({ status, body }: RawResponse): string {
-  // Server errors may carry internal details, so only client errors are shown as sent.
-  if (status < 500 && typeof body === 'object' && body !== null && 'message' in body) {
-    return String(body.message);
-  }
-  return 'Something went wrong on our side. Please try again.';
+type Input<S> = S extends z.ZodType ? z.input<S> : never;
+
+export interface RequestOptions<E extends EndpointContract> {
+  params?: Input<E['params']>;
+  query?: Input<E['query']>;
+  body?: Input<E['body']>;
 }
 
 function parseJson(text: string): unknown {
@@ -75,24 +71,69 @@ function parseJson(text: string): unknown {
   }
 }
 
-async function send(path: string, init: RequestInit, accessToken?: string): Promise<RawResponse> {
+function buildUrl(
+  endpoint: EndpointContract,
+  options: { params?: unknown; query?: unknown }
+): string {
+  const params = (options.params ?? {}) as Record<string, string>;
+  const path = endpoint.path.replace(/:(\w+)/g, (_match, name: string) =>
+    encodeURIComponent(params[name])
+  );
+  const search = Object.entries(options.query ?? {})
+    .filter(([, value]) => value !== undefined && value !== '')
+    .map(([name, value]) => `${name}=${encodeURIComponent(String(value))}`)
+    .join('&');
+  return `${BASE_URL}${path}${search ? `?${search}` : ''}`;
+}
+
+function toApiError({ status, body }: RawResponse): ApiError {
+  const error = (body as { error?: { code?: ErrorCode; message?: string; data?: { fields?: Record<string, string> } } } | undefined)
+    ?.error;
+  // An unexpected server error may carry internal details, so it is not shown as sent.
+  if (!error?.message || error.code === 'INTERNAL_SERVER_ERROR') {
+    return new ApiError('Something went wrong on our side. Please try again.', status, error?.code);
+  }
+  const fields = error.data?.fields ?? {};
+  const [firstField] = Object.values(fields);
+  return new ApiError(firstField ?? error.message, status, error.code, fields);
+}
+
+/**
+ * An installed app can be older than the server, so a response with something new in it
+ * is still used. Development builds report the difference.
+ */
+function readBody<E extends EndpointContract>(endpoint: E, response: RawResponse): z.output<E['response']> {
+  if (response.status < 200 || response.status >= 300) throw toApiError(response);
+  const parsed = endpoint.response.safeParse(response.body);
+  if (parsed.success) return parsed.data as z.output<E['response']>;
+  if (__DEV__) {
+    console.warn(`Unexpected response from ${endpoint.method} ${endpoint.path}`, parsed.error.issues);
+  }
+  if (typeof response.body !== 'object' || response.body === null) {
+    throw new ApiError('The server sent an unexpected response. Please try again.', response.status);
+  }
+  return response.body as z.output<E['response']>;
+}
+
+async function send(
+  endpoint: EndpointContract,
+  options: { params?: unknown; query?: unknown; body?: unknown },
+  accessToken?: string
+): Promise<RawResponse> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
-    const response = await fetch(`${BASE_URL}${path}`, {
-      ...init,
+    const response = await fetch(buildUrl(endpoint, options), {
+      method: endpoint.method,
       signal: controller.signal,
       headers: {
-        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
     });
-    const text = await response.text();
-    const serverDate = Date.parse(response.headers.get('date') ?? '');
-    if (!Number.isNaN(serverDate)) clockOffsetMs = serverDate - Date.now();
-
-    return { status: response.status, body: parseJson(text) };
+    return { status: response.status, body: parseJson(await response.text()) };
   } catch {
     throw new ApiError("Can't reach Social Connect. Check your connection and try again.", 0);
   } finally {
@@ -102,79 +143,69 @@ async function send(path: string, init: RequestInit, accessToken?: string): Prom
 
 async function refreshTokens(): Promise<void> {
   const used = tokens;
-  if (!used) throw new ApiError('Please sign in again.', 401);
+  if (!used) throw new ApiError(SESSION_OVER, 401);
 
-  const response = await send('/auth/refresh', {
-    method: 'POST',
-    body: JSON.stringify({ refreshToken: used.refreshToken }),
-  });
+  const endpoint = mobileEndpoints.mobileRefresh;
+  const response = await send(endpoint, { body: { refreshToken: used.refreshToken } });
 
   // The user signed out, or into another account, while this was in flight.
-  if (tokens !== used) throw new ApiError('Please sign in again.', 401);
-
-  if (response.status === 200) {
-    tokens = response.body as Tokens;
-    await onTokensChanged(tokens);
-    return;
-  }
+  if (tokens !== used) throw new ApiError(SESSION_OVER, 401);
 
   if (response.status === 401) {
     tokens = null;
     await onTokensChanged(null);
   }
-  throw new ApiError(messageFrom(response), response.status);
+  tokens = readBody(endpoint, response).data;
+  await onTokensChanged(tokens);
 }
 
 /** Runs a request, renewing the access token once if the server says it has expired. */
-async function withSession(attempt: (accessToken: string) => Promise<RawResponse>): Promise<unknown> {
+async function withSession(
+  attempt: (accessToken: string) => Promise<RawResponse>
+): Promise<RawResponse> {
   const current = tokens;
-  if (!current) throw new ApiError('Please sign in again.', 401);
+  if (!current) throw new ApiError(SESSION_OVER, 401);
 
-  let response = await attempt(current.accessToken);
-  if (response.status === 401) {
-    // Another request may already have renewed the token this one was sent with.
-    if (tokens === current) {
-      refreshing ??= refreshTokens().finally(() => {
-        refreshing = null;
-      });
-      await refreshing;
-    }
-    if (!tokens) throw new ApiError('Please sign in again.', 401);
-    response = await attempt(tokens.accessToken);
-  }
+  const response = await attempt(current.accessToken);
+  if (response.status !== 401) return response;
 
-  if (response.status < 200 || response.status >= 300) {
-    throw new ApiError(messageFrom(response), response.status);
+  // Another request may already have renewed the token this one was sent with.
+  if (tokens === current) {
+    refreshing ??= refreshTokens().finally(() => {
+      refreshing = null;
+    });
+    await refreshing;
   }
-  return response.body;
+  if (!tokens) throw new ApiError(SESSION_OVER, 401);
+  return attempt(tokens.accessToken);
 }
 
-export async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const init = { method, body: body === undefined ? undefined : JSON.stringify(body) };
-  return (await withSession((accessToken) => send(path, init, accessToken))) as T;
-}
-
-export async function publicRequest<T>(path: string, body: unknown): Promise<T> {
-  const response = await send(path, { method: 'POST', body: JSON.stringify(body) });
-  if (response.status < 200 || response.status >= 300) {
-    throw new ApiError(messageFrom(response), response.status);
-  }
-  return response.body as T;
+/** Call an endpoint. Paths, inputs and outputs all come from its contract. */
+export async function request<E extends EndpointContract>(
+  endpoint: E,
+  options: RequestOptions<E> = {}
+): Promise<z.output<E['response']>> {
+  const response =
+    endpoint.access === 'public'
+      ? await send(endpoint, options)
+      : await withSession((accessToken) => send(endpoint, options, accessToken));
+  return readBody(endpoint, response);
 }
 
 /** Uses XMLHttpRequest because fetch cannot report upload progress. */
-export async function upload<T>(
-  path: string,
+export async function upload<E extends EndpointContract>(
+  endpoint: E,
+  params: Input<E['params']>,
   createForm: () => Promise<FormData>,
   onProgress: (fraction: number) => void
-): Promise<T> {
-  return (await withSession(async (accessToken) => {
+): Promise<z.output<E['response']>> {
+  const response = await withSession(async (accessToken) => {
     const form = await createForm();
     return new Promise<RawResponse>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       const fail = () => reject(new ApiError('The upload was interrupted. Please try again.', 0));
 
-      xhr.open('POST', `${BASE_URL}${path}`);
+      xhr.open(endpoint.method, buildUrl(endpoint, { params }));
       xhr.timeout = UPLOAD_TIMEOUT_MS;
       xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
       xhr.upload.onprogress = (event) => {
@@ -185,5 +216,6 @@ export async function upload<T>(
       xhr.ontimeout = fail;
       xhr.send(form);
     });
-  })) as T;
+  });
+  return readBody(endpoint, response);
 }

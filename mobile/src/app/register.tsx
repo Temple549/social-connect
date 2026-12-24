@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { FormScreen } from '@/components/form-screen';
 import { Button, Field, Notice, Txt } from '@/components/ui';
-import type { RegisterInput } from '@/lib/api';
+import { registerSchema, type RegisterInput } from '@/lib/contracts';
 import { useSession } from '@/lib/session';
 
 const EMPTY: RegisterInput = {
@@ -14,19 +14,12 @@ const EMPTY: RegisterInput = {
   password: '',
 };
 
-/** Same limits as the backend's User and Workspace models. */
+/** The backend checks with the same schema, so both always agree. */
 function validate(values: RegisterInput): Partial<RegisterInput> {
   const errors: Partial<RegisterInput> = {};
-  const firstName = values.firstName.trim();
-  const lastName = values.lastName.trim();
-
-  if (!firstName) errors.firstName = 'Enter your first name';
-  else if (firstName.length > 20) errors.firstName = 'Use 20 characters or fewer';
-  if (!lastName) errors.lastName = 'Enter your last name';
-  else if (lastName.length > 50) errors.lastName = 'Use 50 characters or fewer';
-  if (!values.workspaceName.trim()) errors.workspaceName = 'Enter a business or project name';
-  if (!/^\S+@\S+\.\S+$/.test(values.email.trim())) errors.email = 'Enter a valid email';
-  if (values.password.trim().length < 8) errors.password = 'Use at least 8 characters';
+  for (const { path, message } of registerSchema.safeParse(values).error?.issues ?? []) {
+    errors[path[0] as keyof RegisterInput] ??= message;
+  }
   return errors;
 }
 
@@ -43,7 +36,7 @@ export default function Register() {
   const submit = () => {
     setSubmitted(true);
     if (Object.keys(validate(values)).length === 0) {
-      mutation.mutate({ ...values, email: values.email.trim() });
+      mutation.mutate(values);
     }
   };
 
