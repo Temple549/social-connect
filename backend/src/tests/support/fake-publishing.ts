@@ -14,6 +14,8 @@ export class FakePublishing {
   instagramPosts: SentPost[] = [];
   containers = new Map<string, { status: string; text: string }>();
   calls: string[] = [];
+  /** The image addresses each platform was asked to fetch. */
+  images = { facebook: [] as string[], instagram: [] as string[] };
   newContainerStatus = 'FINISHED';
   /**
    * Replaces the reply to a request that would make a post public.
@@ -63,7 +65,7 @@ export class FakePublishing {
 
   reset(): void {
     Object.assign(this, {
-      facebookPosts: [], instagramPosts: [], containers: new Map(), calls: [],
+      facebookPosts: [], instagramPosts: [], containers: new Map(), calls: [], images: { facebook: [], instagram: [] },
       newContainerStatus: 'FINISHED', submitReplies: [], feedUnavailable: false,
       permalink: 'https://www.instagram.com/p/AbC123/',
     });
@@ -85,9 +87,11 @@ export class FakePublishing {
       return this.submit(this.facebookPosts, fields.get('message')!, (id) => ({ id }));
     }
     if (path.endsWith('/photos')) {
+      this.images.facebook.push(fields.get('url')!);
       return this.submit(this.facebookPosts, fields.get('caption')!, (id) => ({ id: `photo_of_${id}`, post_id: id }));
     }
     if (path.endsWith('/media')) {
+      this.images.instagram.push(fields.get('image_url')!);
       const id = `container_${this.nextId++}`;
       this.containers.set(id, { status: this.newContainerStatus, text: fields.get('caption')! });
       return this.json({ id });

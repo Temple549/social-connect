@@ -1,5 +1,13 @@
 import mongoose, {Schema, Types} from "mongoose";
 
+export interface IInstagramCopy {
+    url: string;
+    publicId: string;
+    width: number;
+    height: number;
+    size: number;
+}
+
 export interface IMedia {
     workspace: Types.ObjectId;
     content: Types.ObjectId;
@@ -13,6 +21,8 @@ export interface IMedia {
     /** As people see the image, with any rotation applied. Absent if unknown. */
     width?: number;
     height?: number;
+    /** A JPEG copy that fits Instagram. Facebook uses the original. */
+    instagram?: IInstagramCopy;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -63,6 +73,18 @@ const mediaSchema = new Schema<IMedia>({
     },
     height: {
         type: Number,
+    },
+    instagram: {
+        type: new Schema<IInstagramCopy>(
+            {
+                url: { type: String, required: true },
+                publicId: { type: String, required: true },
+                width: { type: Number, required: true },
+                height: { type: Number, required: true },
+                size: { type: Number, required: true },
+            },
+            { _id: false }
+        ),
     },
 }, { timestamps: true });
 

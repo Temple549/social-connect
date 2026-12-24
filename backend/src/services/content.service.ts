@@ -13,6 +13,7 @@ import { ensurePublicationJob, removePublicationJob } from '../queues/scheduled-
 import { enforceWorkspaceRateLimit, recordJobCreation } from '../queues/workspace-rate-limiter';
 import { deleteMediaAsset } from './cloudinary.service';
 import { PublicationService, StoredPublication } from './PublicationService';
+import { filesOf } from './media.service';
 import { toCheckedPost } from './publishing/provider';
 import { assertEditable, contentStatusFrom } from './publishing/state';
 import { within } from '../utils/within';
@@ -333,7 +334,7 @@ const DELETION_OBSTACLES: Partial<Record<PublicationStatus, string>> = {
 export async function deleteContent(contentId: string, workspaceId: string): Promise<void> {
   const workspace = new Types.ObjectId(workspaceId);
   let publications: StoredPublication[] = [];
-  let media: Array<Pick<IMedia, 'publicId' | 'type'>> = [];
+  let files: ReturnType<typeof filesOf> = [];
 
   await mongoose.connection.transaction(async (session) => {
     const content = await Content.findOne({ _id: contentId, workspace }).session(session);
@@ -346,7 +347,7 @@ export async function deleteContent(contentId: string, workspaceId: string): Pro
       const obstacle = DELETION_OBSTACLES[status];
       if (obstacle) throw new ConflictError(obstacle);
     }
-    media = await Media.find(filter).session(session).select('publicId type').lean();
+    files = (await Media.find(filter).session(session).lean<IMedia[]>()).flatMap(filesOf);
 
     // If a worker claims one of these first, MongoDB aborts and repeats this transaction.
     await Publication.deleteMany(filter, { session });
@@ -360,7 +361,7 @@ export async function deleteContent(contentId: string, workspaceId: string): Pro
 
   // The post is gone. What is left outside MongoDB is cleaned up as well as possible.
   const cleanUps = await Promise.allSettled([
-    ...media.map((item) => deleteMediaAsset(item.publicId, item.type)),
+    ...files.map(({ publicId, type }) => deleteMediaAsset(publicId, type)),
     ...publications.map((publication) =>
       within(publishingConfig.queueTimeoutMs, removePublicationJob(publication), 'Redis')
     ),
@@ -370,7 +371,7 @@ export async function deleteContent(contentId: string, workspaceId: string): Pro
       log.error('Something was left behind after deleting a post', {
         contentId,
         workspaceId,
-        mediaPublicId: media[index]?.publicId,
+        mediaPublicId: files[index]?.publicId,
         error: result.reason instanceof Error ? result.reason.message : 'Unknown error',
       });
     }

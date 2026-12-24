@@ -5,6 +5,8 @@ import {
 	createMediaController,
 	deleteMediaController,
 	getMediaController,
+	removeInstagramCopyController,
+	saveInstagramCopyController,
 } from '../controllers/media.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { uploadRateLimiter } from '../middleware/rate-limit.middleware';
@@ -35,6 +37,23 @@ mediaRouter.post(
   uploadRateLimiter,
   uploadSingleMedia,
   createMediaController
+);
+
+mediaRouter.put(
+  '/:contentId/media/:mediaId/instagram',
+  authenticate,
+  requireWorkspace,
+  validateRequest(endpoints.saveInstagramCopy),
+  uploadRateLimiter,
+  uploadSingleMedia,
+  saveInstagramCopyController
+);
+mediaRouter.delete(
+  '/:contentId/media/:mediaId/instagram',
+  authenticate,
+  requireWorkspace,
+  validateRequest(endpoints.removeInstagramCopy),
+  removeInstagramCopyController
 );
 
 export default mediaRouter;

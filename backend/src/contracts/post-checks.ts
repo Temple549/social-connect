@@ -40,19 +40,26 @@ export interface CheckedPost {
     /** As people see the image, with any rotation applied. Null if unknown. */
     width: number | null;
     height: number | null;
+    /** The JPEG copy made for Instagram, if there is one. */
+    instagram?: { size: number; width: number; height: number } | null;
   }>;
 }
 
 const MB = 1024 * 1024;
 
-const INSTAGRAM = {
+/** Formats an Instagram copy can be made of. A GIF would lose its animation. */
+export const canHaveInstagramCopy = ({ type, mimeType }: Pick<CheckedPost['media'][number], 'type' | 'mimeType'>): boolean =>
+  type === 'image' && (mimeType === 'image/jpeg' || mimeType === 'image/png');
+
+export const INSTAGRAM = {
   maxBytes: 8 * MB,
   minRatio: 4 / 5,
   maxRatio: 1.91,
   /** Common sizes are rounded: 1200 × 628 is sold as 1.91:1 but is 1.9108. */
   ratioTolerance: 0.01,
-  /** Narrower images are enlarged by Instagram. */
+  /** Narrower images are enlarged by Instagram, wider ones reduced. */
   minWidth: 320,
+  maxWidth: 1440,
   maxHashtags: 30,
   maxMentions: 20,
 };
@@ -66,7 +73,7 @@ const FORMATS: Record<Platform, { types: readonly string[]; advice: string }> = 
   },
   instagram: {
     types: ['image/jpeg'],
-    advice: 'Instagram accepts only JPEG images. Save this one as a JPEG and upload it again.',
+    advice: 'Instagram accepts only JPEG images.',
   },
 };
 const NAMES: Record<Platform, string> = { facebook: 'Facebook', instagram: 'Instagram' };
@@ -102,18 +109,26 @@ export function checkPost(platform: Platform, { caption, media }: CheckedPost): 
     add('stop', 'TOO_MANY_FILES', `${name} posts can have one image here. Remove the others.`);
     return issues;
   }
-  const [file] = media;
-  if (!file) {
+  const [original] = media;
+  if (!original) {
     if (platform === 'instagram') add('stop', 'IMAGE_REQUIRED', 'Instagram needs an image. Add a JPEG.');
     else if (!text) add('stop', 'EMPTY_POST', 'Facebook needs some text or an image.');
     return issues;
   }
-  if (file.type === 'video') {
+  if (original.type === 'video') {
     add('stop', 'VIDEO_NOT_SUPPORTED', `Videos cannot be published to ${name} yet. Use an image.`);
     return issues;
   }
+  const file =
+    platform === 'instagram' && original.instagram
+      ? { ...original.instagram, mimeType: 'image/jpeg' }
+      : original;
+  // Said only where it helps: some images cannot be fitted here
+  const remedy = canHaveInstagramCopy(original)
+    ? 'Use “Fit for Instagram” on the post’s page.'
+    : 'Upload a JPEG instead.';
   if (!FORMATS[platform].types.includes(file.mimeType)) {
-    add('stop', 'FORMAT_NOT_SUPPORTED', FORMATS[platform].advice);
+    add('stop', 'FORMAT_NOT_SUPPORTED', platform === 'instagram' ? `${FORMATS[platform].advice} ${remedy}` : FORMATS[platform].advice);
     return issues;
   }
 
@@ -125,7 +140,7 @@ export function checkPost(platform: Platform, { caption, media }: CheckedPost): 
   }
 
   if (file.size > INSTAGRAM.maxBytes) {
-    add('stop', 'FILE_TOO_LARGE', 'Instagram images can be at most 8 MB. Make this one smaller and upload it again.');
+    add('stop', 'FILE_TOO_LARGE', `Instagram images can be at most 8 MB. ${remedy}`);
   }
   if (!file.width || !file.height) {
     add('warning', 'IMAGE_SIZE_UNKNOWN', 'The shape of this image could not be checked. Instagram may refuse it if it is very tall or wide.');
@@ -138,7 +153,7 @@ export function checkPost(platform: Platform, { caption, media }: CheckedPost): 
     add(
       'stop',
       'SHAPE_NOT_SUPPORTED',
-      `This image (${file.width} × ${file.height}) is too ${tooTall ? 'tall' : 'wide'} for Instagram, which accepts shapes from 4:5 (upright) to 1.91:1 (wide). Crop it and upload it again.`
+      `This image (${file.width} × ${file.height}) is too ${tooTall ? 'tall' : 'wide'} for Instagram, which accepts shapes from 4:5 (upright) to 1.91:1 (wide). ${remedy}`
     );
   } else if (file.width < INSTAGRAM.minWidth) {
     add('warning', 'IMAGE_WILL_BE_ENLARGED', `This image is ${file.width} pixels wide. Instagram enlarges images under ${INSTAGRAM.minWidth}, so it may look blurry.`);

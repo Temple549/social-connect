@@ -69,12 +69,13 @@ export async function accessTokenFor(
 export function toCheckedPost(caption: string | undefined, media: IMedia[]): CheckedPost {
   return {
     caption: caption ?? null,
-    media: media.map(({ type, mimeType, size, width, height }) => ({
+    media: media.map(({ type, mimeType, size, width, height, instagram }) => ({
       type,
       mimeType,
       size,
       width: width ?? null,
       height: height ?? null,
+      instagram,
     })),
   };
 }

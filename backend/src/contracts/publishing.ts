@@ -104,6 +104,14 @@ export const resolvePublicationSchema = z.object({
   }),
 });
 
+/** A JPEG made from the image so that it fits Instagram. The original stays as it is. */
+export const instagramCopySchema = z.object({
+  url: z.string(),
+  width: z.number(),
+  height: z.number(),
+  size: z.number(),
+});
+
 export const mediaSchema = z.object({
   id: idSchema,
   workspace: idSchema,
@@ -118,6 +126,8 @@ export const mediaSchema = z.object({
   /** In pixels, as people see the image; null if unknown. */
   width: z.number().nullable(),
   height: z.number().nullable(),
+  /** Used for Instagram instead of the original, if there is one. */
+  instagram: instagramCopySchema.nullable(),
   createdAt: dateTimeSchema,
   updatedAt: dateTimeSchema,
 });
