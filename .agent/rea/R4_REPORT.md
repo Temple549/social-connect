@@ -2,10 +2,25 @@
 
 - Date: 2026-12-24
 - Branch: `feat/r4-engagement`, on top of `feat/r3-reliable-publishing` (not pushed; `main` untouched)
-- Status: **PASS with Meta simulated. No live check yet. Waiting for owner approval before R5.**
+- Status: **PASS. Facebook comments and insights were read from a real post. Waiting for owner approval before R5.**
 - Specification, metric list and sources: [R4_SPEC.md](R4_SPEC.md)
 
-**Nothing in this milestone was tried against the real Meta.** No reply was sent and no real account was read.
+**Proven live, reading only: comments and insights of one Facebook post.** Replies, Instagram and ads were not tried against the real Meta.
+
+## Live evidence (2026-12-24)
+
+The owner approved a read-only check and connected the real accounts to a temporary copy, which refused everything except reading from Meta. It read the test post from R3.
+
+| Check | Result |
+|---|---|
+| Comment fields accepted | Yes: 1 comment, with author, date and "can reply" |
+| All four Facebook metrics accepted | Yes |
+| Views, viewers, clicks, reactions | 5, 2, 0, 0 |
+| Tokens, codes or signatures in the log | None |
+
+**It found a bug.** Meta returned "viewers" twice: 2 for the lifetime of the post, and 0 for one day. The documentation lists only the lifetime value, and nobody asked for the other. Our code stored the 0 over the 2. Only lifetime values are used now. The test repeats Meta's real answer and failed before the fix. **The fixed code has not been run against the real Meta again.**
+
+The temporary copy, its database and its tokens were removed.
 
 ## Main finding
 
@@ -38,13 +53,14 @@ The new stand-in for Meta refuses unknown metrics, unknown comment fields and un
 
 | Check | Result |
 |---|---|
-| Backend tests, real MongoDB and Redis | 235 of 235 PASS, 21 of them new |
+| Backend tests, real MongoDB and Redis | 236 of 236 PASS, 22 of them new |
 | Frontend tests | 51 of 51 PASS |
 | Types, frontend lint, contract copy | PASS |
-| Clean Node 20 checkout, both apps, with production builds | PASS |
+| Clean Node 20 checkout, both apps, with production builds | PASS, before the fix from the live check |
 | Eight faults planted on purpose | Seven caught at once; the eighth after a missing case was added |
 | Whole app in the browser, Meta simulated | PASS: analytics, a reply, an Instagram-only post, ads, automatic collection |
-| Real comments, insights, ads | **NOT RUN** |
+| Real Facebook comments and insights, reading | **PASS**, one bug found and fixed |
+| Real replies, Instagram, ads | **NOT RUN** |
 | Docker images, GitHub Actions, Playwright | NOT RUN |
 
 Two old test files that imitated the database call by call, and five similar tests in a third, were removed. The new suite covers the same rules with a real database.
@@ -61,9 +77,9 @@ Two old test files that imitated the database call by call, and five similar tes
 
 ## Risks
 
-- Real answers may differ from the documentation, as R2 showed. A read-only live check would settle this without posting anything.
+- Real answers can differ from the documentation, as this check showed. Instagram and ads have not had one.
 - Deploy the backend and frontend together.
 
 ## Recommended next step
 
-A **read-only live check**: connect, then read the comments and insights of the real test post or another recent post. Then R5, Missing V1 features.
+**R5 — Missing V1 features**, one at a time, each with its own specification and approval. Check Instagram live once a post is published there.

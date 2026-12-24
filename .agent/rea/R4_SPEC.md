@@ -41,6 +41,7 @@ Users read and answer comments, and every number shown maps to a field Meta docu
 
 - Facebook returns Page and post insights only for Pages with 100 or more likes. Instagram data can be 48 hours late and missing data is left out.
 - `viewers` was added on 2026-12-14 for all versions; Meta recommends it over `reach`.
+- Only lifetime values are used. Seen live: Facebook adds a daily `post_total_media_view_unique` that was not asked for.
 - If Meta refuses the combined request, each metric is asked for alone, so one retired name cannot hide the others.
 - The two platforms count differently, so their numbers are never added together.
 
