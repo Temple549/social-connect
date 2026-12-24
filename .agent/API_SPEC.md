@@ -35,21 +35,14 @@ final. States, retries and error codes: [PUBLISHING.md](PUBLISHING.md).
 It answers 503 without MongoDB, and 200 with `degraded` without Redis.
 
 ## Comments
-Comments are fetched live on each request and stored as they are read. Replies are
-authorized through the workspace and the parent comment. `postedAt` is the platform's
-time; `authorName` is `null` when Meta does not share it.
+The first page is read from Meta and stored; later pages come from MongoDB. Each comment
+carries its `replies`. `message` is empty for a sticker or photo; `authorName` and
+`postedAt` are `null` when Meta does not share them. A comment missing from a complete
+read is marked deleted. At most 10 pages are read from Meta (1,000 Facebook or 500
+Instagram comments).
 
-Facebook retrieval uses the published Page post's `/comments` edge with a Page
-access token. Current provider requirements include the permissions needed to
-view the parent Page post and, where required for comment IDs, the Page
-`MODERATE` task. The initial implementation retrieves top-level comments only;
-reply synchronization is a later task.
-
-Instagram retrieval uses the published IG Media `/comments` edge with the
-Facebook Login for Business Page access token. Current provider requirements
-include `instagram_basic`, `instagram_manage_comments`, and
-`pages_read_engagement`; the provider returns at most 50 comments per query and
-the initial implementation retrieves top-level comments only.
+Replying answers 502 when Meta did not confirm the reply. It may be public, so clients must
+ask the user to look before trying again.
 
 Replies use provider-specific edges: Facebook posts to
 `/<facebook-comment-id>/comments`, while Instagram posts to
@@ -182,15 +175,10 @@ Only metrics Meta returns are stored; missing ones are left out, never sent as z
 Each reading is a running total for its post, so clients must use the newest reading
 per post and metric rather than adding readings together.
 
-Current provider contract verified 2026-09-22:
-- Facebook uses the Page/Page-post `/insights` edge with explicit metric names.
-	Page data has provider retention and date-window limits, and deprecated
-	metrics must not be requested.
-- Instagram uses `/<IG_MEDIA_ID>/insights` with Facebook Login for Business
-	permissions `instagram_manage_insights` and `pages_read_engagement`.
-	Media metrics include engagement, impressions, and reach where available.
+Metric names, their sources and Meta's limits: [R4_SPEC.md](rea/R4_SPEC.md).
 
 Dashboard analytics route:
+- GET /analytics/summary?platform=facebook|instagram: newest reading of every post, added up per platform
 - GET /analytics/metrics?platform=facebook|instagram&contentId=<content-id>
 
 This route reads only stored Metric snapshots for the authenticated workspace,
@@ -202,4 +190,6 @@ workspace override.
 V1 is read-only. Campaign retrieval and metrics require an explicitly connected
 Meta ad account in the authenticated workspace and the `ads_read` permission.
 
-Campaign requests take our `AdAccount.id`, not Meta's `act_...` ID.
+Campaign requests take our `AdAccount.id`, not Meta's `act_...` ID. `spend` is in
+`currency`; both are `null` when Meta does not report them. An account whose access ended
+answers 409.

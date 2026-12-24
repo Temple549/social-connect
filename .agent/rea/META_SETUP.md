@@ -26,7 +26,7 @@ Steps 1 to 3 were followed on a real app on 2026-12-23.
 3. Under Facebook Login for Business → Settings:
    - Client OAuth Login **on**, Web OAuth Login **on**, Strict Mode **on**.
    - **Valid OAuth Redirect URIs:** in production, the exact `META_OAUTH_REDIRECT_URI`; every character must match. Do **not** add a `http://localhost` address: Meta refuses to save it because it is allowed automatically in Development mode. The validator on that page still calls it invalid, which can be ignored.
-4. Leave **App settings → Advanced → Require App Secret** **off** for now. Connection and publishing calls are signed, but comment, insight and campaign calls are not yet.
+4. Leave **App settings → Advanced → Require App Secret** **off** for now. Every call made with a user or Page token is signed, but turning this on has not been tested.
 5. Optional and recommended by Meta: create a **Configuration** with a *User access token* and the permissions below, then set `META_LOGIN_CONFIG_ID`.
 
 Meta labels "API setup with Facebook login" as legacy and recommends Unified login for new apps. The legacy setup still works and is the one this code uses.

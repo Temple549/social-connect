@@ -82,21 +82,19 @@ Social Connect uses **BullMQ** with **Redis** for reliable background job proces
 **Purpose:** Periodically sync metrics from Facebook/Instagram.
 
 **Job Types:**
-- `sync-facebook-insights`: Fetch Facebook post metrics
-- `sync-instagram-insights`: Fetch Instagram post metrics
-- `sync-ad-campaign-metrics`: Fetch Meta Ads campaign data
+- `sync-insights`: Fetch the metrics of one post on one platform
 
 **Configuration:**
 - Concurrency: 5 workers
 - Rate limit: 30 jobs/minute (respect Meta API limits)
 - Workspace limit: 200 jobs/hour
 - Retry: 3 attempts with 30s exponential backoff
-- Scheduling: First sync after 1 hour, then recurring every 6 hours
+- Scheduling: decided in `engagement-sync.service.ts` from times kept in MongoDB: hourly on the first day, every 6 hours in the first week, daily until day 30
 
 **Flow:**
 1. Triggered automatically after successful publication
 2. Initial sync after 1 hour (allows metrics to accumulate)
-3. Recurring sync every 6 hours
+3. The next read is planned in MongoDB; nothing repeats in Redis
 4. Fetches metrics from Meta API
 5. Stores in MongoDB Metric collection
 
@@ -105,20 +103,19 @@ Social Connect uses **BullMQ** with **Redis** for reliable background job proces
 **Purpose:** Continuously sync comments from published posts.
 
 **Job Types:**
-- `sync-facebook-comments`: Fetch Facebook post comments
-- `sync-instagram-comments`: Fetch Instagram post comments
+- `sync-comments`: Fetch the comments of one post on one platform
 
 **Configuration:**
 - Concurrency: 5 workers
 - Rate limit: 30 jobs/minute
 - Workspace limit: 200 jobs/hour
 - Retry: 3 attempts with 30s exponential backoff
-- Scheduling: First sync after 5 minutes, then recurring every 15 minutes
+- Scheduling: decided in `engagement-sync.service.ts` from times kept in MongoDB: hourly on the first day, every 6 hours in the first week, daily until day 30
 
 **Flow:**
 1. Triggered automatically after successful publication
 2. Initial sync after 5 minutes
-3. Recurring sync every 15 minutes
+3. The next read is planned in MongoDB; nothing repeats in Redis
 4. Fetches comments from Meta API
 5. Stores in MongoDB Comment collection
 

@@ -48,7 +48,7 @@ Every success has a `data` property. Lists that can grow also have `pagination`.
 
 Send `?page=1&limit=20`. The default limit is 20 and the maximum is 100. These endpoints are paginated: content, comments, metrics, campaigns, and the two job lists.
 
-Comments are read live from Meta on each request, so `total` counts only the batch Meta returned: at most 100 for Facebook and 50 for Instagram.
+Opening page 1 of the comments reads them from Meta; other pages come from what was stored. `total` counts top-level comments, without replies.
 
 ## Error Response Format
 

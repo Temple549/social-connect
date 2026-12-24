@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
 - Date: 2026-12-23
-- Status: **R0, R1, R2, R2.2 and R3 complete (2026-12-24). R4 to R6 are NOT approved; each needs owner approval first.**
+- Status: **R0 to R4 complete (2026-12-24), including R2.2. R5 and R6 are NOT approved; each needs owner approval first.**
 - Finding IDs refer to [DISCOVERY_REPORT.md](DISCOVERY_REPORT.md).
 
 ## Principles
@@ -98,6 +98,8 @@ Added by the owner on 2026-12-23. It covered C3, C4, C5, H3, H4, M5 and most of 
 | Correct ad-account ID; ad token expiry | H8, H1 |
 
 **Exit:** each displayed number maps to a documented Meta field.
+
+**Result:** met, with Meta simulated. See [R4_REPORT.md](R4_REPORT.md).
 
 ## R5 — Missing V1 features
 

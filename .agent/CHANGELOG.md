@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-24 - REA R4: Comments, Analytics, Ads
+- Metric names match Meta's documentation. Missing numbers say "Not available".
+- Comments show authors, replies and all pages; comments without text no longer break the list.
+- Comments and insights are collected for 30 days on a schedule kept in MongoDB.
+- Ad spend uses the account's currency; expired access is shown; disconnecting removes the token.
+- Details: rea/R4_REPORT.md
+
 ## 2026-12-24 - REA R3: Reliable Publishing
 - Includes R2.2. An unclear Instagram answer is trusted only at the last check.
 - A scheduled post can be cancelled and returns to draft.

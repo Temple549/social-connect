@@ -176,3 +176,13 @@ their result.
 
 ### Posts that are or may be public cannot be deleted here (2026-12-23, R2.2)
 Deleting only our record would suggest that the real post is gone.
+
+
+### Facebook and Instagram numbers are never added together (2026-12-24, R4)
+Meta defines views, viewers and engagement differently on each platform. Screens show them
+apart, and a number Meta does not report is "Not available", not zero.
+
+### Comments and insights are collected for 30 days (2026-12-24, R4)
+Hourly on the first day, every 6 hours in the first week, then daily. This replaces reading
+comments every 15 minutes for ever, which would exhaust Meta's limits. Opening a post still
+reads it at once.

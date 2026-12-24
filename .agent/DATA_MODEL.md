@@ -81,6 +81,8 @@ Fields:
 - nextAttemptAt
 - platformPostId
 - permalink: Instagram's public link, if known
+- platformAccountId: Meta's ID of the account, so old posts work after reconnecting
+- nextSyncAt: when comments and insights are read next
 - publishedAt
 - error.message
 - error.code
@@ -138,7 +140,7 @@ Fields:
 
 Metric values are normalized numeric snapshots. Raw provider responses and
 credentials are not stored. Unique identity is workspace + publication + metric
-name + measuredAt.
+name + measuredAt, which is rounded down to the hour. Names are listed in `POST_METRICS`.
 
 ## AdCampaign
 Fields:
@@ -149,16 +151,8 @@ Fields:
 Unique compound index:
 workspace + adAccountId + campaignId
 
-## AdCampaignMetric
-Fields:
-- workspace -> Workspace
-- campaign -> AdCampaign
-- adAccountId, campaignId
-- dateStart, dateStop
-- impressions, clicks, spend, reach
-- source
-
-Unique identity is workspace + campaign + dateStart + dateStop. Values are
+Campaign results are read from Meta for the chosen dates and are not stored. AdAccount
+has a `currency` (ISO 4217); its token is removed when it is disconnected. Values are
 read-only normalized snapshots; raw Marketing API payloads and access tokens are
 not stored.
 
