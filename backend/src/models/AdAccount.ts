@@ -5,7 +5,10 @@ export interface IAdAccount {
   platform: 'meta';
   adAccountId: string;
   accountName: string;
-  encryptedAccessToken: string;
+  /** ISO 4217 code of all amounts. */
+  currency?: string;
+  /** Removed when the account is disconnected. */
+  encryptedAccessToken?: string;
   tokenExpiresAt?: Date;
   status: 'connected' | 'disconnected' | 'expired' | 'error';
   createdAt: Date;
@@ -35,9 +38,18 @@ const adAccountSchema = new Schema<IAdAccount>(
       required: [true, 'Account name is required'],
       trim: true,
     },
+    currency: {
+      type: String,
+      trim: true,
+    },
     encryptedAccessToken: {
       type: String,
-      required: [true, 'Encrypted access token is required'],
+      required: [
+        function (this: IAdAccount) {
+          return this.status === 'connected';
+        },
+        'Encrypted access token is required',
+      ],
       select: false,
     },
     tokenExpiresAt: {

@@ -819,6 +819,7 @@ export interface MetaAdAccount {
   id: string;
   name: string;
   accountId: string;
+  currency?: string;
 }
 
 /**
@@ -826,9 +827,14 @@ export interface MetaAdAccount {
  * Requires `ads_read` permission.
  */
 export async function getAdAccounts(userAccessToken: string): Promise<MetaAdAccount[]> {
-  const accounts = await getAllMetaItems<{ id: string; name?: string; account_id?: string }>(
+  const accounts = await getAllMetaItems<{
+    id: string;
+    name?: string;
+    account_id?: string;
+    currency?: string;
+  }>(
     'me/adaccounts',
-    'id,name,account_id',
+    'id,name,account_id,currency',
     userAccessToken
   );
 
@@ -836,12 +842,14 @@ export async function getAdAccounts(userAccessToken: string): Promise<MetaAdAcco
     id: account.id,
     name: account.name ?? 'Unnamed Ad Account',
     accountId: account.account_id ?? account.id,
+    currency: account.currency,
   }));
 }
 
 export interface SelectedAdAccount {
   adAccountId: string;
   accountName: string;
+  currency?: string;
   userAccessToken: string;
   tokenExpiresAt?: Date;
 }
@@ -893,6 +901,7 @@ export async function selectAdAccount(
   return {
     adAccountId: selectedAdAccount.id,
     accountName: selectedAdAccount.name,
+    currency: selectedAdAccount.currency,
     userAccessToken,
     tokenExpiresAt: connection.tokenExpiresAt,
   };
@@ -904,6 +913,7 @@ export interface CreatedAdAccount {
   platform: 'meta';
   adAccountId: string;
   accountName: string;
+  currency?: string;
   tokenExpiresAt?: Date;
   status: 'connected' | 'disconnected' | 'expired' | 'error';
   createdAt: Date;
@@ -935,6 +945,7 @@ export async function createAdAccount(
       {
         $set: {
           accountName: selectedAdAccount.accountName,
+          currency: selectedAdAccount.currency,
           encryptedAccessToken,
           tokenExpiresAt: selectedAdAccount.tokenExpiresAt,
           status: 'connected',
@@ -970,6 +981,7 @@ export async function createAdAccount(
     platform: account.platform,
     adAccountId: account.adAccountId,
     accountName: account.accountName,
+    currency: account.currency,
     tokenExpiresAt: account.tokenExpiresAt,
     status: account.status,
     createdAt: account.createdAt,
@@ -977,36 +989,12 @@ export async function createAdAccount(
   };
 }
 
-/**
- * Get ad account access token for authorized operations.
- * Workspace-scoped.
- */
-export async function getAdAccountAccessToken(
-  adAccountId: string,
-  workspaceId: string
-): Promise<string> {
-  if (!Types.ObjectId.isValid(workspaceId)) {
-    throw createServiceError('Invalid workspace context.', 400);
-  }
-
-  const account = await AdAccount.findOne({
-    _id: adAccountId,
-    workspace: workspaceId,
-    status: 'connected',
-  }).select('+encryptedAccessToken');
-
-  if (!account) {
-    throw createServiceError('Ad account not found or not accessible.', 404);
-  }
-
-  return decryptToken(account.encryptedAccessToken);
-}
-
 export interface AdAccountConnectionStatus {
   id: string;
   platform: 'meta';
   adAccountId: string;
   accountName: string;
+  currency?: string;
   tokenExpiresAt?: Date;
   status: 'connected' | 'disconnected' | 'expired' | 'error';
   createdAt: Date;
@@ -1030,15 +1018,19 @@ export async function getAdAccountConnectionStatuses(
     platform: account.platform,
     adAccountId: account.adAccountId,
     accountName: account.accountName,
+    currency: account.currency,
     tokenExpiresAt: account.tokenExpiresAt,
-    status: account.status,
+    status:
+      account.status === 'connected' && account.tokenExpiresAt && account.tokenExpiresAt.getTime() <= Date.now()
+        ? 'expired'
+        : account.status,
     createdAt: account.createdAt,
     updatedAt: account.updatedAt,
   }));
 }
 
 /**
- * Disconnect an ad account from the workspace.
+ * Disconnect an ad account from the workspace. Its campaigns stay; its token does not.
  */
 export async function disconnectAdAccount(
   adAccountId: string,
@@ -1050,7 +1042,7 @@ export async function disconnectAdAccount(
 
   const result = await AdAccount.updateOne(
     { _id: adAccountId, workspace: workspaceId },
-    { $set: { status: 'disconnected' } }
+    { $set: { status: 'disconnected' }, $unset: { encryptedAccessToken: 1, tokenExpiresAt: 1 } }
   );
 
   if (result.matchedCount === 0) {

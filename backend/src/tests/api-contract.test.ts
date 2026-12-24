@@ -439,7 +439,7 @@ test('comments: list, paginate and reply', async () => {
     init?.method === 'POST'
       ? { body: { id: 'reply-1' } }
       : { body: { data: [
-          { id: 'c1', message: 'First', from: { id: 'u1', name: 'Ada' }, created_time: '2026-12-01T10:00:00+0000', can_reply: true },
+          { id: 'c1', message: 'First', from: { id: 'u1', name: 'Ada' }, created_time: '2026-12-01T10:00:00+0000', can_comment: true },
           { id: 'c2', message: 'Second' },
         ] } };
 
@@ -485,16 +485,16 @@ test('comments: Instagram timestamps, missing publications and provider failures
 test('analytics: content insights and stored metrics', async () => {
   const { token } = owner;
   const { id, publicationId } = await publishedContent();
-  metaReply = () => ({ body: { data: [{ name: 'post_engagements', period: 'lifetime', values: [{ value: 7 }] }] } });
+  metaReply = () => ({ body: { data: [{ name: 'post_media_view', period: 'lifetime', values: [{ value: 7 }] }] } });
   const live = await call('getContentInsights', { token, params: { id }, query: { platform: 'facebook' } });
   assert.equal(live.status, 200);
-  assert.equal(live.body.data[0].name, 'post_engagements');
+  assert.equal(live.body.data[0].name, 'post_media_view');
   assert.equal(live.body.data[0].value, 7);
 
   await Metric.create({
     workspace: owner.workspaceId, content: id, publication: publicationId, socialAccount: facebookId,
-    platform: 'facebook', name: 'post_engagements', value: 3, period: 'lifetime',
-    measuredAt: new Date('2026-12-01T00:00:00Z'), sourceMetric: 'post_engagements',
+    platform: 'facebook', name: 'post_media_view', value: 3, period: 'lifetime',
+    measuredAt: new Date('2026-12-01T00:00:00Z'), sourceMetric: 'post_media_view',
   });
   const stored = await call('listMetrics', { token, query: { contentId: id, limit: '1' } });
   assert.equal(stored.body.pagination.total, 2);

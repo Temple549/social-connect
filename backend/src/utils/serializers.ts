@@ -5,9 +5,11 @@ import type {
   Campaign,
   CampaignInsights,
   Comment,
+  CommentReply,
   Content,
   Media,
   Metric,
+  MetricTotal,
   Publication,
   SocialAccount,
 } from '../contracts';
@@ -15,8 +17,10 @@ import type { IComment } from '../models/Comment';
 import type { IContent } from '../models/Content';
 import type { IMetric } from '../models/Metric';
 import type { IPublication } from '../models/Publication';
-import type { listCampaigns, getCampaignInsights } from '../services/campaign.service';
+import type { CampaignPerformance, StoredCampaign } from '../services/campaign.service';
 import type { MediaResult } from '../services/media.service';
+import type { MetricTotal as SummarizedMetric } from '../services/analytics.service';
+import type { CommentWithReplies } from '../services/comment.service';
 import type { AdAccountConnectionStatus, MetaConnectionStatus } from '../services/meta.service';
 
 type Stored<T> = T & { _id: Types.ObjectId };
@@ -103,6 +107,7 @@ export function toAdAccount(account: AdAccountConnectionStatus): AdAccount {
     platform: account.platform,
     adAccountId: account.adAccountId,
     accountName: account.accountName,
+    currency: account.currency ?? null,
     status: account.status,
     tokenExpiresAt: date(account.tokenExpiresAt),
     createdAt: account.createdAt.toISOString(),
@@ -110,7 +115,11 @@ export function toAdAccount(account: AdAccountConnectionStatus): AdAccount {
   };
 }
 
-export function toComment(document: IComment): Comment {
+export function toComment(comment: CommentWithReplies): Comment {
+  return { ...toCommentReply(comment), replies: comment.replies.map(toCommentReply) };
+}
+
+export function toCommentReply(document: IComment): CommentReply {
   const comment = document as Stored<IComment>;
   return {
     id: comment._id.toString(),
@@ -145,11 +154,13 @@ export function toMetric(document: IMetric): Metric {
   };
 }
 
-export function toCampaign(
-  campaign: Awaited<ReturnType<typeof listCampaigns>>['items'][number]
-): Campaign {
+export function toMetricTotal(total: SummarizedMetric): MetricTotal {
+  return { ...total, measuredAt: total.measuredAt.toISOString() };
+}
+
+export function toCampaign(campaign: StoredCampaign): Campaign {
   return {
-    id: campaign.id,
+    id: campaign._id.toString(),
     campaignId: campaign.campaignId,
     name: campaign.name,
     status: campaign.status,
@@ -160,9 +171,7 @@ export function toCampaign(
   };
 }
 
-export function toCampaignInsights(
-  insights: Awaited<ReturnType<typeof getCampaignInsights>>
-): CampaignInsights {
+export function toCampaignInsights(insights: CampaignPerformance): CampaignInsights {
   return {
     campaignId: insights.campaignId,
     dateStart: insights.dateStart.toISOString(),
@@ -170,6 +179,7 @@ export function toCampaignInsights(
     impressions: insights.impressions ?? null,
     clicks: insights.clicks ?? null,
     spend: insights.spend ?? null,
+    currency: insights.currency ?? null,
     reach: insights.reach ?? null,
   };
 }

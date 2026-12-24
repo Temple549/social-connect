@@ -1,6 +1,8 @@
-import env from '../config/env';
 import { publishingConfig } from '../config/publishing';
 import { SocialAccount } from '../models/SocialAccount';
+import type { ProviderComment, ProviderComments } from './comment.service';
+import { MAX_COMMENT_PAGES, parseProviderDate, replyId } from './provider-comments';
+import { listIn, metaRequest, readMetaList } from './meta-request';
 import { graphRequest } from './publishing/graph-request';
 import {
   accessTokenFor,
@@ -15,23 +17,11 @@ import {
 } from './publishing/provider';
 import { PublishError, unclearOutcome } from './publishing/publish-error';
 
-const FACEBOOK_GRAPH_HOST = 'https://graph.facebook.com';
 /** Meta asks for few checks. If the image is not ready by then, a later attempt continues. */
 const CONTAINER_CHECKS = 2;
 
 export interface InstagramPublishResult {
   platformPostId: string;
-}
-
-export interface InstagramCommentResult {
-  id: string;
-  text: string;
-  from?: { id?: string; username?: string };
-  timestamp?: string;
-}
-
-function providerError(message: string, status = 502): Error & { status: number } {
-  return Object.assign(new Error(message), { status });
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -46,77 +36,53 @@ async function containerStatus(containerId: string, accessToken: string): Promis
   return typeof body.status_code === 'string' ? body.status_code : '';
 }
 
-export async function getInstagramComments(input: {
-  platformMediaId: string;
-  accessToken: string;
-}): Promise<InstagramCommentResult[]> {
-  const response = await fetch(
-    `${FACEBOOK_GRAPH_HOST}/${env.META_API_VERSION}/${input.platformMediaId}/comments?limit=50`,
-    { headers: { Authorization: `Bearer ${input.accessToken}` } }
-  );
-  const body = await response.text();
-  let parsed: unknown;
+const COMMENT_FIELDS = 'id,text,timestamp,username,from';
+/** Meta returns at most 50 comments per request. */
+const COMMENTS_PER_PAGE = 50;
 
-  try {
-    parsed = JSON.parse(body);
-  } catch {
-    throw providerError('Instagram returned an invalid comments response.');
-  }
-
-  if (!response.ok) {
-    throw providerError(
-      'Instagram comment retrieval failed.',
-      response.status >= 400 && response.status < 500 ? 400 : 502
-    );
-  }
-
-  if (typeof parsed !== 'object' || parsed === null || !Array.isArray((parsed as { data?: unknown }).data)) {
-    throw providerError('Instagram returned an invalid comments response.');
-  }
-
-  return (parsed as { data: unknown[] }).data.filter((comment): comment is InstagramCommentResult => {
-    if (typeof comment !== 'object' || comment === null) {
-      return false;
-    }
-
-    const candidate = comment as { id?: unknown; text?: unknown };
-    return typeof candidate.id === 'string' && typeof candidate.text === 'string';
-  });
+function toProviderComment(item: Record<string, unknown>, isReply: boolean): ProviderComment[] {
+  if (typeof item.id !== 'string') return [];
+  const from = item.from as { id?: unknown; username?: unknown } | undefined;
+  const authorName = item.username ?? from?.username;
+  return [
+    {
+      id: item.id,
+      message: typeof item.text === 'string' ? item.text : '',
+      authorId: typeof from?.id === 'string' ? from.id : undefined,
+      authorName: typeof authorName === 'string' ? authorName : undefined,
+      postedAt: parseProviderDate(item.timestamp),
+      // Instagram refuses replies to hidden comments and adds replies to replies to the parent.
+      canReply: !isReply && item.hidden !== true,
+      replies: isReply ? [] : listIn(item.replies).items.flatMap((reply) => toProviderComment(reply, true)),
+    },
+  ];
 }
 
-export async function replyToInstagramComment(input: {
-  platformCommentId: string;
-  message: string;
-  accessToken: string;
-}): Promise<{ platformCommentId: string }> {
-  const response = await fetch(
-    `${FACEBOOK_GRAPH_HOST}/${env.META_API_VERSION}/${input.platformCommentId}/replies`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${input.accessToken}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: new URLSearchParams({ message: input.message }),
-    }
+/** Top-level comments, newest first, each with its replies. */
+export async function fetchInstagramComments(mediaId: string, accessToken: string): Promise<ProviderComments> {
+  const { items, complete } = await readMetaList({
+    path: `/${mediaId}/comments`,
+    query: {
+      fields: `${COMMENT_FIELDS},hidden,replies.limit(${COMMENTS_PER_PAGE}){${COMMENT_FIELDS}}`,
+      limit: String(COMMENTS_PER_PAGE),
+    },
+    accessToken,
+    maxPages: MAX_COMMENT_PAGES,
+  });
+  return {
+    comments: items.flatMap((item) => toProviderComment(item, false)),
+    complete: complete && !items.some((item) => listIn(item.replies).after),
+  };
+}
+
+export async function replyToInstagramComment(
+  commentId: string,
+  message: string,
+  accessToken: string
+): Promise<string> {
+  return replyId(
+    await metaRequest({ method: 'POST', path: `/${commentId}/replies`, fields: { message }, accessToken })
   );
-  const body = await response.text();
-  let parsed: unknown;
-
-  try {
-    parsed = JSON.parse(body);
-  } catch {
-    throw providerError('Instagram returned an invalid reply response.');
-  }
-
-  if (!response.ok || typeof parsed !== 'object' || parsed === null || typeof (parsed as { id?: unknown }).id !== 'string') {
-    throw providerError(
-      'Instagram comment reply failed.',
-      response.status >= 400 && response.status < 500 ? 400 : 502
-    );
-  }
-
-  return { platformCommentId: (parsed as { id: string }).id };
 }
 
 export async function publishInstagramContent(

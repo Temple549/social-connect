@@ -73,11 +73,12 @@ export const endpoints = {
 
   // Comments
   listComments: { method: 'GET', path: '/content/:id/comments', tag: 'Comments', summary: 'Fetch the latest comments from the platform', access: 'workspace', status: 200, params: contentParams, query: comments.listCommentsQuerySchema, response: pageOf(comments.commentSchema) },
-  replyToComment: { method: 'POST', path: '/content/:id/comments/:commentId/replies', tag: 'Comments', summary: 'Reply publicly to a comment', access: 'workspace', status: 201, params: z.object({ id: idSchema, commentId: idSchema }), body: comments.replyToCommentSchema, response: dataOf(comments.commentSchema) },
+  replyToComment: { method: 'POST', path: '/content/:id/comments/:commentId/replies', tag: 'Comments', summary: 'Reply publicly to a comment', access: 'workspace', status: 201, params: z.object({ id: idSchema, commentId: idSchema }), body: comments.replyToCommentSchema, response: dataOf(comments.commentReplySchema) },
 
   // Analytics
   getContentInsights: { method: 'GET', path: '/content/:id/insights', tag: 'Analytics', summary: 'Fetch current metrics for published content', access: 'workspace', status: 200, params: contentParams, query: analytics.contentInsightsQuerySchema, response: dataOf(z.array(analytics.metricSchema)) },
   listMetrics: { method: 'GET', path: '/analytics/metrics', tag: 'Analytics', summary: 'List stored metric readings, newest first', access: 'workspace', status: 200, query: analytics.listMetricsQuerySchema, response: pageOf(analytics.metricSchema) },
+  getMetricsSummary: { method: 'GET', path: '/analytics/summary', tag: 'Analytics', summary: 'Total of each metric per platform', access: 'workspace', status: 200, query: analytics.metricsSummaryQuerySchema, response: dataOf(z.array(analytics.metricTotalSchema)) },
   syncCampaigns: { method: 'POST', path: '/campaigns/sync', tag: 'Analytics', summary: 'Import campaigns from an ad account', access: 'workspace', status: 200, body: analytics.syncCampaignsSchema, response: dataOf(analytics.syncCampaignsResultSchema) },
   listCampaigns: { method: 'GET', path: '/campaigns', tag: 'Analytics', summary: 'List imported campaigns', access: 'workspace', status: 200, query: analytics.listCampaignsQuerySchema, response: pageOf(analytics.campaignSchema) },
   getCampaignInsights: { method: 'GET', path: '/campaigns/:id/insights', tag: 'Analytics', summary: 'Fetch campaign performance for a date range', access: 'workspace', status: 200, params: z.object({ id: idSchema }), query: analytics.campaignInsightsQuerySchema, response: dataOf(analytics.campaignInsightsSchema) },

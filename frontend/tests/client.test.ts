@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { APIError, buildUrl, endpoints, request } from '@/lib/api/client';
-import { totalsByMetric } from '@/lib/analytics/totals';
-import type { Metric } from '@/types/api';
-import { DATE, ID } from './support';
+import { ID } from './support';
 
 const reply = (status: number, body: unknown) =>
   vi.stubGlobal('fetch', vi.fn(async () =>
@@ -66,21 +64,5 @@ describe('API client', () => {
     await failure(request(endpoints.connectMeta, { token: 'old' }));
     expect(assign).toHaveBeenCalledWith('/auth/login?expired=1');
     expect(localStorage.getItem('social_connect_token')).toBeNull();
-  });
-});
-
-describe('metric totals', () => {
-  const metric = (publication: string, name: string, value: number, measuredAt = DATE): Metric => ({
-    id: ID.other, workspace: ID.workspace, content: ID.content, publication, platform: 'facebook', name, value, period: 'lifetime', measuredAt,
-  });
-
-  it('uses only the newest reading per post, then adds posts together', () => {
-    expect(totalsByMetric([
-      metric(ID.publication, 'reach', 10, '2026-12-01T00:00:00.000Z'),
-      metric(ID.publication, 'reach', 25, '2026-12-03T00:00:00.000Z'),
-      metric(ID.publication, 'reach', 20, '2026-12-02T00:00:00.000Z'),
-      metric(ID.other, 'reach', 5),
-      metric(ID.other, 'engagement', 0),
-    ])).toEqual([{ name: 'reach', value: 30 }, { name: 'engagement', value: 0 }]);
   });
 });

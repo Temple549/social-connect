@@ -15,14 +15,9 @@ export const JOB_NAMES = {
   // Scheduled publishing jobs
   PUBLISH_PUBLICATION: 'publish-publication',
 
-  // Analytics sync jobs
-  SYNC_FACEBOOK_INSIGHTS: 'sync-facebook-insights',
-  SYNC_INSTAGRAM_INSIGHTS: 'sync-instagram-insights',
-  SYNC_AD_CAMPAIGN_METRICS: 'sync-ad-campaign-metrics',
-
-  // Comment sync jobs
-  SYNC_FACEBOOK_COMMENTS: 'sync-facebook-comments',
-  SYNC_INSTAGRAM_COMMENTS: 'sync-instagram-comments',
+  // Reads for published posts
+  SYNC_INSIGHTS: 'sync-insights',
+  SYNC_COMMENTS: 'sync-comments',
 
   // Dead letter queue
   FAILED_JOB: 'failed-job',

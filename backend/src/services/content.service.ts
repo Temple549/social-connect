@@ -190,6 +190,7 @@ export async function scheduleContent(
             workspace,
             content: found._id,
             socialAccount: target.socialAccountId,
+            platformAccountId: accounts.find(({ _id }) => _id.equals(target.socialAccountId))!.platformAccountId,
             platform: target.platform,
             dueAt,
             immediate,

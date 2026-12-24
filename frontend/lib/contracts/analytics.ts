@@ -1,9 +1,31 @@
 // GENERATED from backend/src/contracts by `npm run contracts:sync`. Do not edit here.
 
 import { z } from 'zod';
-import { dateTimeSchema, idSchema, paginationQuerySchema, platformSchema } from './common';
+import { dateTimeSchema, idSchema, paginationQuerySchema, platformSchema, type Platform } from './common';
 
 export const MAX_INSIGHTS_RANGE_DAYS = 90;
+
+/**
+ * Every post metric the app reads and shows. `name` is Meta's own name; checked against
+ * Meta's documentation on 2026-12-24. See .agent/rea/R4_SPEC.md before changing it.
+ */
+export const POST_METRICS = {
+  facebook: [
+    { name: 'post_media_view', label: 'Views' },
+    { name: 'post_total_media_view_unique', label: 'Viewers' },
+    { name: 'post_clicks', label: 'Clicks' },
+    { name: 'post_reactions_by_type_total', label: 'Reactions' },
+  ],
+  instagram: [
+    { name: 'views', label: 'Views' },
+    { name: 'viewers', label: 'Viewers' },
+    { name: 'likes', label: 'Likes' },
+    { name: 'comments', label: 'Comments' },
+    { name: 'shares', label: 'Shares' },
+    { name: 'saved', label: 'Saves' },
+    { name: 'total_interactions', label: 'Interactions' },
+  ],
+} as const satisfies Record<Platform, ReadonlyArray<{ name: string; label: string }>>;
 
 /** One reading of one metric. Later readings of the same metric replace, not add to, earlier ones. */
 export const metricSchema = z.object({
@@ -24,6 +46,19 @@ export const listMetricsQuerySchema = paginationQuerySchema.extend({
   platform: platformSchema.optional(),
   contentId: idSchema.optional(),
 });
+
+/** The newest reading of every post added up. Platforms count differently, so they stay apart. */
+export const metricTotalSchema = z.object({
+  platform: platformSchema,
+  name: z.string(),
+  value: z.number(),
+  /** How many posts have a reading. */
+  posts: z.number().int(),
+  measuredAt: dateTimeSchema,
+});
+export type MetricTotal = z.infer<typeof metricTotalSchema>;
+
+export const metricsSummaryQuerySchema = z.object({ platform: platformSchema.optional() });
 
 export const contentInsightsQuerySchema = z.object({ platform: platformSchema });
 
@@ -83,7 +118,10 @@ export const campaignInsightsSchema = z.object({
   dateStop: dateTimeSchema,
   impressions: z.number().nullable(),
   clicks: z.number().nullable(),
+  /** In the ad account's currency. */
   spend: z.number().nullable(),
+  /** ISO 4217 code; null if Meta did not report it. */
+  currency: z.string().nullable(),
   reach: z.number().nullable(),
 });
 export type CampaignInsights = z.infer<typeof campaignInsightsSchema>;

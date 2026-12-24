@@ -7,7 +7,7 @@ import { PublishStage, unclearOutcome, PublishError } from './publish-error';
 
 const GRAPH_HOST = 'https://graph.facebook.com';
 
-/** Call the Graph API for publishing. Every failure is thrown as a PublishError. */
+/** Call the Graph API. Every failure is thrown as a PublishError. */
 export async function graphRequest(input: {
   stage: PublishStage;
   method: 'GET' | 'POST';
@@ -46,7 +46,7 @@ export async function graphRequest(input: {
   if (!response.ok) {
     const failure = classifyMetaResponse(stage, response.status, body, response.headers ?? undefined);
     // Meta's own text can hold account details, so only codes are logged.
-    log.warn('Meta publishing request failed', { stage, result: failure.code, ...failure.details });
+    log.warn('Meta request failed', { stage, result: failure.code, ...failure.details });
     throw failure;
   }
   if (typeof body !== 'object' || body === null) {

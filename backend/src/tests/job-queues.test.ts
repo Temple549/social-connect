@@ -8,11 +8,11 @@ import {
   healthCheck,
 } from '../queues/queue-factory';
 import {
-  scheduleFacebookInsightsSync,
+  scheduleInsightsSync,
   initAnalyticsSyncQueue,
 } from '../queues/analytics-sync.queue';
 import {
-  scheduleFacebookCommentsSync,
+  scheduleCommentsSync,
   initCommentSyncQueue,
 } from '../queues/comment-sync.queue';
 import {
@@ -82,10 +82,10 @@ describe('Job Queue System', () => {
   test('should schedule analytics sync', async () => {
     initAnalyticsSyncQueue();
 
-    const jobId = await scheduleFacebookInsightsSync({
+    const jobId = await scheduleInsightsSync({
+      platform: 'facebook',
       contentId: new Types.ObjectId().toString(),
       workspaceId: new Types.ObjectId().toString(),
-      delay: 1000,
     });
 
     assert.ok(jobId, 'Job ID should be returned');
@@ -94,10 +94,10 @@ describe('Job Queue System', () => {
   test('should schedule comment sync', async () => {
     initCommentSyncQueue();
 
-    const jobId = await scheduleFacebookCommentsSync({
+    const jobId = await scheduleCommentsSync({
+      platform: 'facebook',
       contentId: new Types.ObjectId().toString(),
       workspaceId: new Types.ObjectId().toString(),
-      delay: 1000,
     });
 
     assert.ok(jobId, 'Job ID should be returned');

@@ -3,9 +3,6 @@ import { log } from '../config/logger';
 import { publishingConfig } from '../config/publishing';
 import { Publication } from '../models/Publication';
 import { SocialAccount } from '../models/SocialAccount';
-import { scheduleFacebookInsightsSync, scheduleInstagramInsightsSync } from '../queues/analytics-sync.queue';
-import { scheduleCommentsForNewPublication } from '../queues/comment-sync.queue';
-import { within } from '../utils/within';
 import { publishFacebookContent, reconcileFacebookPublication } from './facebook.service';
 import { getInstagramPermalink, publishInstagramContent, reconcileInstagramPublication } from './instagram.service';
 import { ClaimedPublication, PublicationService, StoredPublication } from './PublicationService';
@@ -27,8 +24,6 @@ export interface PublicationReference {
   workspaceId: Types.ObjectId;
   operationId: string;
 }
-
-const FIRST_ANALYTICS_DELAY_MS = 60 * 60_000;
 
 class LeaseLostError extends Error {}
 
@@ -92,26 +87,6 @@ async function saveLink(claim: ClaimedPublication): Promise<void> {
       ...describe(claim),
       error: error instanceof Error ? error.message : 'Unknown error',
     });
-  }
-}
-
-/** Follow-up work. The post is already public, so a failure here must not change its status. */
-async function scheduleFollowUps(claim: ClaimedPublication): Promise<void> {
-  const target = { contentId: claim.content.toString(), workspaceId: claim.workspace.toString() };
-  const scheduleInsights =
-    claim.platform === 'facebook' ? scheduleFacebookInsightsSync : scheduleInstagramInsightsSync;
-  const { queueTimeoutMs } = publishingConfig;
-  const results = await Promise.allSettled([
-    within(queueTimeoutMs, scheduleCommentsForNewPublication({ ...target, platform: claim.platform }), 'Redis'),
-    within(queueTimeoutMs, scheduleInsights({ ...target, delay: FIRST_ANALYTICS_DELAY_MS }), 'Redis'),
-  ]);
-  for (const result of results) {
-    if (result.status === 'rejected') {
-      log.warn('Could not schedule follow-up work for a published post', {
-        ...describe(claim),
-        error: result.reason instanceof Error ? result.reason.message : 'Unknown error',
-      });
-    }
   }
 }
 
@@ -231,7 +206,7 @@ export async function runPublication(reference: PublicationReference): Promise<R
     }
 
     await PublicationService.syncContentStatus(claim.content, claim.workspace);
-    if (result === 'published') await Promise.all([scheduleFollowUps(claim), saveLink(claim)]);
+    if (result === 'published') await saveLink(claim);
     log.info('Publishing attempt finished', { ...describe(claim), result });
     return result;
   } finally {
@@ -306,7 +281,7 @@ export async function reconcilePublication(publicationId: Types.ObjectId): Promi
     }
 
     await PublicationService.syncContentStatus(claim.content, claim.workspace);
-    if (result === 'published') await Promise.all([scheduleFollowUps(claim), saveLink(claim)]);
+    if (result === 'published') await saveLink(claim);
     log.info('Publishing outcome checked', { ...describe(claim), result });
     return result;
   } finally {

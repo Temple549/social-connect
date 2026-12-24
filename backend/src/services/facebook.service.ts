@@ -1,5 +1,7 @@
-import env from '../config/env';
 import { SocialAccount } from '../models/SocialAccount';
+import type { ProviderComment, ProviderComments } from './comment.service';
+import { MAX_COMMENT_PAGES, parseProviderDate, replyId } from './provider-comments';
+import { listIn, metaRequest, readMetaList } from './meta-request';
 import { graphRequest } from './publishing/graph-request';
 import {
   accessTokenFor,
@@ -14,22 +16,8 @@ import {
 } from './publishing/provider';
 import { PublishError, unclearOutcome } from './publishing/publish-error';
 
-const FACEBOOK_GRAPH_HOST = 'https://graph.facebook.com';
-
 export interface FacebookPublishResult {
   platformPostId: string;
-}
-
-export interface FacebookCommentResult {
-  id: string;
-  message: string;
-  from?: { id?: string; name?: string };
-  created_time?: string;
-  can_reply?: boolean;
-}
-
-function providerError(message: string, status = 502): Error & { status: number } {
-  return Object.assign(new Error(message), { status });
 }
 
 export async function publishFacebookContent(
@@ -91,83 +79,51 @@ export async function reconcileFacebookPublication(input: ReconcileInput): Promi
   return platformPostId ? { outcome: 'published', platformPostId } : { outcome: 'unknown' };
 }
 
-export async function getFacebookComments(input: {
-  platformPostId: string;
-  accessToken: string;
-  limit?: number;
-}): Promise<FacebookCommentResult[]> {
-  const limit = input.limit ?? 100;
-  const url = new URL(`${FACEBOOK_GRAPH_HOST}/${env.META_API_VERSION}/${input.platformPostId}/comments`);
-  url.search = new URLSearchParams({
-    fields: 'id,message,from,created_time,can_reply',
-    filter: 'toplevel',
-    limit: String(limit),
-  }).toString();
+const COMMENT_FIELDS = 'id,message,from,created_time,can_comment';
+const COMMENTS_PER_PAGE = 100;
+const REPLIES_PER_COMMENT = 50;
 
-  const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${input.accessToken}` },
-  });
-  const body = await response.text();
-  let parsed: unknown;
-
-  try {
-    parsed = JSON.parse(body);
-  } catch {
-    throw providerError('Facebook returned an invalid comments response.');
-  }
-
-  if (!response.ok) {
-    throw providerError(
-      'Facebook comment retrieval failed.',
-      response.status >= 400 && response.status < 500 ? 400 : 502
-    );
-  }
-
-  if (typeof parsed !== 'object' || parsed === null || !Array.isArray((parsed as { data?: unknown }).data)) {
-    throw providerError('Facebook returned an invalid comments response.');
-  }
-
-  return (parsed as { data: unknown[] }).data.filter((comment): comment is FacebookCommentResult => {
-    if (typeof comment !== 'object' || comment === null) {
-      return false;
-    }
-
-    const candidate = comment as { id?: unknown; message?: unknown };
-    return typeof candidate.id === 'string' && typeof candidate.message === 'string';
-  });
+function toProviderComment(item: Record<string, unknown>, isReply: boolean): ProviderComment[] {
+  if (typeof item.id !== 'string') return [];
+  const from = item.from as { id?: unknown; name?: unknown } | undefined;
+  return [
+    {
+      id: item.id,
+      message: typeof item.message === 'string' ? item.message : '',
+      authorId: typeof from?.id === 'string' ? from.id : undefined,
+      authorName: typeof from?.name === 'string' ? from.name : undefined,
+      postedAt: parseProviderDate(item.created_time),
+      canReply: !isReply && item.can_comment === true,
+      replies: isReply ? [] : listIn(item.comments).items.flatMap((reply) => toProviderComment(reply, true)),
+    },
+  ];
 }
 
-export async function replyToFacebookComment(input: {
-  platformCommentId: string;
-  message: string;
-  accessToken: string;
-}): Promise<{ platformCommentId: string }> {
-  const response = await fetch(
-    `${FACEBOOK_GRAPH_HOST}/${env.META_API_VERSION}/${input.platformCommentId}/comments`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${input.accessToken}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: new URLSearchParams({ message: input.message }),
-    }
+/** Top-level comments, newest first, each with its replies. */
+export async function fetchFacebookComments(postId: string, accessToken: string): Promise<ProviderComments> {
+  const { items, complete } = await readMetaList({
+    path: `/${postId}/comments`,
+    query: {
+      fields: `${COMMENT_FIELDS},comments.limit(${REPLIES_PER_COMMENT}){${COMMENT_FIELDS}}`,
+      filter: 'toplevel',
+      order: 'reverse_chronological',
+      limit: String(COMMENTS_PER_PAGE),
+    },
+    accessToken,
+    maxPages: MAX_COMMENT_PAGES,
+  });
+  return {
+    comments: items.flatMap((item) => toProviderComment(item, false)),
+    complete: complete && !items.some((item) => listIn(item.comments).after),
+  };
+}
+
+export async function replyToFacebookComment(
+  commentId: string,
+  message: string,
+  accessToken: string
+): Promise<string> {
+  return replyId(
+    await metaRequest({ method: 'POST', path: `/${commentId}/comments`, fields: { message }, accessToken })
   );
-  const body = await response.text();
-  let parsed: unknown;
-
-  try {
-    parsed = JSON.parse(body);
-  } catch {
-    throw providerError('Facebook returned an invalid reply response.');
-  }
-
-  if (!response.ok || typeof parsed !== 'object' || parsed === null || typeof (parsed as { id?: unknown }).id !== 'string') {
-    throw providerError(
-      'Facebook comment reply failed.',
-      response.status >= 400 && response.status < 500 ? 400 : 502
-    );
-  }
-
-  return { platformCommentId: (parsed as { id: string }).id };
 }

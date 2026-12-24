@@ -2,10 +2,9 @@ import { NextFunction, Request, Response } from 'express';
 import { Types } from 'mongoose';
 import { endpoints } from '../contracts';
 import { queryOf } from '../middleware/validation.middleware';
-import { replyToComment, syncFacebookComments, syncInstagramComments } from '../services/comment.service';
-import { pageOfArray } from '../utils/pagination';
+import { listComments, replyToComment } from '../services/comment.service';
 import { respond } from '../utils/respond';
-import { toComment } from '../utils/serializers';
+import { toComment, toCommentReply } from '../utils/serializers';
 
 export async function getCommentsController(
   req: Request,
@@ -14,12 +13,12 @@ export async function getCommentsController(
 ): Promise<void> {
   try {
     const { platform, ...page } = queryOf(req, endpoints.listComments);
-    const syncComments = platform === 'facebook' ? syncFacebookComments : syncInstagramComments;
-    const comments = await syncComments(
+    const { items, pagination } = await listComments(
       new Types.ObjectId(req.params.id as string),
-      new Types.ObjectId(req.workspaceId)
+      new Types.ObjectId(req.workspaceId),
+      platform,
+      page
     );
-    const { items, pagination } = pageOfArray(comments, page);
     respond(res, endpoints.listComments, { data: items.map(toComment), pagination });
   } catch (error) {
     next(error);
@@ -34,11 +33,12 @@ export async function replyToCommentController(
   try {
     const { message } = req.body as { message: string };
     const reply = await replyToComment({
+      contentId: new Types.ObjectId(req.params.id as string),
       commentId: new Types.ObjectId(req.params.commentId as string),
       workspaceId: new Types.ObjectId(req.workspaceId),
       message,
     });
-    respond(res, endpoints.replyToComment, { data: toComment(reply) });
+    respond(res, endpoints.replyToComment, { data: toCommentReply(reply) });
   } catch (error) {
     next(error);
   }

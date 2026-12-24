@@ -35,6 +35,7 @@ const clearedOperation = {
   platformPostId: 1,
   permalink: 1,
   publishedAt: 1,
+  nextSyncAt: 1,
 } as const;
 
 const releasedLease = { leaseOwner: 1, leaseExpiresAt: 1 } as const;
@@ -63,6 +64,7 @@ export const PublicationService = {
       workspace: Types.ObjectId;
       content: Types.ObjectId;
       socialAccount: Types.ObjectId;
+      platformAccountId: string;
       platform: IPublication['platform'];
       dueAt: Date;
       immediate: boolean;
@@ -73,6 +75,7 @@ export const PublicationService = {
     const status = input.immediate ? 'queued' : 'pending';
     const operation = {
       socialAccount: input.socialAccount,
+      platformAccountId: input.platformAccountId,
       status,
       operationId: randomUUID(),
       dueAt: input.dueAt,

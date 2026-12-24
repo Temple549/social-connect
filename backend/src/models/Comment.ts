@@ -65,7 +65,8 @@ const commentSchema = new Schema<IComment>({
   },
   message: {
     type: String,
-    required: [true, 'Comment message is required'],
+    // Empty for a sticker or photo without text, which Mongoose's "required" would refuse
+    default: '',
     trim: true,
   },
   status: {
@@ -86,7 +87,7 @@ const commentSchema = new Schema<IComment>({
 }, { timestamps: true });
 
 commentSchema.index({ workspace: 1, platform: 1, platformCommentId: 1 }, { unique: true });
-commentSchema.index({ workspace: 1, content: 1, platform: 1, createdAt: -1 });
-commentSchema.index({ workspace: 1, publication: 1, platform: 1, createdAt: -1 });
+commentSchema.index({ workspace: 1, publication: 1, status: 1, postedAt: -1 });
+commentSchema.index({ parentComment: 1 });
 
 export const Comment = mongoose.model<IComment>('Comment', commentSchema);

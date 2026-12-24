@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { endpoints } from '../contracts';
 import { validateRequest } from '../middleware/validation.middleware';
-import { listMetricsController } from '../controllers/analytics.controller';
+import { getMetricsSummaryController, listMetricsController } from '../controllers/analytics.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireWorkspace } from '../middleware/workspace.middleware';
 
@@ -13,6 +13,14 @@ analyticsRouter.get(
   requireWorkspace,
   validateRequest(endpoints.listMetrics),
   listMetricsController
+);
+
+analyticsRouter.get(
+  '/summary',
+  authenticate,
+  requireWorkspace,
+  validateRequest(endpoints.getMetricsSummary),
+  getMetricsSummaryController
 );
 
 export default analyticsRouter;

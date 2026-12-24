@@ -4,6 +4,7 @@ import env from './config/env';
 import { log } from './config/logger';
 import { PasswordResetToken } from './models/PasswordResetToken';
 import { initializeWorkers, shutdownWorkers } from './queues/init-workers';
+import { startEngagementSync, stopEngagementSync } from './services/engagement-sync.service';
 import { startPublicationRecovery, stopPublicationRecovery } from './services/publication-recovery.service';
 
 const WORKER_RETRY_MS = 30_000;
@@ -53,6 +54,7 @@ const startServer = async (): Promise<void> => {
     // recovery keeps track of what is due.
     void startWorkers();
     startPublicationRecovery();
+    startEngagementSync();
   });
 };
 
@@ -62,6 +64,7 @@ const gracefulShutdown = async (signal: string): Promise<void> => {
   
   try {
     stopPublicationRecovery();
+    stopEngagementSync();
     // Try to shutdown workers gracefully (may not be initialized if Redis wasn't available)
     try {
       await shutdownWorkers();

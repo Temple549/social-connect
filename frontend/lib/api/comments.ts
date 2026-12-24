@@ -1,4 +1,4 @@
-import type { Comment, Pagination, Platform } from '@/types/api';
+import type { Comment, CommentReply, Pagination, Platform } from '@/types/api';
 import { endpoints, request } from './client';
 
 export async function getComments(
@@ -14,7 +14,7 @@ export async function replyToComment(
   commentId: string,
   message: string,
   token: string
-): Promise<Comment> {
+): Promise<CommentReply> {
   return (
     await request(endpoints.replyToComment, {
       token,

@@ -5,6 +5,8 @@ export interface IPublication {
   workspace: Types.ObjectId;
   content: Types.ObjectId;
   socialAccount: Types.ObjectId;
+  /** Meta's ID of that account. It survives disconnecting and reconnecting. */
+  platformAccountId?: string;
   platform: Platform;
   status: PublicationStatus;
 
@@ -37,6 +39,8 @@ export interface IPublication {
   /** Instagram only; a Facebook link follows from the post ID. */
   permalink?: string;
   publishedAt?: Date;
+  /** When comments and insights are read next; see engagement-sync.service.ts. */
+  nextSyncAt?: Date;
   error?: { message?: string; code?: string };
 }
 
@@ -49,6 +53,7 @@ const publicationSchema = new Schema<IPublication>(
       ref: 'SocialAccount',
       required: [true, 'Social account is required'],
     },
+    platformAccountId: { type: String },
     platform: { type: String, enum: platformSchema.options, required: [true, 'Platform is required'] },
     status: { type: String, enum: publicationStatusSchema.options, default: 'pending' },
     operationId: { type: String },
@@ -65,6 +70,7 @@ const publicationSchema = new Schema<IPublication>(
     platformPostId: { type: String, trim: true },
     permalink: { type: String },
     publishedAt: { type: Date },
+    nextSyncAt: { type: Date },
     error: {
       message: { type: String, trim: true },
       code: { type: String, trim: true },
@@ -81,5 +87,6 @@ publicationSchema.index({ workspace: 1, content: 1, platform: 1 }, { unique: tru
 publicationSchema.index({ status: 1, dueAt: 1 });
 publicationSchema.index({ status: 1, leaseExpiresAt: 1 });
 publicationSchema.index({ platform: 1, platformPostId: 1 });
+publicationSchema.index({ status: 1, nextSyncAt: 1 });
 
 export const Publication = mongoose.model<IPublication>('Publication', publicationSchema);

@@ -41,6 +41,8 @@ export const adAccountSchema = z.object({
   /** Meta's ID (act_...), for display only. */
   adAccountId: z.string(),
   accountName: z.string(),
+  /** ISO 4217 code; null if unknown. */
+  currency: z.string().nullable(),
   status: connectionStatusSchema,
   tokenExpiresAt: dateTimeSchema.nullable(),
   createdAt: dateTimeSchema,

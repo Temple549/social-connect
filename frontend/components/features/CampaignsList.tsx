@@ -30,6 +30,7 @@ export function CampaignsList() {
   });
 
   const connectedAdAccounts = adAccounts.filter((acc) => acc.status === 'connected');
+  const expiredAdAccounts = adAccounts.filter((acc) => acc.status === 'expired');
 
   // Fetch campaigns
   const { data: campaignsData, isLoading: campaignsLoading, error } = useQuery({
@@ -96,8 +97,12 @@ export function CampaignsList() {
   if (connectedAdAccounts.length === 0) {
     return (
       <EmptyState
-        title="No ad accounts connected"
-        description="Connect an ad account to view and monitor your advertising campaigns"
+        title={expiredAdAccounts.length > 0 ? 'Ad account access has expired' : 'No ad accounts connected'}
+        description={
+          expiredAdAccounts.length > 0
+            ? `Connect again to keep monitoring ${expiredAdAccounts.map((acc) => acc.accountName).join(', ')}.`
+            : 'Connect an ad account to view and monitor your advertising campaigns'
+        }
         action={
           <Button onClick={() => adsConnectMutation.mutate()} disabled={adsConnectMutation.isPending}>
             {adsConnectMutation.isPending ? 'Connecting...' : 'Connect Ad Account'}
@@ -140,6 +145,17 @@ export function CampaignsList() {
           {syncMutation.isPending ? 'Syncing...' : 'Sync Campaigns'}
         </Button>
       </div>
+
+      {expiredAdAccounts.length > 0 && (
+        <div className="mb-6 flex items-center justify-between gap-4 rounded-lg border border-yellow-200 bg-yellow-50 p-4">
+          <p className="text-sm text-yellow-800">
+            Access has expired for {expiredAdAccounts.map((acc) => acc.accountName).join(', ')}.
+          </p>
+          <Button size="sm" onClick={() => adsConnectMutation.mutate()} disabled={adsConnectMutation.isPending}>
+            Connect again
+          </Button>
+        </div>
+      )}
 
       {/* Success Message */}
       {syncSuccess && (
@@ -272,6 +288,13 @@ export function CampaignsList() {
   );
 }
 
+/** Amounts are in the ad account's currency. Without it, no symbol is guessed. */
+function formatMoney(amount: number, currency: string | null): string {
+  return currency
+    ? new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount)
+    : `${amount.toLocaleString()} (currency unknown)`;
+}
+
 interface CampaignDetailModalProps {
   campaign: Campaign;
   onClose: () => void;
@@ -365,40 +388,23 @@ function CampaignDetailModal({ campaign, onClose }: CampaignDetailModalProps) {
         )}
 
         {insights && !isLoading && !error && (
-          <div className="grid grid-cols-2 gap-4">
-            {insights.impressions !== null && (
-              <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                <p className="text-xs font-medium text-gray-600">Impressions</p>
-                <p className="text-2xl font-semibold text-gray-900 mt-1">
-                  {insights.impressions.toLocaleString()}
-                </p>
+          <dl className="grid grid-cols-2 gap-4">
+            {(
+              [
+                ['Impressions', insights.impressions?.toLocaleString()],
+                ['Clicks', insights.clicks?.toLocaleString()],
+                ['Reach', insights.reach?.toLocaleString()],
+                ['Spend', insights.spend === null ? undefined : formatMoney(insights.spend, insights.currency)],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                <dt className="text-xs font-medium text-gray-600">{label}</dt>
+                <dd className={value ? 'text-2xl font-semibold text-gray-900 mt-1' : 'text-sm text-gray-500 mt-1'}>
+                  {value ?? 'Not available'}
+                </dd>
               </div>
-            )}
-            {insights.clicks !== null && (
-              <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                <p className="text-xs font-medium text-gray-600">Clicks</p>
-                <p className="text-2xl font-semibold text-gray-900 mt-1">
-                  {insights.clicks.toLocaleString()}
-                </p>
-              </div>
-            )}
-            {insights.reach !== null && (
-              <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                <p className="text-xs font-medium text-gray-600">Reach</p>
-                <p className="text-2xl font-semibold text-gray-900 mt-1">
-                  {insights.reach.toLocaleString()}
-                </p>
-              </div>
-            )}
-            {insights.spend !== null && (
-              <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                <p className="text-xs font-medium text-gray-600">Spend</p>
-                <p className="text-2xl font-semibold text-gray-900 mt-1">
-                  ${insights.spend.toFixed(2)}
-                </p>
-              </div>
-            )}
-          </div>
+            ))}
+          </dl>
         )}
 
         <div className="mt-6">

@@ -19,7 +19,6 @@ import { Media } from '../models/Media';
 import { Publication } from '../models/Publication';
 import { PublicationAttempt } from '../models/PublicationAttempt';
 import { SocialAccount } from '../models/SocialAccount';
-import { initCommentSyncQueue } from '../queues/comment-sync.queue';
 import { closeAllQueues } from '../queues/queue-factory';
 import { initScheduledPublishingQueue, initScheduledPublishingWorker } from '../queues/scheduled-publishing.queue';
 import { createSocialAccount } from '../services/meta.service';
@@ -142,7 +141,7 @@ after(async () => {
 
 // --- Normal publishing ------------------------------------------------------
 
-test('publishes once, records the attempt and schedules follow-up work', async () => {
+test('publishes once and records the attempt', async () => {
   const publication = await queued('Hello');
   assert.equal(await contentStatus(publication), 'queued');
   assert.equal(await run(publication), 'published');
@@ -185,21 +184,6 @@ test('a published post links to the platform, or to nothing when the link is unk
     assert.equal(await linkOf(unknown), null);
   }
 });
-
-test('a failure of follow-up work leaves a successful post successful', async () => {
-  const queue = initCommentSyncQueue();
-  const realAdd = queue.add;
-  queue.add = (async () => { throw new Error('Redis is down'); }) as typeof queue.add;
-  try {
-    const publication = await queued('Follow-ups fail');
-    assert.equal(await run(publication), 'published');
-    assert.equal(await contentStatus(publication), 'published');
-  } finally {
-    queue.add = realAdd;
-  }
-});
-
-// --- Duplicates -------------------------------------------------------------
 
 test('ten workers with the same job send one post', async () => {
   const publication = await queued('Race');
