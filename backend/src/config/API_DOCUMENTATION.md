@@ -126,6 +126,7 @@ PATCH /api/v1/content/507f1f77bcf86cd799439013/schedule
   - Images: JPEG, PNG, GIF, WebP
   - Videos: MP4, WebM, MOV (Note: Facebook video publishing not yet implemented)
 - Magic byte validation enforced (file extension alone not trusted)
+- Accepted for storage is not the same as publishable: Facebook takes one JPEG, PNG or GIF; Instagram takes one JPEG. Scheduling explains the rest
 
 ### ObjectId Validation
 - All IDs must be valid MongoDB ObjectIds (24-character hexadecimal)

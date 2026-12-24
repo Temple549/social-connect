@@ -64,6 +64,7 @@ Fields:
 - fileName
 - mimeType
 - size
+- width, height: in pixels, as people see the image; absent if unknown or uploaded before R5.1
 
 Indexes:
 - workspace
