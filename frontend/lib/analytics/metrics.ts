@@ -13,8 +13,6 @@ const ICONS: Record<string, string> = {
   Interactions: '⚡',
 };
 
-export const PLATFORM_NAMES: Record<Platform, string> = { facebook: 'Facebook', instagram: 'Instagram' };
-export const PLATFORM_ICONS: Record<Platform, string> = { facebook: '📘', instagram: '📷' };
 
 /** Why a number can be missing, in Meta's terms. */
 export const MISSING_DATA_REASON: Record<Platform, string> = {

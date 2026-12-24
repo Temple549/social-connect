@@ -5,7 +5,7 @@ import { format } from 'date-fns';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { PLATFORM_ICONS, PLATFORM_NAMES } from '@/lib/analytics/metrics';
+import { PLATFORM_ICONS, PLATFORM_NAMES } from '@/lib/platforms';
 import { getMetricsSummary } from '@/lib/api/analytics';
 import { getToken } from '@/lib/auth/session';
 import { MetricGrid } from './MetricGrid';

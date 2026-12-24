@@ -1,5 +1,12 @@
 import type { z } from 'zod';
-import { endpoints, errorResponseSchema, type EndpointContract, type ErrorCode } from '@/lib/contracts';
+import {
+  endpoints,
+  errorResponseSchema,
+  postIssueSchema,
+  type EndpointContract,
+  type ErrorCode,
+  type PostIssue,
+} from '@/lib/contracts';
 import { clearSession } from '../auth/session';
 
 export { endpoints };
@@ -12,7 +19,9 @@ export class APIError extends Error {
     public status: number,
     public code?: ErrorCode,
     /** Messages for individual form fields. */
-    public fields: Record<string, string> = {}
+    public fields: Record<string, string> = {},
+    /** Why a post does not fit a platform. */
+    public issues: PostIssue[] = []
   ) {
     super(message);
     this.name = 'APIError';
@@ -78,7 +87,13 @@ export function readResponse<E extends EndpointContract>(
     throw new APIError(`Request failed with status ${status}`, status);
   }
   const { code, message, data } = parsed.data.error;
-  throw new APIError(message, status, code, data?.fields as Record<string, string> | undefined);
+  throw new APIError(
+    message,
+    status,
+    code,
+    data?.fields as Record<string, string> | undefined,
+    postIssueSchema.array().safeParse(data?.issues).data
+  );
 }
 
 /** Call an endpoint. Paths, inputs and outputs all come from its contract. */

@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import { useState, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { uploadMedia, validateMediaFile } from '@/lib/api/media';
+import { UPLOAD_TYPES, uploadMedia, validateMediaFile } from '@/lib/api/media';
 import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 
@@ -89,13 +89,14 @@ export function MediaUpload({ contentId, onSuccess }: MediaUploadProps) {
     <div className="space-y-4">
       {/* File Input */}
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">
-          Upload Image or Video
+        <label htmlFor="media-file" className="block text-sm font-medium text-gray-700 mb-2">
+          Upload an image
         </label>
         <input
+          id="media-file"
           ref={fileInputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
+          accept={UPLOAD_TYPES.join(',')}
           onChange={handleFileSelect}
           disabled={uploadMutation.isPending}
           className="block w-full text-sm text-gray-500
@@ -107,7 +108,8 @@ export function MediaUpload({ contentId, onSuccess }: MediaUploadProps) {
             disabled:opacity-50 disabled:cursor-not-allowed"
         />
         <p className="mt-1 text-xs text-gray-500">
-          Supported: JPEG, PNG, WebP, GIF, MP4, WebM, QuickTime • Max 10MB
+          JPEG works on both platforms. PNG and GIF work on Facebook only. One image per post, at most 10 MB, or 8 MB for
+          Instagram.
         </p>
       </div>
 
@@ -131,22 +133,14 @@ export function MediaUpload({ contentId, onSuccess }: MediaUploadProps) {
         <div className="space-y-3">
           <div className="border rounded-lg p-4 bg-gray-50">
             <div className="flex items-start gap-4">
-              {selectedFile.type.startsWith('image/') ? (
-                <Image
-                  src={preview}
-                  alt="Preview"
-                  width={128}
-                  height={128}
-                  unoptimized
-                  className="w-32 h-32 object-cover rounded"
-                />
-              ) : (
-                <video
-                  src={preview}
-                  className="w-32 h-32 object-cover rounded"
-                  controls
-                />
-              )}
+              <Image
+                src={preview}
+                alt="Preview"
+                width={128}
+                height={128}
+                unoptimized
+                className="w-32 h-32 object-cover rounded"
+              />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-gray-900 truncate">
                   {selectedFile.name}
@@ -154,12 +148,6 @@ export function MediaUpload({ contentId, onSuccess }: MediaUploadProps) {
                 <p className="text-xs text-gray-500">
                   {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
                 </p>
-                {selectedFile.type.startsWith('image/') && (
-                  <p className="text-xs text-gray-500">Image</p>
-                )}
-                {selectedFile.type.startsWith('video/') && (
-                  <p className="text-xs text-gray-500">Video</p>
-                )}
               </div>
             </div>
           </div>

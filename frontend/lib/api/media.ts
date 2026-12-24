@@ -3,9 +3,8 @@ import { getToken } from '../auth/session';
 import { buildUrl, endpoints, readResponse, request } from './client';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
-const ALLOWED_TYPES = [...ALLOWED_IMAGE_TYPES, ...ALLOWED_VIDEO_TYPES];
+/** The formats that can be published today: all three on Facebook, only JPEG on Instagram. */
+export const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/gif'];
 
 export interface MediaUploadError {
   field?: string;
@@ -13,11 +12,11 @@ export interface MediaUploadError {
 }
 
 export function validateMediaFile(file: File): MediaUploadError | null {
-  if (!ALLOWED_TYPES.includes(file.type)) {
-    return {
-      field: 'file',
-      message: 'File type not supported. Please upload JPEG, PNG, WebP, GIF, MP4, WebM, or QuickTime files.',
-    };
+  if (file.type.startsWith('video/')) {
+    return { field: 'file', message: 'Videos cannot be published yet. Please choose an image.' };
+  }
+  if (!UPLOAD_TYPES.includes(file.type)) {
+    return { field: 'file', message: 'This file type cannot be published. Please choose a JPEG, PNG or GIF image.' };
   }
 
   if (file.size > MAX_FILE_SIZE) {
