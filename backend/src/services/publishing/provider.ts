@@ -3,7 +3,7 @@ import { Content } from '../../models/Content';
 import { IMedia, Media } from '../../models/Media';
 import { Publication } from '../../models/Publication';
 import { ISocialAccount, SocialAccount } from '../../models/SocialAccount';
-import type { Platform } from '../../contracts';
+import { checkPost, type CheckedPost, type Platform } from '../../contracts';
 import { getSocialAccountAccessToken } from '../meta.service';
 import { PublishError } from './publish-error';
 
@@ -65,7 +65,24 @@ export async function accessTokenFor(
   }
 }
 
-/** Load a post, its media and its target account, all limited to the workspace. */
+/** What the shared rules need to know about a post. */
+export function toCheckedPost(caption: string | undefined, media: IMedia[]): CheckedPost {
+  return {
+    caption: caption ?? null,
+    media: media.map(({ type, mimeType, size, width, height }) => ({
+      type,
+      mimeType,
+      size,
+      width: width ?? null,
+      height: height ?? null,
+    })),
+  };
+}
+
+/**
+ * Load a post, its media and its target account, all limited to the workspace. The rules
+ * were applied when it was scheduled; this is the last guard before anything is sent.
+ */
 export async function loadPost(
   input: PublishInput,
   platform: Platform
@@ -84,6 +101,8 @@ export async function loadPost(
   const media = await Media.find({ content: input.contentId, workspace: input.workspaceId })
     .sort({ createdAt: 1 })
     .lean();
+  const stop = checkPost(platform, toCheckedPost(content.caption, media)).find(({ severity }) => severity === 'stop');
+  if (stop) throw new PublishError('rejected', stop.code, stop.message);
   return { text: content.caption?.trim() ?? '', media, account };
 }
 

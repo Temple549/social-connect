@@ -10,6 +10,9 @@ export interface IMedia {
     fileName: string;
     mimeType: string;
     size: number; // size in bytes
+    /** As people see the image, with any rotation applied. Absent if unknown. */
+    width?: number;
+    height?: number;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -54,7 +57,13 @@ const mediaSchema = new Schema<IMedia>({
     size: {
         type: Number,
         required: [true, 'Size is required'],
-    }
+    },
+    width: {
+        type: Number,
+    },
+    height: {
+        type: Number,
+    },
 }, { timestamps: true });
 
 

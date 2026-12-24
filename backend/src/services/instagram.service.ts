@@ -90,10 +90,6 @@ export async function publishInstagramContent(
   hooks: PublishHooks = noHooks
 ): Promise<InstagramPublishResult> {
   const { text, media, account } = await loadPost(input, 'instagram');
-  if (media.length !== 1 || media[0].type !== 'image' || media[0].mimeType !== 'image/jpeg') {
-    throw new PublishError('rejected', 'UNSUPPORTED_MEDIA', 'Instagram posts need exactly one JPEG image.');
-  }
-
   const accessToken = await accessTokenFor(input.socialAccountId, input.workspaceId);
   const accountPath = `/${account.platformAccountId}`;
 

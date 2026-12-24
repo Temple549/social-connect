@@ -1,8 +1,9 @@
-import { Types } from 'mongoose';
+import mongoose, { ClientSession, Types } from 'mongoose';
+import { log } from '../config/logger';
 import { Content } from '../models/Content';
-import { Media } from '../models/Media';
+import { IMedia, Media } from '../models/Media';
 import { deleteMediaAsset } from './cloudinary.service';
-import { NotFoundError, ExternalServiceError } from '../errors';
+import { NotFoundError } from '../errors';
 import { assertEditable } from './publishing/state';
 
 export interface CreateMediaInput {
@@ -15,6 +16,8 @@ export interface CreateMediaInput {
   fileName: string;
   mimeType: string;
   size: number;
+  width?: number;
+  height?: number;
 }
 
 export interface MediaResult {
@@ -28,8 +31,50 @@ export interface MediaResult {
   fileName: string;
   mimeType: string;
   size: number;
+  width?: number;
+  height?: number;
   createdAt: Date;
   updatedAt: Date;
+}
+
+function toResult(media: IMedia & { _id: Types.ObjectId }): MediaResult {
+  return {
+    id: media._id,
+    content: media.content,
+    workspace: media.workspace,
+    uploadedBy: media.uploadedBy,
+    type: media.type,
+    url: media.url,
+    publicId: media.publicId,
+    fileName: media.fileName,
+    mimeType: media.mimeType,
+    size: media.size,
+    width: media.width,
+    height: media.height,
+    createdAt: media.createdAt,
+    updatedAt: media.updatedAt,
+  };
+}
+
+/**
+ * Make sure a post may be changed, for the rest of this transaction. Scheduling writes to
+ * the same document, so when both happen at once MongoDB lets one finish first and repeats
+ * the other, which then sees the result.
+ */
+async function holdEditable(
+  contentId: Types.ObjectId,
+  workspaceId: Types.ObjectId,
+  session: ClientSession
+): Promise<void> {
+  const content = await Content.findOneAndUpdate(
+    { _id: contentId, workspace: workspaceId },
+    { $inc: { __v: 1 } },
+    { session, returnDocument: 'after' }
+  ).lean();
+  if (!content) {
+    throw new NotFoundError('Content not found or does not belong to this workspace.', 'Content');
+  }
+  assertEditable(content.status);
 }
 
 export async function deleteMedia(
@@ -37,35 +82,26 @@ export async function deleteMedia(
   mediaId: Types.ObjectId,
   workspaceId: Types.ObjectId
 ): Promise<void> {
-  const media = await Media.findOne({
-    _id: mediaId,
-    content: contentId,
-    workspace: workspaceId,
+  let removed: Pick<IMedia, 'publicId' | 'type'> | null = null;
+  await mongoose.connection.transaction(async (session) => {
+    const filter = { _id: mediaId, content: contentId, workspace: workspaceId };
+    if (!(await Media.exists(filter).session(session))) {
+      throw new NotFoundError('Media not found for this content and workspace.', 'Media');
+    }
+    await holdEditable(contentId, workspaceId, session);
+    removed = await Media.findOneAndDelete(filter, { session }).lean();
   });
 
-  if (!media) {
-    throw new NotFoundError('Media not found for this content and workspace.', 'Media');
-  }
-
-  const content = await Content.findOne({ _id: contentId, workspace: workspaceId });
-  if (content) assertEditable(content.status);
-
-  await deleteMediaAsset(media.publicId, media.type);
-
+  // The post no longer has this image. A file left behind only costs storage.
+  const { publicId, type } = removed!;
   try {
-    const deleteResult = await Media.deleteOne({
-      _id: mediaId,
-      content: contentId,
-      workspace: workspaceId,
-    });
-
-    if (deleteResult.deletedCount !== 1) {
-      throw new ExternalServiceError('Media document was not deleted from MongoDB.');
-    }
+    await deleteMediaAsset(publicId, type);
   } catch (error) {
-    throw new ExternalServiceError(
-      'Cloudinary asset was deleted, but the Media document could not be deleted from MongoDB.'
-    );
+    log.error('A removed file was left behind in Cloudinary', {
+      contentId: contentId.toString(),
+      mediaPublicId: publicId,
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
   }
 }
 
@@ -87,22 +123,7 @@ export async function getMediaByContent(
     workspace: workspaceId,
   }).sort({ createdAt: -1 });
 
-  return mediaDocuments.map((media) => {
-    return {
-      id: media._id,
-      content: media.content,
-      workspace: media.workspace,
-      uploadedBy: media.uploadedBy,
-      type: media.type,
-      url: media.url,
-      publicId: media.publicId,
-      fileName: media.fileName,
-      mimeType: media.mimeType,
-      size: media.size,
-      createdAt: media.createdAt,
-      updatedAt: media.updatedAt,
-    };
-  });
+  return mediaDocuments.map((media) => toResult(media));
 }
 
 /**
@@ -114,42 +135,28 @@ export async function getMediaByContent(
  * @throws Error if Content not found or doesn't belong to workspace
  */
 export async function createMedia(input: CreateMediaInput): Promise<MediaResult> {
-  // Verify the Content exists and belongs to the workspace
-  const content = await Content.findOne({
-    _id: input.contentId,
-    workspace: input.workspaceId,
+  let media: MediaResult | undefined;
+  await mongoose.connection.transaction(async (session) => {
+    await holdEditable(input.contentId, input.workspaceId, session);
+    const [created] = await Media.create(
+      [
+        {
+          workspace: input.workspaceId,
+          content: input.contentId,
+          uploadedBy: input.uploadedBy,
+          type: input.type,
+          url: input.url,
+          publicId: input.publicId,
+          fileName: input.fileName,
+          mimeType: input.mimeType,
+          size: input.size,
+          width: input.width,
+          height: input.height,
+        },
+      ],
+      { session }
+    );
+    media = toResult(created);
   });
-
-  if (!content) {
-    throw new NotFoundError('Content not found or does not belong to this workspace.', 'Content');
-  }
-  assertEditable(content.status);
-
-  // Create the Media document
-  const media = await Media.create({
-    workspace: input.workspaceId,
-    content: input.contentId,
-    uploadedBy: input.uploadedBy,
-    type: input.type,
-    url: input.url,
-    publicId: input.publicId,
-    fileName: input.fileName,
-    mimeType: input.mimeType,
-    size: input.size,
-  });
-
-  return {
-    id: media._id,
-    content: media.content,
-    workspace: media.workspace,
-    uploadedBy: media.uploadedBy,
-    type: media.type,
-    url: media.url,
-    publicId: media.publicId,
-    fileName: media.fileName,
-    mimeType: media.mimeType,
-    size: media.size,
-    createdAt: media.createdAt,
-    updatedAt: media.updatedAt,
-  };
+  return media!;
 }

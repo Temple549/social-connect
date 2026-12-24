@@ -26,16 +26,6 @@ export async function publishFacebookContent(
 ): Promise<FacebookPublishResult> {
   const { text, media, account } = await loadPost(input, 'facebook');
 
-  if (media.length > 1) {
-    throw new PublishError('rejected', 'UNSUPPORTED_MEDIA', 'Facebook posts can have at most one image.');
-  }
-  if (media[0]?.type === 'video') {
-    throw new PublishError('rejected', 'UNSUPPORTED_MEDIA', 'Publishing video to Facebook is not supported yet.');
-  }
-  if (!text && !media[0]) {
-    throw new PublishError('rejected', 'EMPTY_POST', 'Add a caption or an image before publishing.');
-  }
-
   const accessToken = await accessTokenFor(input.socialAccountId, input.workspaceId);
   await hooks.beforeSubmit(text);
   const result = await graphRequest({

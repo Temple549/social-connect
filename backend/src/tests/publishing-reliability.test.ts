@@ -480,9 +480,10 @@ test('an Instagram image that is still processing is tried again with the same c
 // --- Rescheduling and deleting ----------------------------------------------
 
 test('only the platform that failed is sent again', async () => {
-  const id = await draft('Both', false);
+  const id = await draft('Both', true);
   await schedule(id, ['facebook', 'instagram']);
   assert.equal(await run(await publicationOf(id, 'facebook')), 'published');
+  meta.submitReplies = [{ reply: FakePublishing.error(400, 100), takesEffect: false }];
   assert.equal(await run(await publicationOf(id, 'instagram')), 'failed');
   assert.equal((await Content.findById(id).lean())?.status, 'failed');
 
@@ -491,10 +492,6 @@ test('only the platform that failed is sent again', async () => {
   assert.match(both.body.error.message, /already published to Facebook/);
   assert.equal((await publicationOf(id, 'instagram')).status, 'failed', 'a refused request changes nothing');
 
-  await Media.create({
-    workspace: owner.workspaceId, content: id, uploadedBy: owner.userId, type: 'image', url: 'https://cdn.example/b.jpg',
-    publicId: 'b', fileName: 'b.jpg', mimeType: 'image/jpeg', size: 1,
-  });
   const before = await publicationOf(id, 'instagram');
   assert.equal((await schedule(id, ['instagram'])).status, 200);
   const next = await publicationOf(id, 'instagram');

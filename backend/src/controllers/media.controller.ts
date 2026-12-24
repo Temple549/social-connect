@@ -5,6 +5,7 @@ import { endpoints } from '../contracts';
 import { ValidationError } from '../errors';
 import { deleteMediaAsset, uploadMediaBuffer } from '../services/cloudinary.service';
 import { createMedia, deleteMedia, getMediaByContent } from '../services/media.service';
+import { imageDimensions } from '../utils/image-dimensions';
 import { matchesDeclaredMediaType } from '../utils/media-validation';
 import { respond } from '../utils/respond';
 import { toMedia } from '../utils/serializers';
@@ -77,6 +78,7 @@ export async function createMediaController(
         fileName: req.file.originalname,
         mimeType: req.file.mimetype,
         size: uploadedMedia.size,
+        ...imageDimensions(req.file.buffer, req.file.mimetype),
       });
     } catch (error) {
       try {
