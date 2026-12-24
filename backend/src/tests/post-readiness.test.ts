@@ -212,6 +212,23 @@ test('adding a second image and scheduling at the same moment never does both', 
   }
 });
 
+test('a caption cannot change once the post was scheduled a moment before', async () => {
+  const id = await draft('Checked text');
+  const real = Content.findOneAndUpdate;
+  let scheduled: Awaited<ReturnType<typeof schedule>> | undefined;
+  // Schedule exactly between the moment the edit reads the post and the moment it writes
+  (Content as any).findOneAndUpdate = (...args: Parameters<typeof real>) => {
+    Content.findOneAndUpdate = real;
+    return schedule(id, ['facebook']).then((result) => {
+      scheduled = result;
+      return real.apply(Content, args);
+    });
+  };
+  const edited = await call('updateContent', { token: owner.token, params: { id }, body: { caption: '' } });
+  assert.deepEqual([scheduled?.status, edited.status], [200, 409]);
+  assert.equal((await Content.findById(id).lean())?.caption, 'Checked text');
+});
+
 test('a removed image stays removed even if Cloudinary does not answer', async () => {
   const id = await draft('x');
   const mediaId = await attach(id);
