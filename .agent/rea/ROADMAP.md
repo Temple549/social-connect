@@ -110,6 +110,7 @@ Each needs an approved spec first; the calendar also needs the reference-product
 3. In-app notifications for published, failed and expiring connections
 4. Workspace and profile settings
 5. A dashboard home showing real activity
+6. Fit an image for Instagram (added by the owner, 2026-12-24): [R5.2_SPEC.md](R5.2_SPEC.md), waiting for approval
 
 Out of scope: other networks, team roles, direct messages, AI content, billing, ad creation. Facebook video stays deferred under the existing decision.
 
