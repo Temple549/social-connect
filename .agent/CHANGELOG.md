@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-24 - REA R5.2: Fit an Image for Instagram
+- "Fit for Instagram" crops an image, or shows all of it with white borders.
+- Instagram gets the copy, Facebook the original.
+- Works for JPEG and PNG, with the keyboard, and on phone-sized screens.
+- Details: rea/R5.2_REPORT.md
+
 ## 2026-12-24 - REA R5.1: Checks and Preview
 - A post that cannot be published can no longer be scheduled; every reason is shown.
 - The publish window previews the post for each account.

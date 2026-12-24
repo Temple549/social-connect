@@ -3,9 +3,9 @@
 Updated: 2026-12-24
 
 ## Current phase
-REA milestone R5, item 1 of 5 (R5.1, checks and preview) complete on `feat/r5.1-post-checks`.
-The owner chose fitting images for Instagram next. **rea/R5.2_SPEC.md waits for approval; no code
-has been written.** See rea/R5.1_REPORT.md. R0 to R4 are complete.
+REA milestone R5: R5.1 (checks and preview) and R5.2 (fit an image for Instagram) are complete, on
+`feat/r5.2-instagram-fit`. **Waiting for the owner to choose and approve the next item.**
+See rea/R5.1_REPORT.md and rea/R5.2_REPORT.md. R0 to R4 are complete.
 
 Checked with real accounts, 2026-12-23 and 24: connecting a Facebook Page and an Instagram account,
 publishing one Facebook text post, reading its comments and insights.

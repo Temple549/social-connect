@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
 - Date: 2026-12-23
-- Status: **R0 to R4 complete, including R2.2. R5: item 2 complete (2026-12-24). The other R5 items and R6 are NOT approved; each needs owner approval first.**
+- Status: **R0 to R4 complete, including R2.2. R5: items 2 and 6 complete (2026-12-24). The other R5 items and R6 are NOT approved; each needs owner approval first.**
 - Finding IDs refer to [DISCOVERY_REPORT.md](DISCOVERY_REPORT.md).
 
 ## Principles
@@ -110,7 +110,7 @@ Each needs an approved spec first; the calendar also needs the reference-product
 3. In-app notifications for published, failed and expiring connections
 4. Workspace and profile settings
 5. A dashboard home showing real activity
-6. Fit an image for Instagram (added by the owner, 2026-12-24): [R5.2_SPEC.md](R5.2_SPEC.md), waiting for approval
+6. Fit an image for Instagram (added by the owner, 2026-12-24): **done**, see [R5.2_REPORT.md](R5.2_REPORT.md)
 
 Out of scope: other networks, team roles, direct messages, AI content, billing, ad creation. Facebook video stays deferred under the existing decision.
 
