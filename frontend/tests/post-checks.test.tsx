@@ -21,7 +21,7 @@ const post = (changes: Partial<Content> = {}): Content => ({
 });
 const image = (changes: Partial<Media> = {}): Media => ({
   id: ID.other, workspace: ID.workspace, content: ID.content, uploadedBy: ID.user, type: 'image', url: 'https://res.cloudinary.com/x/a.jpg',
-  publicId: 'a', fileName: 'bread.jpg', mimeType: 'image/jpeg', size: 1_000, width: 1080, height: 1080, ...dates, ...changes,
+  publicId: 'a', fileName: 'bread.jpg', mimeType: 'image/jpeg', size: 1_000, width: 1080, height: 1080, instagram: null, ...dates, ...changes,
 });
 const account = (platform: SocialAccount['platform']): SocialAccount => ({
   id: ID[platform], platform, platformAccountId: 'm', accountName: `My ${platform}`, pageId: 'p', status: 'connected',

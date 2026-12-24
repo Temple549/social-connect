@@ -10,7 +10,8 @@ interface PostPreviewProps {
 
 /** Roughly how a post will look. Nothing is imitated that the platforms do not document. */
 export function PostPreview({ account, caption, media }: PostPreviewProps) {
-  const image = media.length === 1 && media[0].type === 'image' ? media[0] : undefined;
+  const original = media.length === 1 && media[0].type === 'image' ? media[0] : undefined;
+  const image = (account.platform === 'instagram' && original?.instagram) || original;
   const text = caption && (
     <p className="whitespace-pre-wrap break-words p-3 text-sm text-gray-900">{caption}</p>
   );

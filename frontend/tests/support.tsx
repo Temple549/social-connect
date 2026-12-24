@@ -47,7 +47,7 @@ export function stubApi(replies: Replies): SentRequest[] {
       );
       if (!match) throw new Error(`No endpoint for ${init?.method} ${path}`);
       const [name, endpoint] = match;
-      const request = { name, url, body: init?.body ? JSON.parse(String(init.body)) : undefined };
+      const request = { name, url, body: init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(String(init.body)) : undefined };
       if (endpoint.body) endpoint.body.parse(request.body);
       if (endpoint.query) endpoint.query.parse(Object.fromEntries(url.searchParams));
       sent.push(request);

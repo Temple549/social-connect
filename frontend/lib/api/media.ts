@@ -95,3 +95,20 @@ export async function deleteMedia(
 
   await request(endpoints.deleteMedia, { token, params: { contentId, mediaId } });
 }
+
+/** Add or replace the JPEG that Instagram gets instead of the original. */
+export async function saveInstagramCopy(contentId: string, mediaId: string, file: File): Promise<Media> {
+  const token = getToken();
+  if (!token) throw new Error('Not authenticated');
+
+  const form = new FormData();
+  form.append('file', file);
+  return (await request(endpoints.saveInstagramCopy, { token, params: { contentId, mediaId }, form })).data;
+}
+
+export async function removeInstagramCopy(contentId: string, mediaId: string): Promise<Media> {
+  const token = getToken();
+  if (!token) throw new Error('Not authenticated');
+
+  return (await request(endpoints.removeInstagramCopy, { token, params: { contentId, mediaId } })).data;
+}
