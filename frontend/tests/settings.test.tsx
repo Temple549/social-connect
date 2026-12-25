@@ -62,14 +62,14 @@ const type = async (label: string, text: string) => {
 const isOff = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name }).disabled;
 
 describe('Finding the settings', () => {
-  it('leads there from the name, and on a phone from the menu', async () => {
+  it('leads there from the name, of which a phone shows only the symbol', async () => {
     await show();
     const name = screen.getByRole('link', { name: 'Settings of Ada Obi' });
     expect([name.getAttribute('href'), name.getAttribute('aria-current')]).toEqual(['/dashboard/settings', 'page']);
-    const inMenu = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Settings' });
-    expect(inMenu.getAttribute('href')).toBe('/dashboard/settings');
-    // The two are never visible together
-    expect([name.className.includes('hidden'), inMenu.className.includes('sm:hidden')]).toEqual([true, true]);
+    expect(name.className).not.toMatch(/hidden/);
+    expect(within(name).getByText('Ada Obi').className).toMatch(/hidden .*sm:block/);
+    // The menu row has no room for it on a phone
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).queryByRole('link', { name: 'Settings' })).toBeNull();
   });
 });
 
