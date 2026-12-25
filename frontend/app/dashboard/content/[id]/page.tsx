@@ -124,7 +124,7 @@ export default function ContentDetailPage() {
   }
 
   const canEdit = content.status === 'draft' || content.status === 'failed';
-  const scheduleLabel = { draft: 'Schedule', scheduled: 'Reschedule', failed: 'Reschedule' }[
+  const scheduleLabel = { draft: 'Publish or schedule', scheduled: 'Reschedule', failed: 'Reschedule' }[
     content.status as string
   ];
 

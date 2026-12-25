@@ -138,7 +138,7 @@ describe('The image on the page of a post', () => {
     const uploads = stubUploads(() => new Promise((resolve) => { arrive = () => { media = [image]; resolve(stored); }; }));
     renderScreen(<ContentDetailPage />);
     await screen.findByLabelText('Add image');
-    const schedule = () => screen.getByRole('button', { name: 'Schedule' }) as HTMLButtonElement;
+    const schedule = () => screen.getByRole('button', { name: 'Publish or schedule' }) as HTMLButtonElement;
     expect(schedule().disabled).toBe(false);
     pick(file());
     await waitFor(() => expect(uploads).toEqual(['bread.jpg']));
