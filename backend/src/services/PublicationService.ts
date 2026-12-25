@@ -180,6 +180,18 @@ export const PublicationService = {
   },
 
   /**
+   * Remember the video that Facebook accepted. This also works after the lease was lost: without
+   * the ID, whoever took over could only guess what became of it.
+   */
+  async saveAcceptedVideo(claim: ClaimedPublication, videoId: string): Promise<boolean> {
+    const result = await Publication.updateOne(
+      { _id: claim._id, operationId: claim.operationId, status: 'publishing' },
+      { $set: { providerContainerId: videoId } }
+    );
+    return result.matchedCount === 1;
+  },
+
+  /**
    * Record that the post is about to be sent. The caller must not send it if this
    * returns false: another worker may already have taken over.
    */

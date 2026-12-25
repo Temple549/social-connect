@@ -5,6 +5,8 @@ export const publishingConfig = {
   heartbeatMs: 30_000,
   /** Must stay well below leaseMs, so a call cannot outlive the lease that covers it. */
   requestTimeoutMs: 30_000,
+  /** Facebook may load the whole video before it answers. The heartbeat keeps the lease meanwhile. */
+  videoRequestTimeoutMs: 100_000,
   /** Wait between two checks of an Instagram container inside one attempt. */
   containerPollMs: 5_000,
 
@@ -16,6 +18,11 @@ export const publishingConfig = {
 
   /** Waits before each check of an unclear result. After the last one the user must decide. */
   reconcileDelaysMs: [30_000, 120_000, 300_000],
+  /**
+   * The same for a video that Facebook has accepted and is preparing: about 40 minutes. It can be
+   * asked about by its ID, so waiting longer costs nothing.
+   */
+  videoCheckDelaysMs: [15_000, 30_000, 30_000, 60_000, 60_000, 120_000, 120_000, 300_000, 300_000, 600_000, 600_000],
 
   /** Longest wait for Redis. It retries for much longer on its own, and MongoDB already has the data. */
   queueTimeoutMs: 2_000,

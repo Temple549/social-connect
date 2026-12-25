@@ -1,7 +1,7 @@
 import mongoose, { ClientSession, Types } from 'mongoose';
 import { log } from '../config/logger';
 import { Content } from '../models/Content';
-import { canHaveInstagramCopy, checkPost, isPublishable } from '../contracts';
+import { canHaveInstagramCopy, checkPost, isPublishable, type VideoFacts } from '../contracts';
 import { IInstagramCopy, IMedia, Media } from '../models/Media';
 import { imageDimensions } from '../utils/image-dimensions';
 import { matchesDeclaredMediaType } from '../utils/media-validation';
@@ -21,6 +21,7 @@ export interface CreateMediaInput {
   size: number;
   width?: number;
   height?: number;
+  video?: VideoFacts;
 }
 
 export interface MediaResult {
@@ -36,6 +37,7 @@ export interface MediaResult {
   size: number;
   width?: number;
   height?: number;
+  video?: VideoFacts;
   instagram?: IInstagramCopy;
   createdAt: Date;
   updatedAt: Date;
@@ -55,6 +57,7 @@ function toResult(media: IMedia & { _id: Types.ObjectId }): MediaResult {
     size: media.size,
     width: media.width,
     height: media.height,
+    video: media.video,
     instagram: media.instagram,
     createdAt: media.createdAt,
     updatedAt: media.updatedAt,
@@ -206,6 +209,12 @@ async function replaceCopy(
   return toResult({ ...(previous as IMedia & { _id: Types.ObjectId }), instagram });
 }
 
+export async function findMedia(reference: MediaReference): Promise<MediaResult> {
+  const media = await Media.findOne(filterOf(reference)).lean<IMedia & { _id: Types.ObjectId }>();
+  if (!media) throw mediaNotFound();
+  return toResult(media);
+}
+
 export async function getMediaByContent(
   contentId: Types.ObjectId,
   workspaceId: Types.ObjectId
@@ -235,7 +244,11 @@ export async function getMediaByContent(
  * 
  * @throws Error if Content not found or doesn't belong to workspace
  */
-export async function createMedia(input: CreateMediaInput): Promise<MediaResult> {
+export async function createMedia(
+  input: CreateMediaInput,
+  /** Runs in the same transaction. If it fails, nothing is stored. */
+  also?: (mediaId: Types.ObjectId, session: ClientSession) => Promise<void>
+): Promise<MediaResult> {
   let media: MediaResult | undefined;
   await mongoose.connection.transaction(async (session) => {
     await holdEditable(input.contentId, input.workspaceId, session);
@@ -253,10 +266,12 @@ export async function createMedia(input: CreateMediaInput): Promise<MediaResult>
           size: input.size,
           width: input.width,
           height: input.height,
+          video: input.video,
         },
       ],
       { session }
     );
+    await also?.(created._id, session);
     media = toResult(created);
   });
   return media!;

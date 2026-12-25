@@ -108,21 +108,31 @@ async function retryOrFail(claim: ClaimedPublication, error: PublishError): Prom
   return 'retry';
 }
 
+/** A video that Facebook accepted can be asked about by its ID, so it is given more time. */
+const checkDelaysFor = ({ platform, providerContainerId }: ClaimedPublication): readonly number[] =>
+  platform === 'facebook' && providerContainerId
+    ? publishingConfig.videoCheckDelaysMs
+    : publishingConfig.reconcileDelaysMs;
+
 /** Leave the publication unowned until its next check, or hand it to the user after the last. */
-async function checkLater(claim: ClaimedPublication): Promise<RunResult> {
-  const delay = publishingConfig.reconcileDelaysMs[claim.reconcileAttempts ?? 0];
+async function checkLater(claim: ClaimedPublication, isPreparing = false): Promise<RunResult> {
+  const delay = checkDelaysFor(claim)[claim.reconcileAttempts ?? 0];
   if (delay === undefined) {
     await PublicationService.markNeedsReview(claim, {
-      code: 'OUTCOME_UNKNOWN',
-      message:
-        'We could not confirm whether this post was published. Check the account, then tell us what you see.',
+      code: isPreparing ? 'VIDEO_PROCESSING' : 'OUTCOME_UNKNOWN',
+      message: isPreparing
+        ? 'Facebook has been preparing this video for a long time. Check the Page, then tell us what you see.'
+        : 'We could not confirm whether this post was published. Check the account, then tell us what you see.',
     });
     return 'needs_review';
   }
-  await PublicationService.awaitReconciliation(claim, new Date(Date.now() + delay), {
-    code: 'OUTCOME_UNKNOWN',
-    message: 'Meta did not confirm this post. Checking whether it was published.',
-  });
+  await PublicationService.awaitReconciliation(
+    claim,
+    new Date(Date.now() + delay),
+    isPreparing
+      ? { code: 'VIDEO_PROCESSING', message: 'Facebook is preparing the video. This can take some minutes.' }
+      : { code: 'OUTCOME_UNKNOWN', message: 'Meta did not confirm this post. Checking whether it was published.' }
+  );
   return 'checking';
 }
 
@@ -189,18 +199,29 @@ export async function runPublication(reference: PublicationReference): Promise<R
       async saveContainer(containerId) {
         if (!(await PublicationService.saveContainer(claim, containerId))) throw new LeaseLostError();
       },
+      async saveAcceptedVideo(videoId) {
+        claim.providerContainerId = videoId;
+        if (!(await PublicationService.saveAcceptedVideo(claim, videoId))) {
+          log.error('A video that Facebook accepted could not be recorded', { ...describe(claim), videoId });
+        }
+      },
     };
     const publish = claim.platform === 'facebook' ? publishFacebookContent : publishInstagramContent;
 
     let result: RunResult;
     try {
-      const { platformPostId } = await publish(
+      const sent = await publish(
         { workspaceId: claim.workspace, contentId: claim.content, socialAccountId: claim.socialAccount },
         hooks
       );
-      await saveSuccess(claim, platformPostId);
-      await PublicationService.finishAttempt(claim, 'published', { platformPostId });
-      result = 'published';
+      if (sent.isPreparing) {
+        // Nothing is published yet. Recovery asks from now on, and finishes this attempt
+        result = await checkLater(claim, true);
+      } else {
+        await saveSuccess(claim, sent.platformPostId);
+        await PublicationService.finishAttempt(claim, 'published', { platformPostId: sent.platformPostId });
+        result = 'published';
+      }
     } catch (error) {
       result = await handleFailure(claim, error);
     }
@@ -224,7 +245,7 @@ async function askProvider(claim: ClaimedPublication): Promise<ReconcileResult> 
       submittedAt: claim.submittedAt!,
       submittedText: claim.submittedText ?? '',
       containerId: claim.providerContainerId,
-      lastCheck: (claim.reconcileAttempts ?? 0) >= publishingConfig.reconcileDelaysMs.length,
+      lastCheck: (claim.reconcileAttempts ?? 0) >= checkDelaysFor(claim).length,
     });
   } catch (error) {
     log.warn('Could not check a publishing outcome', {
@@ -269,14 +290,17 @@ export async function reconcilePublication(publicationId: Types.ObjectId): Promi
             )
           : 'failed';
         if (!answer.canRetry) {
-          await PublicationService.markFailed(claim, {
-            code: 'NOT_PUBLISHED',
-            message: 'Meta could not publish this post. You can reschedule it.',
-          });
+          await PublicationService.markFailed(
+            claim,
+            answer.reason ?? {
+              code: 'NOT_PUBLISHED',
+              message: 'Meta could not publish this post. You can reschedule it.',
+            }
+          );
         }
-        await PublicationService.finishAttempt(claim, 'failed', { errorCode: 'NOT_PUBLISHED' });
+        await PublicationService.finishAttempt(claim, 'failed', { errorCode: answer.reason?.code ?? 'NOT_PUBLISHED' });
       } else {
-        result = await checkLater(claim);
+        result = await checkLater(claim, answer.outcome === 'preparing');
       }
     }
 

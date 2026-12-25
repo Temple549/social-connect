@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { dateTimeSchema, idSchema, paginationQuerySchema, platformSchema } from './common';
+import { videoFactsSchema } from './mp4';
+import { VIDEO_UPLOAD } from './post-checks';
 
 export const MAX_CAPTION_LENGTH = 2200;
 
@@ -143,7 +145,31 @@ export const mediaSchema = z.object({
   height: z.number().nullable(),
   /** Used for Instagram instead of the original, if there is one. */
   instagram: instagramCopySchema.nullable(),
+  /** What the server read from a video itself; null for images. */
+  video: videoFactsSchema.nullable(),
   createdAt: dateTimeSchema,
   updatedAt: dateTimeSchema,
 });
 export type Media = z.infer<typeof mediaSchema>;
+
+export const startVideoUploadSchema = z.object({
+  fileName: z.string().trim().min(1, { message: 'A file name is required.' }).max(255, { message: 'The file name is too long.' }),
+  mimeType: z.enum(VIDEO_UPLOAD.types, { message: 'Only MP4 and MOV videos can be uploaded.' }),
+  size: z
+    .number()
+    .int()
+    .positive()
+    .max(VIDEO_UPLOAD.maxBytes, { message: `Videos can be at most ${VIDEO_UPLOAD.maxBytes / 1024 / 1024} MB.` }),
+});
+export type StartVideoUploadInput = z.infer<typeof startVideoUploadSchema>;
+
+/** Permission to send one video straight to Cloudinary. It does not pass through this server. */
+export const videoUploadSchema = z.object({
+  uploadId: idSchema,
+  url: z.url(),
+  /** To be sent as form fields, unchanged, together with `file`. */
+  fields: z.record(z.string(), z.string()),
+  /** After this the permission is void and what arrived is deleted. */
+  expiresAt: dateTimeSchema,
+});
+export type VideoUpload = z.infer<typeof videoUploadSchema>;

@@ -15,8 +15,9 @@ export async function graphRequest(input: {
   path: string;
   accessToken: string;
   fields?: Record<string, string>;
+  timeoutMs?: number;
 }): Promise<Record<string, unknown>> {
-  const { stage, method, path, accessToken, fields } = input;
+  const { stage, method, path, accessToken, fields, timeoutMs = publishingConfig.requestTimeoutMs } = input;
   let response: Response;
   let text: string;
   const url = new URL(`${GRAPH_HOST}/${env.META_API_VERSION}${path}`);
@@ -29,7 +30,7 @@ export async function graphRequest(input: {
         ...(fields ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
       },
       body: fields ? new URLSearchParams(fields) : undefined,
-      signal: AbortSignal.timeout(publishingConfig.requestTimeoutMs),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     text = await response.text();
   } catch (error) {

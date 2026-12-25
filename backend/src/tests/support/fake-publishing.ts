@@ -14,6 +14,13 @@ export class FakePublishing {
   instagramPosts: SentPost[] = [];
   containers = new Map<string, { status: string; text: string }>();
   calls: string[] = [];
+  /** Videos that Facebook accepted, and how far it is with each. Only a ready one shows in the feed. */
+  videos = new Map<string, SentPost & { url: string; state: string }>();
+  newVideoState = 'processing';
+  /** What Instagram was asked to prepare. */
+  containerRequests: Array<Record<string, string>> = [];
+  /** The number Instagram gives for a failed container. */
+  containerProblem?: number;
   /** The image addresses each platform was asked to fetch. */
   images = { facebook: [] as string[], instagram: [] as string[] };
   newContainerStatus = 'FINISHED';
@@ -40,7 +47,7 @@ export class FakePublishing {
 
   /** How many times a post was sent to Meta, successfully or not. */
   get submissions(): number {
-    return this.calls.filter((call) => /^POST .*\/(feed|photos|media_publish)$/.test(call)).length;
+    return this.calls.filter((call) => /^POST .*\/(feed|photos|videos|media_publish)$/.test(call)).length;
   }
 
   install(): void {
@@ -53,7 +60,7 @@ export class FakePublishing {
       const token = new Headers(init?.headers).get('Authorization')?.replace('Bearer ', '') ?? '';
       const proof = createHmac('sha256', process.env.META_APP_SECRET!).update(token).digest('hex');
       if (url.searchParams.get('appsecret_proof') !== proof) return FakePublishing.error(400, 100);
-      const reply = method === 'POST' ? this.post(path, new URLSearchParams(String(init?.body))) : this.get(path);
+      const reply = method === 'POST' ? this.post(path, new URLSearchParams(String(init?.body))) : this.get(path, url.searchParams.get('fields') ?? '');
       if (reply instanceof Error) throw reply;
       return reply;
     }) as typeof fetch;
@@ -65,7 +72,8 @@ export class FakePublishing {
 
   reset(): void {
     Object.assign(this, {
-      facebookPosts: [], instagramPosts: [], containers: new Map(), calls: [], images: { facebook: [], instagram: [] },
+      facebookPosts: [], instagramPosts: [], containers: new Map(), videos: new Map(), newVideoState: 'processing',
+      containerRequests: [], containerProblem: undefined, calls: [], images: { facebook: [], instagram: [] },
       newContainerStatus: 'FINISHED', submitReplies: [], feedUnavailable: false,
       permalink: 'https://www.instagram.com/p/AbC123/',
     });
@@ -90,7 +98,15 @@ export class FakePublishing {
       this.images.facebook.push(fields.get('url')!);
       return this.submit(this.facebookPosts, fields.get('caption')!, (id) => ({ id: `photo_of_${id}`, post_id: id }));
     }
+    if (path.endsWith('/videos')) {
+      const list: SentPost[] = [];
+      return this.submit(list, fields.get('description')!, (id) => ({ id: `video_of_${id}` }), () => {
+        const [post] = list;
+        this.videos.set(`video_of_${post.id}`, { ...post, url: fields.get('file_url')!, state: this.newVideoState });
+      });
+    }
     if (path.endsWith('/media')) {
+      this.containerRequests.push(Object.fromEntries(fields));
       this.images.instagram.push(fields.get('image_url')!);
       const id = `container_${this.nextId++}`;
       this.containers.set(id, { status: this.newContainerStatus, text: fields.get('caption')! });
@@ -105,16 +121,35 @@ export class FakePublishing {
     return FakePublishing.error(400, 100);
   }
 
-  private get(path: string): Reply {
+  private get(path: string, fields: string): Reply {
     const container = this.containers.get(path.slice(1));
-    if (container) return this.json({ status_code: container.status });
+    if (container) {
+      return this.json(
+        fields === 'status' ? { status: `Error: Media upload has failed with error code ${this.containerProblem}` } : { status_code: container.status }
+      );
+    }
+    const video = this.videos.get(path.slice(1));
+    if (video) {
+      const failed = video.state === 'error';
+      return this.json({
+        id: path.slice(1),
+        status: {
+          video_status: video.state,
+          processing_phase: { status: failed ? 'error' : 'complete', ...(failed ? { error: { message: 'provider-detail-must-never-leak' } } : {}) },
+          publishing_phase: { status: video.state === 'ready' ? 'complete' : 'not_started' },
+        },
+      });
+    }
     if (this.instagramPosts.some(({ id }) => path === `/${id}`)) {
       return this.permalink ? this.json({ permalink: this.permalink }) : FakePublishing.error(500, 2);
     }
     if (path.endsWith('/feed')) {
       return this.feedUnavailable
         ? FakePublishing.error(500, 2)
-        : this.json({ data: this.facebookPosts.map(({ id, text, createdAt }) => ({ id, message: text, created_time: createdAt })) });
+        : this.json({
+            data: [...this.facebookPosts, ...[...this.videos.values()].filter(({ state }) => state === 'ready')]
+              .map(({ id, text, createdAt }) => ({ id, message: text, created_time: createdAt })),
+          });
     }
     if (path.endsWith('/media')) {
       return this.json({ data: this.instagramPosts.map(({ id, text, createdAt }) => ({ id, caption: text, timestamp: createdAt })) });

@@ -1,4 +1,5 @@
 import mongoose, {Schema, Types} from "mongoose";
+import type { VideoFacts } from '../contracts';
 
 export interface IInstagramCopy {
     url: string;
@@ -21,6 +22,8 @@ export interface IMedia {
     /** As people see the image, with any rotation applied. Absent if unknown. */
     width?: number;
     height?: number;
+    /** What was read from a video itself. Absent for images. */
+    video?: VideoFacts;
     /** A JPEG copy that fits Instagram. Facebook uses the original. */
     instagram?: IInstagramCopy;
     createdAt: Date;
@@ -73,6 +76,17 @@ const mediaSchema = new Schema<IMedia>({
     },
     height: {
         type: Number,
+    },
+    video: {
+        type: new Schema<VideoFacts>(
+            {
+                duration: { type: Number, required: true },
+                videoCodec: { type: String, required: true },
+                audioCodec: { type: String, default: null },
+                frameRate: { type: Number, default: null },
+            },
+            { _id: false }
+        ),
     },
     instagram: {
         type: new Schema<IInstagramCopy>(

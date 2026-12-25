@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { Types } from 'mongoose';
 import { log } from '../config/logger';
-import { endpoints } from '../contracts';
+import { endpoints, StartVideoUploadInput } from '../contracts';
 import { ValidationError } from '../errors';
 import { deleteMediaAsset, uploadMediaBuffer } from '../services/cloudinary.service';
 import {
@@ -12,6 +12,7 @@ import {
   removeInstagramCopy,
   saveInstagramCopy,
 } from '../services/media.service';
+import { finishVideoUpload, startVideoUpload } from '../services/video-upload.service';
 import { imageDimensions } from '../utils/image-dimensions';
 import { matchesDeclaredMediaType } from '../utils/media-validation';
 import { respond } from '../utils/respond';
@@ -100,6 +101,46 @@ export async function createMediaController(
     }
 
     respond(res, endpoints.uploadMedia, { data: toMedia(media) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/** The video itself does not come here; see video-upload.service. */
+export async function startVideoUploadController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { uploadId, expiresAt, ...permission } = await startVideoUpload(
+      {
+        contentId: new Types.ObjectId(req.params.id as string),
+        workspaceId: new Types.ObjectId(req.workspaceId),
+        userId: new Types.ObjectId(req.userId),
+      },
+      req.body as StartVideoUploadInput
+    );
+    respond(res, endpoints.startVideoUpload, {
+      data: { ...permission, uploadId: uploadId.toString(), expiresAt: expiresAt.toISOString() },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function finishVideoUploadController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const media = await finishVideoUpload({
+      uploadId: new Types.ObjectId(req.params.uploadId as string),
+      contentId: new Types.ObjectId(req.params.id as string),
+      workspaceId: new Types.ObjectId(req.workspaceId),
+    });
+    respond(res, endpoints.finishVideoUpload, { data: toMedia(media) });
   } catch (error) {
     next(error);
   }

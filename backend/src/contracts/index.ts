@@ -7,6 +7,7 @@ export * from './common';
 export * from './dashboard';
 export * from './endpoints';
 export * from './jobs';
+export * from './mp4';
 export * from './notifications';
 export * from './post-checks';
 export * from './publishing';
