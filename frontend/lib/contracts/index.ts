@@ -6,6 +6,7 @@ export * from './auth';
 export * from './calendar';
 export * from './comments';
 export * from './common';
+export * from './dashboard';
 export * from './endpoints';
 export * from './jobs';
 export * from './notifications';

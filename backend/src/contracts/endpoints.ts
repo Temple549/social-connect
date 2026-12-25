@@ -4,6 +4,7 @@ import * as analytics from './analytics';
 import * as auth from './auth';
 import * as calendar from './calendar';
 import * as comments from './comments';
+import * as dashboard from './dashboard';
 import { dataOf, idSchema, messageSchema, pageOf } from './common';
 import * as jobs from './jobs';
 import * as notifications from './notifications';
@@ -51,6 +52,9 @@ export const endpoints = {
   // Workspace
   getWorkspace: { method: 'GET', path: '/workspace', tag: 'Workspace', summary: 'Get the signed-in user\'s workspace', access: 'workspace', status: 200, response: dataOf(auth.workspaceSchema) },
   updateWorkspace: { method: 'PATCH', path: '/workspace', tag: 'Workspace', summary: 'Choose the time zone; scheduled posts keep their real moment', access: 'workspace', status: 200, body: auth.updateWorkspaceSchema, response: dataOf(auth.workspaceSchema) },
+
+  // Dashboard
+  getDashboard: { method: 'GET', path: '/dashboard', tag: 'Dashboard', summary: 'The next and latest posts, comments without an answer, and drafts', access: 'workspace', status: 200, response: dataOf(dashboard.dashboardSchema) },
 
   // Notifications
   getNotifications: { method: 'GET', path: '/notifications', tag: 'Notifications', summary: 'What needs the user, and what was published', access: 'workspace', status: 200, response: dataOf(notifications.notificationsSchema) },

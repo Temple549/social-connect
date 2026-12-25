@@ -1,8 +1,9 @@
 import { Types } from 'mongoose';
-import { CALENDAR_CAPTION_LENGTH, MAX_CALENDAR_POSTS, type Calendar, type CalendarPost } from '../contracts';
+import { MAX_CALENDAR_POSTS, type Calendar, type CalendarPost } from '../contracts';
 import { Content } from '../models/Content';
 import { Publication } from '../models/Publication';
 import { SocialAccount } from '../models/SocialAccount';
+import { excerptOf } from '../utils/excerpt';
 import type { StoredPublication } from './PublicationService';
 
 /** A post has at most one publication per platform. */
@@ -41,8 +42,7 @@ export async function getCalendar(workspaceId: string, from: Date, to: Date): Pr
     return [
       {
         id,
-        // By character, so an emoji is never cut in half
-        caption: content.caption ? [...content.caption].slice(0, CALENDAR_CAPTION_LENGTH).join('') : null,
+        caption: content.caption ? excerptOf(content.caption) : null,
         status: content.status,
         publications: byPost.get(id)!.map((publication) => ({
           id: publication._id.toString(),

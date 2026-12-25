@@ -92,6 +92,8 @@ publicationSchema.index({ workspace: 1, status: 1 });
 publicationSchema.index({ workspace: 1, dueAt: 1 });
 // Notifications read the latest results of one workspace.
 publicationSchema.index({ workspace: 1, status: 1, settledAt: -1 });
+// The home page reads the latest posts of one workspace.
+publicationSchema.index({ workspace: 1, status: 1, publishedAt: -1 });
 publicationSchema.index({ workspace: 1, content: 1, platform: 1 }, { unique: true });
 // Recovery looks across workspaces for due work and for expired leases.
 publicationSchema.index({ status: 1, dueAt: 1 });
