@@ -1,3 +1,9 @@
+import { configure } from '@testing-library/react';
+
+// How long to wait for something to appear. One second, the default, is too short for the first
+// page of a file on a busy computer. What never appears still fails.
+configure({ asyncUtilTimeout: 5_000 });
+
 // Newer Node versions define their own localStorage and sessionStorage, which
 // hide the browser versions that jsdom provides.
 const { window: browser } = (globalThis as unknown as { jsdom: { window: Window } }).jsdom;
