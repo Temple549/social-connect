@@ -220,3 +220,16 @@ it after 30 days, or 7 unused. The app and the API must therefore share a main d
 Replacing it at every renewal can reveal a stolen one, but signs honest people out when two tabs renew
 together or an answer is lost. Scripts cannot read the cookie, so the gain is small. A new password ends
 older logins because each one carries a fingerprint of the password it was made with.
+
+### Notifications have no list of their own (2026-12-25, R5.5)
+They are read from posts and accounts, so they cannot miss an event, repeat it, or outlive a problem that was
+solved. The publishing code only records when a result was reached (`settledAt`), in the write that records the
+result. Emails would be made from the same lines.
+
+### Connected accounts are checked daily (2026-12-25, R5.5, owner approved)
+Meta does not tell apps when access ends. The check only reads. No answer from Meta changes nothing.
+
+### Pictures are judged by their content (2026-12-25, R5.6, owner approved)
+Formats that cannot be published, and photos over 10 MB, become a JPEG in the browser, and the user sees the
+result first. PNG and GIF stay as they are: PNG is still not converted for Instagram without asking. The server
+keeps refusing files whose content does not match their type.

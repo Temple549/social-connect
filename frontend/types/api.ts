@@ -13,6 +13,8 @@ export type {
   MetaDiscovery,
   Metric,
   MetricTotal,
+  Notification,
+  Notifications,
   Pagination,
   Platform,
   Publication,

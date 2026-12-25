@@ -15,6 +15,10 @@ export interface ISocialAccount {
     /** The person's tasks on the Page. */
     pageTasks?: string[];
     status: 'connected' | 'disconnected' | 'expired' | 'error';
+    /** Since when it does not work. Unset while it does. */
+    problemSince?: Date;
+    /** When Meta is asked again whether it still works; see account-check.service. */
+    nextCheckAt?: Date;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -74,10 +78,17 @@ const socialAccountSchema = new Schema<ISocialAccount>(
         enum: ['connected', 'disconnected', 'expired', 'error'],
         default: 'connected',
     },
+    problemSince: {
+        type: Date,
+    },
+    nextCheckAt: {
+        type: Date,
+    },
 }, { timestamps: true });
 
 
 // Compound index — speeds up queries filtering by workspace and platform together
 socialAccountSchema.index({ workspace: 1, platform: 1, platformAccountId: 1 }, { unique: true });
+socialAccountSchema.index({ status: 1, nextCheckAt: 1 });
 
 export const SocialAccount = mongoose.model<ISocialAccount>('SocialAccount', socialAccountSchema);

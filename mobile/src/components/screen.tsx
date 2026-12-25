@@ -3,6 +3,7 @@ import { useState, useSyncExternalStore, type PropsWithChildren, type ReactNode 
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { space, useTheme } from '@/lib/theme';
+import { NotificationBell } from './notification-bell';
 import { Button, EmptyState, Notice, Txt } from './ui';
 
 export function useIsOnline(): boolean {
@@ -55,6 +56,7 @@ export function TabScreen({
           </Txt>
         </View>
         {right}
+        <NotificationBell />
       </View>
       {online ? null : (
         <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>

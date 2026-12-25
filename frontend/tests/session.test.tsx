@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,6 +28,8 @@ function server(options: { valid: () => string; renew: () => Reply; logout?: () 
   vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
     const path = new URL(input).pathname.replace('/api/v1', '');
     const token = new Headers(init?.headers).get('Authorization')?.replace('Bearer ', '');
+    // The bell in the header asks on its own; see notifications.test.tsx
+    if (path === '/notifications') return new Response(JSON.stringify({ data: { needsYou: [], published: [], newCount: 0, complete: true } }));
     asked.push(token ? `${path} ${token}` : path);
     // The server is busy for a moment, so that requests really overlap
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -174,7 +177,12 @@ it('wrong credentials are not mistaken for an ended login', async () => {
 });
 
 describe('The dashboard', () => {
-  const open = () => render(<DashboardLayout><p>My posts</p></DashboardLayout>);
+  const open = () =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <DashboardLayout><p>My posts</p></DashboardLayout>
+      </QueryClientProvider>
+    );
 
   it('opens after a reload without signing in again', async () => {
     const asked = server({ valid: () => 'new', renew: () => renewed('new') });

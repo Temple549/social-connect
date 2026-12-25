@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { User, Workspace } from '@/types/api';
+import { NotificationBell } from './NotificationBell';
 
 const LINKS = [
   { href: '/dashboard', label: 'Dashboard' },
@@ -50,6 +51,7 @@ export function DashboardHeader({ user, workspace, onLogout }: DashboardHeaderPr
               {user.firstName} {user.lastName}
             </span>
           )}
+          <NotificationBell />
           <button
             type="button"
             onClick={onLogout}

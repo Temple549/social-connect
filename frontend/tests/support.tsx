@@ -65,6 +65,34 @@ export function stubApi(replies: Replies): SentRequest[] {
   return sent;
 }
 
+/** Stand in for uploads, which use XMLHttpRequest. Returns the file names that were sent. */
+export function stubUploads(answer: (attempt: number) => { status: number; body: unknown } | 'lost' | Promise<{ status: number; body: unknown }>): string[] {
+  const sent: string[] = [];
+  vi.stubGlobal(
+    'XMLHttpRequest',
+    class extends EventTarget {
+      upload = new EventTarget();
+      status = 0;
+      responseText = '';
+      open() {}
+      setRequestHeader() {}
+      async send(form: FormData) {
+        sent.push((form.get('file') as File).name);
+        this.upload.dispatchEvent(new ProgressEvent('progress', { lengthComputable: true, loaded: 40, total: 100 }));
+        const reply = await answer(sent.length);
+        if (reply === 'lost') {
+          this.dispatchEvent(new Event('error'));
+          return;
+        }
+        this.status = reply.status;
+        this.responseText = JSON.stringify(reply.body);
+        this.dispatchEvent(new Event('load'));
+      }
+    }
+  );
+  return sent;
+}
+
 export const authResult = (changes: Partial<AuthResult> = {}): AuthResult => ({
   accessToken: 'test-token',
   expiresIn: 600,

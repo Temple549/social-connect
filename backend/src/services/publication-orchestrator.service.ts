@@ -158,7 +158,7 @@ async function handleFailure(claim: ClaimedPublication, error: unknown): Promise
       if (providerCode !== undefined || httpStatus !== undefined) {
         await SocialAccount.updateOne(
           { _id: claim.socialAccount, workspace: claim.workspace, status: 'connected' },
-          { $set: { status: 'expired' } }
+          { $set: { status: 'expired', problemSince: new Date() } }
         );
       }
     // falls through

@@ -73,6 +73,13 @@ export const calendarOf = (zone: string, days: string[]) =>
     refetchInterval: MINUTE_MS,
   });
 
+export const notifications = queryOptions({
+  queryKey: ['notifications'],
+  queryFn: api.getNotifications,
+  refetchInterval: MINUTE_MS,
+  refetchOnWindowFocus: 'always',
+});
+
 export const mediaFor = (id: string) =>
   queryOptions({
     queryKey: ['media', id],
@@ -115,6 +122,7 @@ export function invalidateContent(client: QueryClient, id: string) {
   return Promise.all([
     client.invalidateQueries({ queryKey: ['content'] }),
     client.invalidateQueries({ queryKey: ['calendar'] }),
+    client.invalidateQueries({ queryKey: notifications.queryKey }),
     client.invalidateQueries({ queryKey: ['media', id] }),
     client.invalidateQueries({ queryKey: ['publications', id] }),
   ]);
@@ -124,5 +132,6 @@ export function invalidateAccounts(client: QueryClient) {
   return Promise.all([
     client.invalidateQueries({ queryKey: accounts.queryKey }),
     client.invalidateQueries({ queryKey: adAccounts.queryKey }),
+    client.invalidateQueries({ queryKey: notifications.queryKey }),
   ]);
 }

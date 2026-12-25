@@ -85,6 +85,12 @@ export const saveInstagramCopy = async (contentId: string, mediaId: string, uri:
 export const removeInstagramCopy = async (contentId: string, mediaId: string) =>
   (await request(endpoints.removeInstagramCopy, { params: { contentId, mediaId } })).data;
 
+// Notifications
+export const getNotifications = async () => (await request(endpoints.getNotifications)).data;
+/** `upTo` is the time of the newest line that was shown. Anything later stays new. */
+export const markNotificationsSeen = async (upTo: string) =>
+  (await request(endpoints.markNotificationsSeen, { body: { upTo } })).data;
+
 // Comments
 export const listComments = (id: string, query: { platform: Platform; page: number }) =>
   request(endpoints.listComments, { params: { id }, query });

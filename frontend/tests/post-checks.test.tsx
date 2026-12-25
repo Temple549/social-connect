@@ -2,7 +2,6 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ContentDetailPage from '@/app/dashboard/content/[id]/page';
-import { MediaUpload } from '@/components/features/MediaUpload';
 import { PublishModal } from '@/components/features/PublishModal';
 import type { Content, Media, Publication, SocialAccount } from '@/types/api';
 import { DATE, dates, ID, renderScreen, stubApi } from './support';
@@ -149,24 +148,8 @@ describe('The post page', () => {
       renderScreen(<ContentDetailPage />);
       expect(await screen.findByText('bread.jpg')).toBeTruthy();
       expect(!!screen.queryByRole('button', { name: 'Remove' }), status).toBe(removable);
-      expect(!!screen.queryByLabelText('Upload an image'), status).toBe(removable);
+      expect(screen.queryByLabelText('Add image'), 'a post has one image').toBeNull();
       cleanup();
     }
-  });
-});
-
-describe('Choosing a file', () => {
-  it('accepts what can be published and explains the rest', async () => {
-    renderScreen(<MediaUpload contentId={ID.content} />);
-    const input = screen.getByLabelText('Upload an image') as HTMLInputElement;
-    expect(input.accept).toBe('image/jpeg,image/png,image/gif');
-    const pick = (type: string) => fireEvent.change(input, { target: { files: [new File(['x'], 'file', { type })] } });
-    pick('video/mp4');
-    expect(screen.getByText(/Videos cannot be published yet/)).toBeTruthy();
-    pick('image/webp');
-    expect(screen.getByText(/choose a JPEG, PNG or GIF/)).toBeTruthy();
-    pick('image/png');
-    expect(await screen.findByRole('button', { name: 'Upload' })).toBeTruthy();
-    expect(screen.queryByText(/cannot be published/)).toBeNull();
   });
 });

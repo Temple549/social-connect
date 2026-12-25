@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { deleteContent, getContent, unscheduleContent, updateContent } from '@/lib/api/content';
 import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
@@ -15,6 +15,7 @@ import { PublishModal } from '@/components/features/PublishModal';
 import { PublicationStatus } from '@/components/features/PublicationStatus';
 import { Comments } from '@/components/features/Comments';
 import { ContentInsights } from '@/components/features/ContentInsights';
+import { uploadKey } from '@/lib/api/media';
 import { useTimeZone } from '@/lib/hooks/useTimeZone';
 
 // Content pages require authentication and cannot be statically generated
@@ -31,6 +32,8 @@ export default function ContentDetailPage() {
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const { name: zoneName, format } = useTimeZone();
+  // Publishing now would leave the image out
+  const isUploading = useIsMutating({ mutationKey: uploadKey(contentId) }) > 0;
 
   const { data: content, isLoading, error } = useQuery({
     queryKey: ['content', contentId],
@@ -121,7 +124,7 @@ export default function ContentDetailPage() {
   }
 
   const canEdit = content.status === 'draft' || content.status === 'failed';
-  const scheduleLabel = { draft: 'Schedule', scheduled: 'Reschedule', failed: 'Reschedule' }[
+  const scheduleLabel = { draft: 'Publish or schedule', scheduled: 'Reschedule', failed: 'Reschedule' }[
     content.status as string
   ];
 
@@ -147,7 +150,7 @@ export default function ContentDetailPage() {
           <div className="flex items-center gap-3">
             <ContentStatusBadge status={content.status} />
             {scheduleLabel && (
-              <Button size="sm" onClick={() => setShowScheduleModal(true)}>
+              <Button size="sm" onClick={() => setShowScheduleModal(true)} disabled={isUploading}>
                 {scheduleLabel}
               </Button>
             )}

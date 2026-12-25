@@ -64,7 +64,7 @@ describe('A post', () => {
       stubApi({ getContent: { data: post(status) }, listPublications: { data: [publication({ status })] }, listMedia: { data: [] } });
       renderScreen(<ContentDetailPage />);
       expect(await screen.findByText('Publication Status')).toBeTruthy();
-      expect(screen.queryByRole('button', { name: /Edit|Schedule|Reschedule|Delete/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Edit|schedule|Delete/i })).toBeNull();
       cleanup();
     }
   });

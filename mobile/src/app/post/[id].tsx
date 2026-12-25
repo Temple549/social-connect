@@ -126,7 +126,7 @@ function Actions({ post }: { post: Content }) {
     onSuccess: () => {
       router.back();
       client.removeQueries({ queryKey: contentDetail(post.id).queryKey });
-      return client.invalidateQueries({ queryKey: ['content'] });
+      return invalidateContent(client, post.id);
     },
   });
   const error = cancel.error ?? remove.error;

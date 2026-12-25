@@ -19,6 +19,7 @@ import insightsRouter from './routes/insights.routes';
 import jobsRouter from './routes/jobs.routes';
 import mediaRouter from './routes/media.routes';
 import metaConnectRouter from './routes/meta-connect.routes';
+import notificationRouter from './routes/notification.routes';
 import publicationRouter from './routes/publication.routes';
 import workspaceRouter from './routes/workspace.routes';
 
@@ -27,6 +28,7 @@ export const apiRouters: ReadonlyArray<readonly [path: string, router: Router]> 
   ['/auth', authRouter],
   ['/workspace', workspaceRouter],
   ['/calendar', calendarRouter],
+  ['/notifications', notificationRouter],
   ['/content', contentRouter],
   ['/content', mediaRouter],
   ['/social-accounts', metaConnectRouter],

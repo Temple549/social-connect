@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
 - Date: 2026-12-23
-- Status: **R0 to R4 complete, including R2.2. R5: items 1, 2, 6 and 7 complete (2026-12-25). The other R5 items and R6 are NOT approved; each needs owner approval first.**
+- Status: **R0 to R4 complete, including R2.2. R5: items 1, 2, 3, 6, 7 and 8 complete (2026-12-25). The other R5 items and R6 are NOT approved; each needs owner approval first.**
 - Finding IDs refer to [DISCOVERY_REPORT.md](DISCOVERY_REPORT.md).
 
 ## Principles
@@ -107,11 +107,12 @@ Each needs an approved spec first; the calendar also needs the reference-product
 
 1. Content calendar with explicit timezone and daylight-saving handling: **done**, see [R5.3_REPORT.md](R5.3_REPORT.md)
 2. Per-platform validation and preview before scheduling — **done**, see [R5.1_REPORT.md](R5.1_REPORT.md)
-3. In-app notifications for published, failed and expiring connections
+3. In-app notifications for published, failed and expiring connections: **done**, see [R5.5_REPORT.md](R5.5_REPORT.md). Emails were put off by the owner
 4. Workspace and profile settings
 5. A dashboard home showing real activity
 6. Fit an image for Instagram (added by the owner, 2026-12-24): **done**, see [R5.2_REPORT.md](R5.2_REPORT.md)
 7. Staying signed in (carried over from R1): **done**, see [R5.4_REPORT.md](R5.4_REPORT.md)
+8. Image and caption on one page (added by the owner, 2026-12-25): **done**, with any picture the browser can open, see [R5.6_SPEC.md](R5.6_SPEC.md)
 
 Out of scope: other networks, team roles, direct messages, AI content, billing, ad creation. Facebook video stays deferred under the existing decision.
 

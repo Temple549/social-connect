@@ -8,6 +8,7 @@ import * as calendar from './calendar';
 import * as comments from './comments';
 import { dataOf, idSchema, messageSchema, pageOf } from './common';
 import * as jobs from './jobs';
+import * as notifications from './notifications';
 import * as publishing from './publishing';
 
 export interface EndpointContract {
@@ -52,6 +53,10 @@ export const endpoints = {
   // Workspace
   getWorkspace: { method: 'GET', path: '/workspace', tag: 'Workspace', summary: 'Get the signed-in user\'s workspace', access: 'workspace', status: 200, response: dataOf(auth.workspaceSchema) },
   updateWorkspace: { method: 'PATCH', path: '/workspace', tag: 'Workspace', summary: 'Choose the time zone; scheduled posts keep their real moment', access: 'workspace', status: 200, body: auth.updateWorkspaceSchema, response: dataOf(auth.workspaceSchema) },
+
+  // Notifications
+  getNotifications: { method: 'GET', path: '/notifications', tag: 'Notifications', summary: 'What needs the user, and what was published', access: 'workspace', status: 200, response: dataOf(notifications.notificationsSchema) },
+  markNotificationsSeen: { method: 'POST', path: '/notifications/seen', tag: 'Notifications', summary: 'Remember what was shown to the user', access: 'workspace', status: 200, body: notifications.seenNotificationsSchema, response: dataOf(notifications.notificationsSchema) },
 
   // Accounts
   listSocialAccounts: { method: 'GET', path: '/social-accounts/meta', tag: 'Accounts', summary: 'List connected Facebook and Instagram accounts', access: 'workspace', status: 200, response: dataOf(z.array(accounts.socialAccountSchema)) },

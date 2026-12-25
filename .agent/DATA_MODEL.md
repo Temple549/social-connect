@@ -7,6 +7,7 @@ Fields:
 - firstName
 - lastName
 - status: active | suspended
+- notificationsSeenAt: everything up to this time was shown in the bell
 
 ## Session
 One login in one browser.
@@ -37,6 +38,8 @@ Fields:
 - status: connected | disconnected | expired | error
 - dataAccessExpiresAt: when Meta stops sharing data, if reported
 - lastCheckedAt: when Meta last confirmed the token
+- problemSince: since when it does not work; absent while it does
+- nextCheckAt: when Meta is asked again whether it still works
 - grantedPermissions: permissions covering this account; absent if saved before R2
 - pageTasks: the person's tasks on the Page
 
@@ -96,6 +99,7 @@ Fields:
 - platformAccountId: Meta's ID of the account, so old posts work after reconnecting
 - nextSyncAt: when comments and insights are read next
 - publishedAt
+- settledAt: when the present result was reached (published, failed, needs review); absent for results before R5.5
 - error.message
 - error.code
 
@@ -108,6 +112,7 @@ Indexes:
 - workspace + status
 - unique workspace + content + platform
 - workspace + dueAt (calendar)
+- workspace + status + settledAt (notifications)
 - status + dueAt; status + leaseExpiresAt (recovery)
 - platform + platformPostId
 

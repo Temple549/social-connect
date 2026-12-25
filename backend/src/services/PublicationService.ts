@@ -35,6 +35,7 @@ const clearedOperation = {
   platformPostId: 1,
   permalink: 1,
   publishedAt: 1,
+  settledAt: 1,
   nextSyncAt: 1,
 } as const;
 
@@ -219,6 +220,7 @@ export const PublicationService = {
         $set: {
           status: 'published',
           publishedAt: claim.submittedAt ?? new Date(),
+          settledAt: new Date(),
           ...(platformPostId ? { platformPostId } : {}),
         },
         $unset: { error: 1, nextAttemptAt: 1, ...releasedLease },
@@ -230,7 +232,7 @@ export const PublicationService = {
 
   async markFailed(claim: ClaimedPublication, error: SafeError): Promise<boolean> {
     return updateOwned(claim, {
-      $set: { status: 'failed', error },
+      $set: { status: 'failed', settledAt: new Date(), error },
       $unset: { nextAttemptAt: 1, ...releasedLease },
     });
   },
@@ -253,7 +255,7 @@ export const PublicationService = {
 
   async markNeedsReview(claim: ClaimedPublication, error: SafeError): Promise<boolean> {
     return updateOwned(claim, {
-      $set: { status: 'needs_review', error },
+      $set: { status: 'needs_review', settledAt: new Date(), error },
       $unset: { nextAttemptAt: 1, ...releasedLease },
     });
   },
@@ -267,7 +269,7 @@ export const PublicationService = {
         status: { $in: sourcesOf('failed', ['pending', 'queued']) },
         dueAt: { $lt: new Date(Date.now() - publishingConfig.maxLatenessMs) },
       },
-      { $set: { status: 'failed', error }, $unset: { nextAttemptAt: 1 } }
+      { $set: { status: 'failed', settledAt: new Date(), error }, $unset: { nextAttemptAt: 1 } }
     );
     return result.matchedCount === 1;
   },

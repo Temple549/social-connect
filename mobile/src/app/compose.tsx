@@ -59,7 +59,7 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
   const [progress, setProgress] = useState<number | null>(null);
   const [saved, setSaved] = useState(false);
   // What the server already has, so retrying after a failure resumes instead of duplicating.
-  const server = useRef({ id: initial.id, media: initial.media, photoUri: '', photoId: '' });
+  const server = useRef({ id: initial.id, photoUri: '', photoId: '' });
 
   const savedPhoto = removedPhoto ? undefined : startMedia[0];
   const preview = photo?.uri ?? savedPhoto?.url ?? null;
@@ -81,20 +81,21 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
       const contentId = state.id;
 
       if (photo && photo.uri !== state.photoUri) {
-        const uploaded = await api.uploadPhoto(contentId, photo.uri, setProgress);
-        state.media = [...state.media, uploaded];
-        state.photoUri = photo.uri;
-        state.photoId = uploaded.id;
+        try {
+          state.photoId = (await api.uploadPhoto(contentId, photo.uri, setProgress)).id;
+          state.photoUri = photo.uri;
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : 'Please try again.';
+          throw new Error(`Your text is saved, but the photo is not. ${reason}`);
+        }
       }
-      // Platforms accept one photo, so replaced ones go once the new one is safely stored.
-      const obsolete = photo
-        ? state.media.filter((item) => item.id !== state.photoId)
-        : removedPhoto
-          ? state.media
-          : [];
-      for (const item of obsolete) {
-        await api.deleteMedia(contentId, item.id);
-        state.media = state.media.filter((other) => other.id !== item.id);
+      // A post has one photo, so others go once the new one is safely stored. The server is asked
+      // which there are: one may have arrived earlier although its answer was lost on the way.
+      if (photo || removedPhoto) {
+        const keep = photo ? state.photoId : null;
+        for (const item of await api.listMedia(contentId)) {
+          if (item.id !== keep) await api.deleteMedia(contentId, item.id);
+        }
       }
       return contentId;
     },
@@ -171,7 +172,7 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
                 label="Remove photo"
                 onPress={() => {
                   setPhoto(null);
-                  setRemovedPhoto(startMedia.length > 0 || server.current.media.length > 0);
+                  setRemovedPhoto(startMedia.length > 0 || server.current.id !== undefined);
                 }}
               />
             </View>

@@ -16,8 +16,10 @@ backend and web branches: only finished, working steps are brought over. Setup i
 | R5.2 | "Fit for Instagram": shape, position or white borders; Instagram gets the copy, Facebook the original |
 | R5.3 | Month calendar from the server, "Change time" that refuses outdated moves, one time zone per workspace for every time shown or chosen |
 | R5.4 | The same server-side login as the web app; a new password ends it, and the app says so |
+| R5.5 | A bell on every main screen and its list; it updates only while the app is open |
+| R5.6, R5.7 | Already so in the app: photo and caption on one screen, every photo becomes a JPEG. Added: trying again after a lost answer leaves one photo |
 
-Followed up to `feat/r5.4-sessions` at `0da3d23`. The other R5 items and R6 are not started there.
+Followed up to `feat/r5.7-picture-formats` at `fe3eb2f`. R5.8 (dashboard home) is still being built there.
 
 ## What the app adds to the backend
 

@@ -34,6 +34,10 @@ export async function pickPhoto(source: 'camera' | 'library'): Promise<Photo | n
   if (Math.max(width, height) > MAX_EDGE) {
     context.resize(width >= height ? { width: MAX_EDGE } : { height: MAX_EDGE });
   }
-  const image = await context.renderAsync();
-  return image.saveAsync({ format: SaveFormat.JPEG, compress: 0.9 });
+  try {
+    const image = await context.renderAsync();
+    return await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.9 });
+  } catch {
+    throw new Error('This file could not be opened as a photo. Please choose another one.');
+  }
 }

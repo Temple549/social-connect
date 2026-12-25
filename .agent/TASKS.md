@@ -1,7 +1,7 @@
 # Master Task Queue
 
 > **Current queue: [rea/ROADMAP.md](rea/ROADMAP.md).** R0, R1, R2 and R2.2 are done; R3, R4,
-> R5.1 to R5.4 are done; the other R5 items wait for approval. The phases below are history. Several [done] items were found not to work end to
+> R5.1 to R5.6 are done; the other R5 items wait for approval. The phases below are history. Several [done] items were found not to work end to
 > end; see rea/DISCOVERY_REPORT.md.
 
 Legend:
