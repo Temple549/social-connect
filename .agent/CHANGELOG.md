@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-25 - REA R5.3: Content Calendar
+- A month of posts; waiting ones can be moved by dragging or with "Change time".
+- Moving never revives a cancelled post or touches one that has started.
+- One time zone per workspace, used for every time in the app. Skipped hours are refused.
+- The publish window is a proper dialog and suggests the next full hour.
+- Removed the unused date-fns library.
+- Details: rea/R5.3_REPORT.md
+
 ## 2026-12-25 - Live Image Test
 - One approved image was published to a real Facebook Page and Instagram account, and checked with Meta.
 - First real use of Cloudinary, images and Instagram publishing. No code changed.

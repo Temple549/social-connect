@@ -199,3 +199,14 @@ The user crops, or adds white borders, and sees exactly what is sent. The origin
 for Facebook. Cloudinary transformations were not used because they are untested here and could
 differ from the preview. The copy is a JPEG, so a PNG can reach Instagram when the user asks for it;
 nothing is converted without asking.
+
+### One time zone for the whole workspace (2026-12-25, R5.3, owner approved)
+Every time is shown and chosen in the workspace's zone, not the device's, and the zone is named wherever
+a time is chosen. This replaces the device's zone asked for in UI_SPEC.md. The browser's zone is proposed,
+never assumed. Changing the zone moves no post. A time that a clock change skips is refused; of two
+equal times the first is used, and the user is told.
+
+### Moving a post is its own request (2026-12-25, R5.3)
+Scheduling accepts drafts, so using it for moving would let an old page publish a cancelled post.
+Moving names the time it expects and never starts anything that is not waiting. Dragging only opens
+the same window as the button; nothing changes until Save (owner approved).
