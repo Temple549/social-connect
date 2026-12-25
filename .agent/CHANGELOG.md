@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-25 - REA R5.9: Settings
+- One page for name, workspace, time zone, email state, password and logins on other devices.
+- A new password signs out all other devices and keeps this one.
+- "Send the link again" says "sent" only if it was; passwords have at most 72 characters; no email addresses in the log.
+- Details: rea/R5.9_REPORT.md
+
 ## 2026-12-25 - REA R5.8: Dashboard Home
 - The first page shows what needs the user, the next and latest posts, comments without an answer, drafts and accounts.
 - New users see three first steps, each ticked when it really happened.

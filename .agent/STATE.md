@@ -4,9 +4,9 @@ Updated: 2026-12-25
 
 ## Current phase
 REA milestone R5: R5.1 (checks and preview), R5.2 (fit an image for Instagram), R5.3 (content
-calendar), R5.4 (staying signed in), R5.5 (notifications), R5.6 (image and caption together) and R5.8
-(dashboard home) are complete, on `feat/r5.8-dashboard`. **R5.9 (settings), the last R5 item, is planned and waits for the owner's approval.**
-See rea/R5.1_REPORT.md to rea/R5.5_REPORT.md, rea/R5.6_SPEC.md and rea/R5.8_REPORT.md. R0 to R4 are complete.
+calendar), R5.4 (staying signed in), R5.5 (notifications), R5.6 (image and caption together), R5.8
+(dashboard home) and R5.9 (settings) are complete, on `feat/r5.9-settings`. **R5 is complete. Waiting for the owner to approve R6.**
+See rea/R5.1_REPORT.md to rea/R5.5_REPORT.md, rea/R5.6_SPEC.md, rea/R5.8_REPORT.md and rea/R5.9_REPORT.md. R0 to R4 are complete.
 
 Emails need a domain verified at Resend by the owner; until then they reach only the Resend account's own address.
 The owner's own app runs with the Atlas database `test` and a connected Facebook Page.

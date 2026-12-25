@@ -3,6 +3,9 @@
 ## Authentication
 - Passwords are hashed with bcrypt.
 - Password hashes are never returned.
+- A new password has at most 72 bytes: bcrypt ignores the rest. Older, longer ones still work.
+- Changing a password needs the current one and ends all other logins; this browser gets a new secret.
+- Email addresses of users do not belong in the log.
 - JWT contains only necessary identity claims.
 - JWT access secret remains server-side.
 - Access tokens last 10 minutes and live only in the page's memory. Never put them, or anything about the login, in localStorage or sessionStorage.

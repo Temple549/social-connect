@@ -18,6 +18,12 @@ cookie `sc_session`: `HttpOnly`, `SameSite=Strict`, only for `/api/v1/auth`, and
 the account or workspace is suspended. Anything else says nothing about the login, so clients must not sign
 the user out. `POST /auth/logout` ends the login on the server.
 
+`GET /auth/account` returns the user, `emailVerified` and `otherLogins`; `PATCH` changes the name.
+`POST /auth/change-password` needs the current password. A wrong one is 400 with `fields.currentPassword`, never 401;
+5 in 15 minutes give 429. It ends all other logins and unused reset links, and sends this browser a new cookie.
+`POST /auth/sign-out-others` does the same without a new password. These are below `/auth` because only those
+addresses receive the cookie. `POST /auth/resend-verification` is 502 if the email was not accepted.
+
 Every protected route checks the access token before anything else. So a request refused with 401 has done
 nothing, and clients may repeat it with a new token. A test holds every route to this order.
 
@@ -74,7 +80,7 @@ problems for as long as they exist, `published` the posts of the last 30 days. `
 time of the newest line that was *shown*, so what arrives meanwhile stays new. It never goes back.
 
 ## Workspace
-`GET` and `PATCH /workspace` read and set `timeZone`, an official name such as `Africa/Lagos`; fixed
+`GET` and `PATCH /workspace` read and set `name` and `timeZone`; what is not sent stays. `timeZone` is an official name such as `Africa/Lagos`; fixed
 offsets are refused. It is `null` until chosen. The API itself always uses UTC. Clients show and read
 clock times with `contracts/time-zone.ts`, which also finds times that a clock change skips or repeats.
 
