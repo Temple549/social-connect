@@ -4,6 +4,7 @@ import { MissingPermissions } from '@/components/features/MissingPermissions';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import type { Platform, SocialAccount } from '@/types/api';
+import { useTimeZone } from '@/lib/hooks/useTimeZone';
 
 interface SocialAccountCardProps {
   platform: Platform;
@@ -39,8 +40,6 @@ const statusConfig = {
 
 const capabilityLabels = { publish: 'Publish', comments: 'Comments', insights: 'Insights' } as const;
 
-const formatDate = (value: string) => new Date(value).toLocaleDateString();
-
 export function SocialAccountCard({
   platform,
   account,
@@ -50,6 +49,7 @@ export function SocialAccountCard({
   isLoading = false,
 }: SocialAccountCardProps) {
   const config = platformConfig[platform];
+  const { format } = useTimeZone();
   const status = account?.status ?? 'disconnected';
   const statusDisplay = statusConfig[status];
   const isConnected = status === 'connected';
@@ -118,17 +118,17 @@ export function SocialAccountCard({
         )}
 
         {isConnected && account?.tokenExpiresAt && (
-          <p className="text-sm text-gray-500">Expires: {formatDate(account.tokenExpiresAt)}</p>
+          <p className="text-sm text-gray-500">Expires: {format(account.tokenExpiresAt, 'date')}</p>
         )}
         {isConnected && account?.dataAccessExpiresAt && (
           <p className="text-sm text-gray-500">
-            Reconnect by {formatDate(account.dataAccessExpiresAt)} to keep data access.
+            Reconnect by {format(account.dataAccessExpiresAt, 'date')} to keep data access.
           </p>
         )}
 
         {account?.lastCheckedAt && (
           <p className="text-xs text-gray-500">
-            Last checked with Facebook: {new Date(account.lastCheckedAt).toLocaleString()}
+            Last checked with Facebook: {format(account.lastCheckedAt)}
           </p>
         )}
 

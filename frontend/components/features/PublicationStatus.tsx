@@ -6,7 +6,7 @@ import { getContentPublications, resolvePublication } from '@/lib/api/content';
 import { Publication } from '@/types/api';
 import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { format } from 'date-fns';
+import { useTimeZone } from '@/lib/hooks/useTimeZone';
 
 interface PublicationStatusProps {
   contentId: string;
@@ -72,6 +72,7 @@ function isExpectingNews({ status, platformUrl, publishedAt }: Publication): boo
 export function PublicationStatus({ contentId }: PublicationStatusProps) {
   const token = getToken();
   const queryClient = useQueryClient();
+  const { format } = useTimeZone();
 
   const { data: publications, isLoading } = useQuery<Publication[]>({
     queryKey: ['publications', contentId],
@@ -130,13 +131,13 @@ export function PublicationStatus({ contentId }: PublicationStatusProps) {
 
                   {publication.status === 'published' && publication.publishedAt && (
                     <p className="text-xs text-gray-500 mt-1">
-                      Published {format(new Date(publication.publishedAt), 'MMM d, h:mm a')}
+                      Published {format(publication.publishedAt, 'shortDateTime')}
                     </p>
                   )}
 
                   {publication.nextAttemptAt && (
                     <p className="text-xs text-gray-500 mt-1">
-                      Next attempt {format(new Date(publication.nextAttemptAt), 'MMM d, h:mm a')}
+                      Next attempt {format(publication.nextAttemptAt, 'shortDateTime')}
                     </p>
                   )}
 

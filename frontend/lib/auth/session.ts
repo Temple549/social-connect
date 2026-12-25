@@ -29,6 +29,11 @@ export function getWorkspace() {
   return workspaceData ? JSON.parse(workspaceData) : null;
 }
 
+/** Keep the stored copy up to date after a change. */
+export function saveWorkspace(workspace: AuthResult['workspace']): void {
+  localStorage.setItem(WORKSPACE_KEY, JSON.stringify(workspace));
+}
+
 export function clearSession(): void {
   if (typeof window === 'undefined') return;
   

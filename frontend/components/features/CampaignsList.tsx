@@ -11,9 +11,11 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Pager } from '@/components/ui/Pager';
-import { format } from 'date-fns';
+import { useTimeZone } from '@/lib/hooks/useTimeZone';
+import { dayIn } from '@/lib/time-zone';
 
 export function CampaignsList() {
+  const { format } = useTimeZone();
   const [selectedAdAccount, setSelectedAdAccount] = useState<string>('');
   const [page, setPage] = useState(1);
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
@@ -243,17 +245,17 @@ export function CampaignsList() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {campaign.startTime
-                        ? format(new Date(campaign.startTime), 'MMM d, yyyy')
+                        ? format(campaign.startTime, 'date')
                         : '—'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {campaign.endTime
-                        ? format(new Date(campaign.endTime), 'MMM d, yyyy')
+                        ? format(campaign.endTime, 'date')
                         : '—'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {campaign.lastSyncedAt
-                        ? format(new Date(campaign.lastSyncedAt), 'MMM d, h:mm a')
+                        ? format(campaign.lastSyncedAt, 'shortDateTime')
                         : '—'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm">
@@ -302,9 +304,10 @@ interface CampaignDetailModalProps {
 
 function CampaignDetailModal({ campaign, onClose }: CampaignDetailModalProps) {
   const token = getToken();
+  const { zone, format } = useTimeZone();
   const [dateRange, setDateRange] = useState({
-    start: format(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), 'yyyy-MM-dd'),
-    end: format(new Date(), 'yyyy-MM-dd'),
+    start: dayIn(zone, new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)),
+    end: dayIn(zone, new Date()),
   });
 
   const { data: insights, isLoading, error } = useQuery({
@@ -339,13 +342,13 @@ function CampaignDetailModal({ campaign, onClose }: CampaignDetailModalProps) {
           <div>
             <p className="text-sm font-medium text-gray-500">Start Date</p>
             <p className="text-sm text-gray-900 mt-1">
-              {campaign.startTime ? format(new Date(campaign.startTime), 'MMM d, yyyy') : '—'}
+              {campaign.startTime ? format(campaign.startTime, 'date') : '—'}
             </p>
           </div>
           <div>
             <p className="text-sm font-medium text-gray-500">End Date</p>
             <p className="text-sm text-gray-900 mt-1">
-              {campaign.endTime ? format(new Date(campaign.endTime), 'MMM d, yyyy') : '—'}
+              {campaign.endTime ? format(campaign.endTime, 'date') : '—'}
             </p>
           </div>
         </div>
@@ -368,7 +371,7 @@ function CampaignDetailModal({ campaign, onClose }: CampaignDetailModalProps) {
               value={dateRange.end}
               onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
               min={dateRange.start}
-              max={format(new Date(), 'yyyy-MM-dd')}
+              max={dayIn(zone, new Date())}
               className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
