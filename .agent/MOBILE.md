@@ -54,5 +54,7 @@ Shared files touched: `app.ts` (mounts the folder), `auth.service.ts` (exports a
   camera there first: the preview used for testing draws copies the way a browser does.
 - Check times on a real phone, above all around midnight: phones use a different engine for time zones than
   the browser used for testing.
+- **Security: resetting a password does not end app sign-ins yet.** R5.4 adds this for the web app in the same
+  code, so close it here when that step is merged, before any release.
 - App stores require account deletion in the app; the backend does not offer it.
 - The app identifiers and icon are placeholders.
