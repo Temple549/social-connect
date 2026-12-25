@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { User, Workspace } from '@/types/api';
 import { NotificationBell } from './NotificationBell';
+import { ThemeButton } from './ThemeChoice';
 
 const LINKS = [
   { href: '/dashboard', label: 'Dashboard' },
@@ -66,6 +67,7 @@ export function DashboardHeader({ user, workspace, onLogout }: DashboardHeaderPr
               </span>
             </Link>
           )}
+          <ThemeButton />
           <NotificationBell />
           <button
             type="button"

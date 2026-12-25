@@ -1,11 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type PropsWithChildren } from 'react';
-import { View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { FormScreen } from '@/components/form-screen';
 import { QueryView } from '@/components/screen';
 import { TimeZoneNote } from '@/components/time-zone-note';
-import { Badge, Button, Card, Field, Notice, Txt } from '@/components/ui';
+import { Badge, Button, Card, Field, Icon, Notice, Txt } from '@/components/ui';
 import { changePassword, resendVerification, signOutOthers, updateAccount } from '@/lib/api';
+import {
+  APPEARANCES,
+  chooseAppearance,
+  useAppearance,
+  type AppearanceChoice,
+} from '@/lib/appearance';
 import { ApiError } from '@/lib/client';
 import { confirm } from '@/lib/confirm';
 import { newPasswordSchema, type Account, type User, type Workspace } from '@/lib/contracts';
@@ -22,6 +28,7 @@ export default function Settings() {
     <FormScreen>
       <NameForm user={profile.user} />
       <WorkspaceForm workspace={profile.workspace} />
+      <AppearanceChoices />
       <QueryView query={query}>
         {(account) => (
           <>
@@ -129,6 +136,47 @@ function WorkspaceForm({ workspace }: { workspace: Workspace }) {
         onPress={() => save.mutate({ name }, { onSuccess: () => setDraft(null) })}
       />
       <TimeZoneNote />
+    </Part>
+  );
+}
+
+const APPEARANCE_LABELS: Record<AppearanceChoice, string> = {
+  system: 'Same as this phone',
+  light: 'Light',
+  dark: 'Dark',
+};
+
+function AppearanceChoices() {
+  const t = useTheme();
+  const { choice } = useAppearance();
+  return (
+    <Part title="Appearance">
+      <View accessibilityRole="radiogroup" accessibilityLabel="Appearance">
+        {APPEARANCES.map((option) => {
+          const isChosen = option === choice;
+          return (
+            <Pressable
+              key={option}
+              accessibilityRole="radio"
+              accessibilityLabel={APPEARANCE_LABELS[option]}
+              accessibilityState={{ checked: isChosen }}
+              aria-checked={isChosen}
+              onPress={() => chooseAppearance(option)}
+              style={styles.option}
+            >
+              <Icon
+                name={isChosen ? 'radio-button-on' : 'radio-button-off'}
+                size={22}
+                color={isChosen ? t.accent : t.muted}
+              />
+              <Txt>{APPEARANCE_LABELS[option]}</Txt>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Txt variant="caption" color={t.muted}>
+        Applies to this phone at once.
+      </Txt>
     </Part>
   );
 }
@@ -281,3 +329,7 @@ function OtherDevices({ count }: { count: number }) {
     </Part>
   );
 }
+
+const styles = StyleSheet.create({
+  option: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48 },
+});

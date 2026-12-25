@@ -20,8 +20,9 @@ backend and web branches: only finished, working steps are brought over. Setup i
 | R5.6, R5.7 | Already so in the app: photo and caption on one screen, every photo becomes a JPEG. Added: trying again after a lost answer leaves one photo |
 | R5.8 | Home reads `GET /dashboard`: what needs you, coming up, latest posts with their numbers, comments to answer (opens that comment's post and platform in the inbox), drafts, and first steps for a new user |
 | R5.9 | Settings screen (from Profile): name, workspace name, time zone, email state, password, other devices |
+| R5.10 | Appearance in Settings: same as this phone, light or dark. Kept on the phone (`lib/appearance.ts`); also turns the system's date pickers, keyboards and alerts |
 
-Followed up to `feat/r5.9-settings` at `bf1deac`. R5.10 (dark mode for the website) has started there; the app already follows the phone's light or dark setting.
+Followed up to `feat/r5.10-dark-mode` at `907135d`. R5.11 (videos) is planned there and waits for the owner's approval.
 
 ## What the app adds to the backend
 

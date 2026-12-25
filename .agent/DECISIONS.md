@@ -250,3 +250,7 @@ link, a typing mistake would lock people out. When it is added, a confirmation l
 ### A new password gives this browser a new secret (2026-12-25, R5.9)
 Changing the password ends all other logins. The login of this browser goes on, but with another secret, so that a
 stolen copy ends too. If the answer is lost, this browser has to sign in again, which is the safe side.
+
+### Colours of both modes are in one file (2026-12-25, R5.10)
+Pages keep the normal Tailwind classes. `frontend/theme/colors.ts` gives each class a light and a dark value, by what
+it colours. Do not write `dark:` classes in pages: they are easy to forget. A class missing in that file fails a test.

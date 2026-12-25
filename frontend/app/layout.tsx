@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
+import { ThemeKeeper } from '@/components/features/ThemeChoice';
 import { QueryProvider } from '@/components/providers/QueryProvider';
+import { THEME_SCRIPT } from '@/lib/theme';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -16,8 +18,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    // The script below changes the class before React sees it
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className={inter.className}>
+        <ThemeKeeper />
         <QueryProvider>{children}</QueryProvider>
       </body>
     </html>

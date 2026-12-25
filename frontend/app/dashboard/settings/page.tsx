@@ -10,6 +10,7 @@ import {
   SettingsPart,
   WorkspaceForm,
 } from '@/components/features/SettingsParts';
+import { ThemeChoice } from '@/components/features/ThemeChoice';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { getAccount } from '@/lib/api/account';
 import { messageOf } from '@/lib/api/client';
@@ -34,6 +35,9 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
       <NameForm user={user} />
       <WorkspaceForm workspace={workspace} />
+      <SettingsPart title="Appearance">
+        <ThemeChoice />
+      </SettingsPart>
       {account.error && (
         <div role="alert">
           <ErrorMessage

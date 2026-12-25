@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
 - Date: 2026-12-23
-- Status: **R0 to R4 complete, including R2.2. R5 complete (2026-12-25). R6 is NOT approved; it needs owner approval first.**
+- Status: **R0 to R4 complete, including R2.2. R5: all items but 10 (videos) complete (2026-12-25). Item 10 and R6 are NOT approved; each needs owner approval first.**
 - Finding IDs refer to [DISCOVERY_REPORT.md](DISCOVERY_REPORT.md).
 
 ## Principles
@@ -113,8 +113,10 @@ Each needs an approved spec first; the calendar also needs the reference-product
 6. Fit an image for Instagram (added by the owner, 2026-12-24): **done**, see [R5.2_REPORT.md](R5.2_REPORT.md)
 7. Staying signed in (carried over from R1): **done**, see [R5.4_REPORT.md](R5.4_REPORT.md)
 8. Image and caption on one page (added by the owner, 2026-12-25): **done**, with any picture the browser can open, see [R5.6_SPEC.md](R5.6_SPEC.md)
+9. Dark and light mode (added by the owner, 2026-12-25): **done**, see [R5.10_SPEC.md](R5.10_SPEC.md)
+10. Videos (added by the owner, 2026-12-25): **planned, not approved yet**, see [R5.11_SPEC.md](R5.11_SPEC.md)
 
-Out of scope: other networks, team roles, direct messages, AI content, billing, ad creation. Facebook video stays deferred under the existing decision.
+Out of scope: other networks, team roles, direct messages, AI content, billing, ad creation. Videos: see item 10.
 
 ## R6 — Hardening and release (Gate H)
 

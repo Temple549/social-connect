@@ -1,4 +1,4 @@
-import { useColorScheme } from 'react-native';
+import { useAppearance } from './appearance';
 
 const light = {
   dark: false,
@@ -43,7 +43,7 @@ const dark: Theme = {
 };
 
 export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? dark : light;
+  return useAppearance().isDark ? dark : light;
 }
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;

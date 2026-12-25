@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-25 - REA R5.10: Dark and Light Mode
+- The app follows the device, or the user chooses light or dark in the settings or next to the bell.
+- All colours of both modes are in frontend/theme/colors.ts. Light mode looks as before.
+- Details: rea/R5.10_SPEC.md
+
 ## 2026-12-25 - REA R5.9: Settings
 - One page for name, workspace, time zone, email state, password and logins on other devices.
 - A new password signs out all other devices and keeps this one.
