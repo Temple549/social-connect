@@ -257,7 +257,7 @@ describe('When the account cannot be loaded', () => {
     });
     renderScreen(<SettingsPage />, { user, workspace });
     expect((await screen.findByRole('alert')).textContent).toMatch(/Your email and devices could not be loaded.*The server could not be reached/);
-    expect(screen.getAllByRole('region').map((region) => within(region).getByRole('heading').textContent)).toEqual(['Your name', 'Workspace', 'Password']);
+    expect(screen.getAllByRole('region').map((region) => within(region).getByRole('heading').textContent)).toEqual(['Your name', 'Workspace', 'Appearance', 'Password']);
     isBroken = false;
     await press('Try Again');
     expect(await screen.findByText('Confirmed')).toBeTruthy();
