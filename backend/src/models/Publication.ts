@@ -39,6 +39,11 @@ export interface IPublication {
   /** Instagram only; a Facebook link follows from the post ID. */
   permalink?: string;
   publishedAt?: Date;
+  /**
+   * When the present result was reached: published, failed or needs review. Unlike `publishedAt`,
+   * it is never earlier than the moment the app knew. Notifications are read from it.
+   */
+  settledAt?: Date;
   /** When comments and insights are read next; see engagement-sync.service.ts. */
   nextSyncAt?: Date;
   error?: { message?: string; code?: string };
@@ -70,6 +75,7 @@ const publicationSchema = new Schema<IPublication>(
     platformPostId: { type: String, trim: true },
     permalink: { type: String },
     publishedAt: { type: Date },
+    settledAt: { type: Date },
     nextSyncAt: { type: Date },
     error: {
       message: { type: String, trim: true },
@@ -84,6 +90,8 @@ publicationSchema.index({ content: 1 });
 publicationSchema.index({ workspace: 1, status: 1 });
 // The calendar reads one month of one workspace.
 publicationSchema.index({ workspace: 1, dueAt: 1 });
+// Notifications read the latest results of one workspace.
+publicationSchema.index({ workspace: 1, status: 1, settledAt: -1 });
 publicationSchema.index({ workspace: 1, content: 1, platform: 1 }, { unique: true });
 // Recovery looks across workspaces for due work and for expired leases.
 publicationSchema.index({ status: 1, dueAt: 1 });

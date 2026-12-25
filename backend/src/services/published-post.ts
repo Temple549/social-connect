@@ -75,7 +75,7 @@ export async function withAccountOf<T>(
     if (error instanceof MetaRequestError && error.reason === 'reconnect') {
       await SocialAccount.updateOne(
         { _id: account._id, workspace: post.workspace, status: 'connected' },
-        { $set: { status: 'expired' } }
+        { $set: { status: 'expired', problemSince: new Date() } }
       );
     }
     throw error;

@@ -4,6 +4,7 @@ import env from './config/env';
 import { log } from './config/logger';
 import { PasswordResetToken } from './models/PasswordResetToken';
 import { initializeWorkers, shutdownWorkers } from './queues/init-workers';
+import { startAccountChecks, stopAccountChecks } from './services/account-check.service';
 import { startEngagementSync, stopEngagementSync } from './services/engagement-sync.service';
 import { startPublicationRecovery, stopPublicationRecovery } from './services/publication-recovery.service';
 
@@ -50,11 +51,12 @@ const startServer = async (): Promise<void> => {
       apiDocsUrl: `http://localhost:${env.PORT}/api-docs`,
     });
 
-    // Neither needs Redis to be up yet: workers start once it answers, and until then
+    // None of these needs Redis to be up yet: workers start once it answers, and until then
     // recovery keeps track of what is due.
     void startWorkers();
     startPublicationRecovery();
     startEngagementSync();
+    startAccountChecks();
   });
 };
 
@@ -65,6 +67,7 @@ const gracefulShutdown = async (signal: string): Promise<void> => {
   try {
     stopPublicationRecovery();
     stopEngagementSync();
+    stopAccountChecks();
     // Try to shutdown workers gracefully (may not be initialized if Redis wasn't available)
     try {
       await shutdownWorkers();

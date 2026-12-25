@@ -698,8 +698,10 @@ export async function createSocialAccount(
             dataAccessExpiresAt: selectedAccount.dataAccessExpiresAt,
           }),
         },
-        // An old end date must not outlive the token it described.
+        // An old problem or end date must not outlive the token it described.
         $unset: {
+          problemSince: 1,
+          nextCheckAt: 1,
           ...(!selectedAccount.tokenExpiresAt && { tokenExpiresAt: 1 }),
           ...(!selectedAccount.dataAccessExpiresAt && { dataAccessExpiresAt: 1 }),
         },
@@ -755,7 +757,9 @@ export async function verifySocialAccount(
     log.error('A saved Meta token could not be decrypted', { accountId });
   }
 
-  let update: Partial<ISocialAccount> = { status: 'error' };
+  // An older problem keeps its date, so that it is not reported as new
+  const problemSince = account.problemSince ?? new Date();
+  let update: Partial<ISocialAccount> = { status: 'error', problemSince };
   if (token) {
     const details = await inspectToken(token);
     update = details.isValid
@@ -765,13 +769,16 @@ export async function verifySocialAccount(
           tokenExpiresAt: details.expiresAt,
           dataAccessExpiresAt: details.dataAccessExpiresAt,
         }
-      : { status: 'expired' };
+      : { status: 'expired', problemSince };
   }
 
   // Matching the token avoids overwriting a reconnection made while Meta was answering.
   const updated = await SocialAccount.findOneAndUpdate(
     { ...filter, encryptedAccessToken: account.encryptedAccessToken },
-    { $set: { ...update, lastCheckedAt: new Date() } },
+    {
+      $set: { ...update, lastCheckedAt: new Date() },
+      ...(update.status === 'connected' ? { $unset: { problemSince: 1 } } : {}),
+    },
     { returnDocument: 'after' }
   ).lean();
   const current = updated ?? (await SocialAccount.findOne(filter).lean());
