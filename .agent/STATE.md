@@ -15,7 +15,9 @@ The owner's own app runs with the Atlas database `test` and a connected Facebook
 Checked with real accounts, 2026-12-23 to 25: connecting a Facebook Page and an Instagram account;
 publishing text posts and images to Facebook, one image to Instagram; Cloudinary upload and deletion;
 reading Facebook comments, and insights from both.
-Never tried live: scheduled times, replies, Instagram comments, ads, Resend, Atlas.
+Used for real by the owner in their own app on 2026-12-25: posts with and without an image, and a reply to a
+Facebook comment; database on Atlas. Resend refused a confirmation email (no verified domain).
+Never tried live: scheduled times, Instagram replies and comments, ads, the daily account check.
 
 ## Correction to earlier status
 The 2026-12-23 audit (rea/DISCOVERY_REPORT.md) found that several items recorded
