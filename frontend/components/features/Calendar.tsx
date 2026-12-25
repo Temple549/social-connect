@@ -73,13 +73,15 @@ export function Calendar() {
     setDragged(null);
     setTarget(null);
   };
+  const acceptDrag = (event: DragEvent, day: string) => {
+    if (!canDropOn(day)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    setTarget(day);
+  };
   const dropHandlers = (day: string) => ({
-    onDragOver: (event: DragEvent) => {
-      if (!canDropOn(day)) return;
-      event.preventDefault();
-      event.dataTransfer.dropEffect = 'move';
-      setTarget(day);
-    },
+    onDragEnter: (event: DragEvent) => acceptDrag(event, day),
+    onDragOver: (event: DragEvent) => acceptDrag(event, day),
     onDragLeave: (event: DragEvent<HTMLElement>) => {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setTarget(null);
     },
@@ -141,7 +143,7 @@ export function Calendar() {
         </p>
       )}
 
-      <div aria-hidden className="hidden grid-cols-7 text-center text-xs font-medium text-gray-500 md:grid">
+      <div aria-hidden className="hidden grid-cols-7 text-center text-xs font-medium text-gray-500 lg:grid">
         {WEEKDAYS.map((weekday) => (
           <span key={weekday} className="py-2">
             {weekday}
@@ -151,7 +153,7 @@ export function Calendar() {
       <ol
         aria-label="Days"
         aria-busy={isPending}
-        className="space-y-4 md:grid md:grid-cols-7 md:space-y-0 md:border-l md:border-t md:border-gray-200"
+        className="space-y-4 lg:grid lg:grid-cols-7 lg:space-y-0 lg:border-l lg:border-t lg:border-gray-200"
       >
         {days.map((day) => {
           const own = entries.get(day) ?? [];
@@ -163,24 +165,24 @@ export function Calendar() {
               data-day={day}
               {...dropHandlers(day)}
               className={clsx(
-                'min-w-0 md:min-h-[7rem] md:border-b md:border-r md:border-gray-200 md:p-1.5',
-                (isOutside || own.length === 0) && 'hidden md:block',
-                target === day ? 'bg-blue-50 ring-2 ring-inset ring-blue-500' : isOutside ? 'md:bg-gray-50' : 'md:bg-white',
-                dragged && !canDropOn(day) && day !== dragged.day && 'md:opacity-50'
+                'min-w-0 lg:min-h-[7rem] lg:border-b lg:border-r lg:border-gray-200 lg:p-1.5',
+                (isOutside || own.length === 0) && 'hidden lg:block',
+                target === day ? 'bg-blue-50 ring-2 ring-inset ring-blue-500' : isOutside ? 'lg:bg-gray-50' : 'lg:bg-white',
+                dragged && !canDropOn(day) && day !== dragged.day && 'lg:opacity-50'
               )}
             >
-              <p className="mb-2 text-sm font-medium text-gray-900 md:mb-1">
-                <span className="md:sr-only">{formatDay(day, { weekday: 'long', month: 'long', day: 'numeric' })}</span>
+              <p className="mb-2 text-sm font-medium text-gray-900 lg:mb-1">
+                <span className="lg:sr-only">{formatDay(day, { weekday: 'long', month: 'long', day: 'numeric' })}</span>
                 <span
                   aria-hidden
                   className={clsx(
-                    'hidden h-6 min-w-[1.5rem] items-center justify-center rounded-full text-xs md:inline-flex',
+                    'hidden h-6 min-w-[1.5rem] items-center justify-center rounded-full text-xs lg:inline-flex',
                     day === today ? 'bg-blue-600 text-white' : isOutside ? 'text-gray-500' : 'text-gray-900'
                   )}
                 >
                   {Number(day.slice(-2))}
                 </span>
-                {day === today && <span className="text-blue-700 md:sr-only"> (today)</span>}
+                {day === today && <span className="text-blue-700 lg:sr-only"> (today)</span>}
               </p>
               {shown.length > 0 && (
                 <ul className="space-y-1.5">
@@ -215,7 +217,7 @@ export function Calendar() {
           );
         })}
       </ol>
-      <p className="mt-3 hidden text-sm text-gray-600 md:block">
+      <p className="mt-3 hidden text-sm text-gray-600 lg:block">
         Drag a scheduled post to another day, or open it to change its time.
       </p>
 
@@ -279,8 +281,8 @@ function Entry({ entry, time, isDragged, onOpen, onDragStart, onDragEnd }: Entry
         onOpen();
       }}
       className={clsx(
-        'block rounded-lg border border-gray-200 bg-white p-2 text-xs text-gray-900 hover:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500 md:p-1.5',
-        canMove && 'md:cursor-grab',
+        'block rounded-lg border border-gray-200 bg-white p-2 text-xs text-gray-900 hover:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500 lg:p-1.5',
+        canMove && 'lg:cursor-grab',
         isDragged && 'opacity-50'
       )}
     >

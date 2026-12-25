@@ -197,6 +197,7 @@ describe('A waiting post', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/has changed or already started/);
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByText(/Currently scheduled for/), 'which may no longer be true').toBeNull();
     expect(only(sent, 'getCalendar').length).toBeGreaterThan(reads);
   });
 

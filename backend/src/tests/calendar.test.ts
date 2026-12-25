@@ -2,7 +2,7 @@
  * The calendar and moving posts, against the real API, MongoDB, Redis and publishing code.
  * Only Meta is replaced.
  */
-import './support/own-redis-db';
+import './support/own-redis-db-calendar';
 import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
 import { after, before, beforeEach, test } from 'node:test';

@@ -57,13 +57,17 @@ export function MovePost({ post, from, toDay, onClose, onMoved }: MovePostProps)
         className="space-y-4"
       >
         <p className="line-clamp-2 break-words text-sm text-gray-600">{post.caption || 'No caption'}</p>
-        <p className="text-sm text-gray-900">
-          Now: <strong className="font-medium">{format(from, 'dayTime')}</strong>
-        </p>
-        <TimeFields zone={zone} zoneName={name} value={fields} onChange={setEdited} chosen={chosen} />
+        {!outdated && (
+          <>
+            <p className="text-sm text-gray-900">
+              Currently scheduled for <strong className="font-medium">{format(from, 'dayTime')}</strong>
+            </p>
+            <TimeFields zone={zone} zoneName={name} value={fields} onChange={setEdited} chosen={chosen} />
+          </>
+        )}
         {move.error && (
           <div role="alert">
-            <ErrorMessage message={move.error.message} />
+            <ErrorMessage title="The post was not moved" message={move.error.message} />
           </div>
         )}
         <div className="flex gap-3">
