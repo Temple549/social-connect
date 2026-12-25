@@ -1,15 +1,23 @@
 import { NextFunction, Request, RequestHandler, Response, Router } from 'express';
 import env from '../config/env';
-import type { LoginInput, RegisterInput } from '../contracts';
+import type { ChangePasswordInput, LoginInput, RegisterInput } from '../contracts';
+import { AuthenticationError } from '../errors';
 import { authenticate } from '../middleware/auth.middleware';
-import { authRateLimiter, oauthRateLimiter, renewRateLimiter } from '../middleware/rate-limit.middleware';
+import {
+  authRateLimiter,
+  oauthRateLimiter,
+  passwordChangeRateLimiter,
+  renewRateLimiter,
+} from '../middleware/rate-limit.middleware';
 import { queryOf, validateRequest } from '../middleware/validation.middleware';
 import { requireWorkspace } from '../middleware/workspace.middleware';
+import { changePassword, getAccount, signOutOthers } from '../services/account.service';
 import { AuthResult, login, register } from '../services/auth.service';
 import { META_ADS_OAUTH_PERMISSIONS, META_OAUTH_PERMISSIONS } from '../services/meta-permissions';
 import { buildMetaAuthorizationUrl, createMetaOAuthState } from '../services/meta.service';
-import { endSession, renewSession, startSession } from '../services/session.service';
+import { endSession, renewSession, startSession, type NewSession } from '../services/session.service';
 import { respond } from '../utils/respond';
+import { toUser } from '../utils/serializers';
 import { mobileEndpoints } from './contract';
 
 const handle =
@@ -32,6 +40,12 @@ function toAuthResult({ accessToken, expiresIn, user, workspace }: AuthResult) {
 async function signInApp(result: AuthResult) {
   const { token } = await startSession(result, true);
   return { ...toAuthResult(result), loginToken: token };
+}
+
+/** The login of this app goes on with a new secret, unless it had already ended. */
+function continued(session: NewSession | null): { loginToken: string } {
+  if (!session) throw new AuthenticationError('Your session has ended. Please sign in again.');
+  return { loginToken: session.token };
 }
 
 const mobileRouter = Router();
@@ -72,6 +86,40 @@ mobileRouter.post(
   handle(async (req, res) => {
     await endSession(req.body.loginToken);
     respond(res, mobileEndpoints.mobileLogout, { data: { message: 'Signed out.' } });
+  })
+);
+
+mobileRouter.post(
+  '/auth/account',
+  authenticate,
+  validateRequest(mobileEndpoints.mobileAccount),
+  handle(async (req, res) => {
+    const { user, otherLogins } = await getAccount(req.userId!, req.body.loginToken);
+    respond(res, mobileEndpoints.mobileAccount, {
+      data: { user: toUser(user), emailVerified: user.emailVerified, otherLogins },
+    });
+  })
+);
+
+mobileRouter.post(
+  '/auth/change-password',
+  authenticate,
+  validateRequest(mobileEndpoints.mobileChangePassword),
+  passwordChangeRateLimiter,
+  handle(async (req, res) => {
+    const { loginToken, ...passwords } = req.body as ChangePasswordInput & { loginToken: string };
+    const session = await changePassword(req.userId!, passwords, loginToken);
+    respond(res, mobileEndpoints.mobileChangePassword, { data: continued(session) });
+  })
+);
+
+mobileRouter.post(
+  '/auth/sign-out-others',
+  authenticate,
+  validateRequest(mobileEndpoints.mobileSignOutOthers),
+  handle(async (req, res) => {
+    const session = await signOutOthers(req.userId!, req.body.loginToken);
+    respond(res, mobileEndpoints.mobileSignOutOthers, { data: continued(session) });
   })
 );
 

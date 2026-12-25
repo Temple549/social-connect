@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { space, useTheme } from '@/lib/theme';
-import { useSaveTimeZone } from '@/lib/use-save-time-zone';
+import { useSaveWorkspace } from '@/lib/use-save-workspace';
 import { useTimeZone } from '@/lib/use-time-zone';
 import { Button, Card, Notice, Txt } from './ui';
 
@@ -9,7 +9,7 @@ import { Button, Card, Notice, Txt } from './ui';
 export function TimeZoneNote() {
   const t = useTheme();
   const { zone, name, isChosen, isKnown } = useTimeZone();
-  const save = useSaveTimeZone();
+  const save = useSaveWorkspace();
   const choose = () => router.push('/time-zone');
   if (!isKnown) return null;
 
@@ -38,7 +38,7 @@ export function TimeZoneNote() {
         {`Your workspace has no time zone yet. This phone is set to ${name}. Whichever you choose is used for every time in Social Connect, on every device.`}
       </Txt>
       {save.error ? <Notice tone="danger" text={save.error.message} /> : null}
-      <Button title={`Use ${name}`} loading={save.isPending} onPress={() => save.mutate(zone)} />
+      <Button title={`Use ${name}`} loading={save.isPending} onPress={() => save.mutate({ timeZone: zone })} />
       <Button title="Choose another" variant="plain" disabled={save.isPending} onPress={choose} />
     </Card>
   );

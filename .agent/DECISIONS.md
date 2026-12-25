@@ -233,3 +233,20 @@ Meta does not tell apps when access ends. The check only reads. No answer from M
 Formats that cannot be published, and photos over 10 MB, become a JPEG in the browser, and the user sees the
 result first. PNG and GIF stay as they are: PNG is still not converted for Instagram without asking. The server
 keeps refusing files whose content does not match their type.
+
+### The home page shows no comparison of weeks (2026-12-25, R5.8, owner approved)
+Meta gives totals per post, and an earlier reading to compare with is often missing. Numbers are shown per post and
+platform, never added up. A comparison would first need a daily record.
+
+### When a comment has no answer (2026-12-25, R5.8, owner approved)
+A visitor wrote it, it can be answered, its account is connected, its post is at most 30 days old, and none of its
+replies is ours. Ours are replies sent with the app, those with the Page's ID on Facebook, and those with the
+account's username on Instagram, where authors have another kind of ID than accounts.
+
+### The email address cannot be changed yet (2026-12-25, R5.9, owner approved)
+A safe change needs a link sent to the new address, and Resend refuses that without a verified domain. Without the
+link, a typing mistake would lock people out. When it is added, a confirmation link must belong to one address.
+
+### A new password gives this browser a new secret (2026-12-25, R5.9)
+Changing the password ends all other logins. The login of this browser goes on, but with another secret, so that a
+stolen copy ends too. If the answer is lost, this browser has to sign in again, which is the safe side.

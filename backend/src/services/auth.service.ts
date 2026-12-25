@@ -38,6 +38,20 @@ export interface AuthResult {
 
 const SALT_ROUNDS = 12;
 
+/** Whether this is the password. A stored value that cannot be read counts as a wrong password. */
+export async function isPasswordOf(user: { _id: Types.ObjectId; password?: string }, password: string): Promise<boolean> {
+  if (!user.password) return false;
+  try {
+    return await bcrypt.compare(password, user.password);
+  } catch (error) {
+    log.warn('bcrypt comparison failed', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      userId: user._id.toString(),
+    });
+    return false;
+  }
+}
+
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, SALT_ROUNDS);
 }
@@ -111,28 +125,7 @@ export async function login(input: LoginInput): Promise<AuthResult> {
     throw new AuthenticationError('Invalid email or password.');
   }
 
-  // Verify password hash exists and is a non-empty string before calling bcrypt
-  if (!user.password || typeof user.password !== 'string' || user.password.trim() === '') {
-    // Account exists but has no usable password hash
-    // Return generic auth error - don't expose internal state
-    throw new AuthenticationError('Invalid email or password.');
-  }
-
-  // Safe to call bcrypt.compare now - both arguments are valid strings
-  let isPasswordValid = false;
-  try {
-    isPasswordValid = await bcrypt.compare(input.password, user.password);
-  } catch (bcryptError) {
-    // Malformed hash or other bcrypt error - treat as invalid credentials
-    // Log for debugging but don't expose to client
-    log.warn('bcrypt comparison failed', { 
-      error: bcryptError instanceof Error ? bcryptError.message : 'Unknown error',
-      userId: user._id.toString()
-    });
-    throw new AuthenticationError('Invalid email or password.');
-  }
-
-  if (!isPasswordValid) {
+  if (!(await isPasswordOf(user, input.password))) {
     throw new AuthenticationError('Invalid email or password.');
   }
 

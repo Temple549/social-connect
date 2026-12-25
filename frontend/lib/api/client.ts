@@ -28,6 +28,13 @@ export class APIError extends Error {
   }
 }
 
+/** What to tell the user. Browsers have only technical words for a lost connection. */
+export function messageOf(error: unknown): string {
+  return error instanceof APIError
+    ? error.message
+    : 'The server could not be reached. Check your connection and try again.';
+}
+
 type Input<S> = S extends z.ZodType ? z.input<S> : never;
 
 export interface RequestOptions<E extends EndpointContract> {

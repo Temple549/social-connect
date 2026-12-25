@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import type { PropsWithChildren } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { TimeZoneNote } from '@/components/time-zone-note';
 import { MissingPermissions } from '@/components/missing-permissions';
 import { QueryView, ScreenScroll, usePullToRefresh } from '@/components/screen';
 import { Badge, Button, Card, Icon, Notice, SectionHeader, Txt, type IconName } from '@/components/ui';
@@ -58,7 +58,12 @@ export default function Profile() {
         <Txt color={t.muted}>{user.email}</Txt>
         <Txt color={t.muted}>{workspace.name}</Txt>
       </Card>
-      <TimeZoneNote />
+      <Button
+        title="Settings"
+        icon="settings-outline"
+        variant="secondary"
+        onPress={() => router.push('/settings')}
+      />
 
       {error ? <Notice tone="danger" text={error.message} /> : null}
 

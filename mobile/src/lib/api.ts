@@ -1,14 +1,17 @@
 import { Platform as Device } from 'react-native';
-import { request, upload } from './client';
+import { getTokens, replaceLogin, request, upload } from './client';
 import {
   endpoints,
   MAX_PAGE_SIZE,
   type ContentStatus,
+  type ChangePasswordInput,
   type LoginInput,
   type MoveContentInput,
   type Platform,
   type RegisterInput,
   type ScheduleContentInput,
+  type UpdateAccountInput,
+  type UpdateWorkspaceInput,
 } from './contracts';
 import { mobileEndpoints } from './contracts/mobile';
 
@@ -22,10 +25,28 @@ export const logout = (loginToken: string) =>
 export const forgotPassword = async (email: string) =>
   (await request(endpoints.forgotPassword, { body: { email } })).data.message;
 
+// Settings
+export const getAccount = async () =>
+  (
+    await request(mobileEndpoints.mobileAccount, {
+      body: { loginToken: getTokens()?.loginToken ?? '' },
+    })
+  ).data;
+export const updateAccount = async (body: UpdateAccountInput) =>
+  (await request(endpoints.updateAccount, { body })).data;
+/** Keeps this phone signed in and ends all other logins. */
+export const changePassword = (body: ChangePasswordInput) =>
+  replaceLogin(mobileEndpoints.mobileChangePassword, body);
+export const signOutOthers = () => replaceLogin(mobileEndpoints.mobileSignOutOthers);
+export const resendVerification = () => request(endpoints.resendVerification);
+
+// Home
+export const getDashboard = async () => (await request(endpoints.getDashboard)).data;
+
 // Workspace
 export const getWorkspace = async () => (await request(endpoints.getWorkspace)).data;
-export const updateWorkspace = async (timeZone: string) =>
-  (await request(endpoints.updateWorkspace, { body: { timeZone } })).data;
+export const updateWorkspace = async (body: UpdateWorkspaceInput) =>
+  (await request(endpoints.updateWorkspace, { body })).data;
 
 // Posts
 export const listContent = (

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useIsMutating, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { deleteContent, getContent, unscheduleContent, updateContent } from '@/lib/api/content';
@@ -16,10 +16,17 @@ import { PublicationStatus } from '@/components/features/PublicationStatus';
 import { Comments } from '@/components/features/Comments';
 import { ContentInsights } from '@/components/features/ContentInsights';
 import { uploadKey } from '@/lib/api/media';
+import { usePublishedPlatforms } from '@/lib/hooks/usePublishedPlatforms';
 import { useTimeZone } from '@/lib/hooks/useTimeZone';
 
 // Content pages require authentication and cannot be statically generated
 export const dynamic = 'force-dynamic';
+
+/** Comments and numbers exist once one platform has the post, also if the other failed or still waits. */
+function OncePublished({ contentId, children }: { contentId: string; children: ReactNode }) {
+  const { platforms } = usePublishedPlatforms(contentId);
+  return platforms.length > 0 ? <>{children}</> : null;
+}
 
 export default function ContentDetailPage() {
   const router = useRouter();
@@ -287,17 +294,21 @@ export default function ContentDetailPage() {
           )}
 
           {/* Performance Insights */}
-          {content.status === 'published' && (
-            <ContentInsights contentId={content.id} />
+          {content.status !== 'draft' && (
+            <OncePublished contentId={content.id}>
+              <ContentInsights contentId={content.id} />
+            </OncePublished>
           )}
         </div>
       </div>
 
       {/* Comments Section */}
-      {content.status === 'published' && (
-        <div className="mt-6">
-          <Comments contentId={content.id} />
-        </div>
+      {content.status !== 'draft' && (
+        <OncePublished contentId={content.id}>
+          <div className="mt-6">
+            <Comments contentId={content.id} />
+          </div>
+        </OncePublished>
       )}
 
       {/* Schedule Modal Placeholder */}

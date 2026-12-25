@@ -1,6 +1,5 @@
 import { Types } from 'mongoose';
 import {
-  CALENDAR_CAPTION_LENGTH,
   ENDING_NOTICE_DAYS,
   MAX_NOTIFICATIONS,
   PUBLISHED_NEWS_DAYS,
@@ -11,6 +10,7 @@ import { Content } from '../models/Content';
 import { Publication } from '../models/Publication';
 import { ISocialAccount, SocialAccount } from '../models/SocialAccount';
 import { User } from '../models/User';
+import { excerptOf } from '../utils/excerpt';
 import type { StoredPublication } from './PublicationService';
 
 const DAY_MS = 86_400_000;
@@ -68,7 +68,7 @@ async function postLines(
         at: latest.settledAt!.toISOString(),
         platforms: group.map(({ platform }) => platform).sort(),
         contentId,
-        caption: caption ? [...caption].slice(0, CALENDAR_CAPTION_LENGTH).join('') : null,
+        caption: caption ? excerptOf(caption) : null,
         reason: latest.status === 'failed' ? (latest.error?.message ?? null) : null,
       },
     ];

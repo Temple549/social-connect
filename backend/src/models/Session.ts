@@ -26,6 +26,8 @@ const sessionSchema = new Schema<ISession>(
   { timestamps: true }
 );
 
+// To count and end the logins of one user
+sessionSchema.index({ user: 1 });
 // MongoDB removes ended sessions; whether one has ended is always checked as well
 sessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 

@@ -18,8 +18,10 @@ backend and web branches: only finished, working steps are brought over. Setup i
 | R5.4 | The same server-side login as the web app; a new password ends it, and the app says so |
 | R5.5 | A bell on every main screen and its list; it updates only while the app is open |
 | R5.6, R5.7 | Already so in the app: photo and caption on one screen, every photo becomes a JPEG. Added: trying again after a lost answer leaves one photo |
+| R5.8 | Home reads `GET /dashboard`: what needs you, coming up, latest posts with their numbers, comments to answer (opens that comment's post and platform in the inbox), drafts, and first steps for a new user |
+| R5.9 | Settings screen (from Profile): name, workspace name, time zone, email state, password, other devices |
 
-Followed up to `feat/r5.7-picture-formats` at `fe3eb2f`. R5.8 (dashboard home) is still being built there.
+Followed up to `feat/r5.9-settings` at `bf1deac`. R5.10 (dark mode for the website) has started there; the app already follows the phone's light or dark setting.
 
 ## What the app adds to the backend
 
@@ -30,6 +32,9 @@ responses are unchanged.
   both end in the same ways. A browser gets the login in a protected cookie; the app gets it in the answer
   and keeps it in the iOS Keychain or Android Keystore-backed storage. It counts as "Keep me signed in":
   30 days in all, 7 days without opening the app. The app's earlier refresh tokens were removed.
+- **Password and other devices.** `/mobile/auth/account`, `/change-password` and `/sign-out-others` call the
+  web app's `account.service.ts`. The website says which login is asking with a cookie; the app sends its
+  login token instead, and receives the new one. If that answer is lost, the app has to sign in again.
 - **Meta sign-in that returns to the app.** `/mobile/meta/connect` marks the signed OAuth state.
   For a marked state the existing Meta redirect goes to `socialconnect://auth/callback` instead
   of the web page. An app that intercepted the link could not use it: finishing needs the session

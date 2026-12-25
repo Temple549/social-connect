@@ -1,7 +1,7 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 import * as api from './api';
-import { getTokens, setRenewalListener, setTokens, toTokens, type Tokens } from './client';
+import { getTokens, setLoginListener, setTokens, toTokens, type Tokens } from './client';
 import type { LoginInput, RegisterInput, User, Workspace } from './contracts';
 import type { MobileAuthResult } from './contracts/mobile';
 import { queryClient } from './query';
@@ -26,8 +26,8 @@ interface SessionValue {
   signIn: (input: LoginInput) => Promise<void>;
   signUp: (input: RegisterInput) => Promise<void>;
   signOut: () => Promise<void>;
-  /** Remember a changed workspace, for the next start and while offline. */
-  saveWorkspace: (workspace: Workspace) => Promise<void>;
+  /** Remember a changed name or workspace, for the next start and while offline. */
+  saveProfile: (change: Partial<Profile>) => Promise<void>;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -66,13 +66,12 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const [hasEnded, setHasEnded] = useState(false);
 
   useEffect(() => {
-    setRenewalListener(async (next) => {
+    setLoginListener(async (next) => {
       if (next) {
-        const { tokens, user, workspace } = next;
-        setProfile({ user, workspace });
+        if (next.profile) setProfile(next.profile);
         await Promise.all([
-          writeItem(TOKENS_KEY, JSON.stringify(tokens)),
-          writeItem(PROFILE_KEY, JSON.stringify({ user, workspace })),
+          writeItem(TOKENS_KEY, JSON.stringify(next.tokens)),
+          ...(next.profile ? [writeItem(PROFILE_KEY, JSON.stringify(next.profile))] : []),
         ]);
         return;
       }
@@ -118,9 +117,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
         setNeedsOnboarding(true);
         await start(result);
       },
-      saveWorkspace: async (workspace) => {
+      saveProfile: async (change) => {
         if (!profile) return;
-        const next = { ...profile, workspace };
+        const next = { ...profile, ...change };
         setProfile(next);
         await writeItem(PROFILE_KEY, JSON.stringify(next));
       },

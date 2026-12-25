@@ -4,7 +4,7 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Button, Field, Icon, Notice, Txt } from '@/components/ui';
 import { allZones, formatInZone } from '@/lib/contracts/zoned-time';
 import { space, useTheme } from '@/lib/theme';
-import { useSaveTimeZone } from '@/lib/use-save-time-zone';
+import { useSaveWorkspace } from '@/lib/use-save-workspace';
 import { useTimeZone } from '@/lib/use-time-zone';
 import { ZONES } from '@/lib/zones';
 
@@ -15,7 +15,7 @@ export default function TimeZoneScreen() {
   const { zone } = useTimeZone();
   const [selected, setSelected] = useState(zone);
   const [search, setSearch] = useState('');
-  const save = useSaveTimeZone();
+  const save = useSaveWorkspace();
   const zones = useMemo(() => [...new Set([...ZONES, ...allZones(zone)])].sort(), [zone]);
   const wanted = search.trim().toLowerCase();
   const shown = wanted ? zones.filter((item) => readable(item).toLowerCase().includes(wanted)) : zones;
@@ -66,7 +66,7 @@ export default function TimeZoneScreen() {
         <Button
           title="Save"
           loading={save.isPending}
-          onPress={() => save.mutate(selected, { onSuccess: () => router.back() })}
+          onPress={() => save.mutate({ timeZone: selected }, { onSuccess: () => router.back() })}
         />
       </View>
     </View>

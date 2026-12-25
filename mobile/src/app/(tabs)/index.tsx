@@ -1,29 +1,27 @@
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
-import { useEffect } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
-import { PostCard } from '@/components/post-card';
-import { ScreenScroll, TabScreen, usePullToRefresh } from '@/components/screen';
-import { Button, Card, EmptyState, Notice, SectionHeader, Txt } from '@/components/ui';
-import type { Content } from '@/lib/contracts';
-import { platformName } from '@/lib/format';
-import { accounts, contentWith, invalidateAccounts } from '@/lib/queries';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { router, type Href } from 'expo-router';
+import { useEffect, type PropsWithChildren } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { NotificationLine } from '@/components/notification-line';
+import { PostThumbnail } from '@/components/post-card';
+import { QueryView, ScreenScroll, TabScreen, usePullToRefresh } from '@/components/screen';
+import { Button, Card, Icon, Notice, SectionHeader, Txt } from '@/components/ui';
+import { DASHBOARD_METRICS, POST_METRICS, type Dashboard, type Platform } from '@/lib/contracts';
+import { formatNumber, platformName } from '@/lib/format';
+import { accounts, dashboard, invalidateAccounts, notifications } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { space, useTheme } from '@/lib/theme';
-
-const PREVIEW_COUNT = 3;
-
-const bySchedule = (a: Content, b: Content) =>
-  (a.scheduledAt ?? '').localeCompare(b.scheduledAt ?? '');
+import { useTimeZone } from '@/lib/use-time-zone';
 
 export default function Home() {
   const t = useTheme();
   const client = useQueryClient();
   const { profile, needsOnboarding } = useSession();
+  const home = useQuery(dashboard);
   const connections = useQuery(accounts);
-  const refreshControl = usePullToRefresh(() =>
-    Promise.all([client.invalidateQueries({ queryKey: ['content'] }), invalidateAccounts(client)])
-  );
+  // The bell reports it if these cannot be read.
+  const { data: news } = useQuery(notifications);
+  const refreshControl = usePullToRefresh(() => invalidateAccounts(client));
 
   useEffect(() => {
     if (needsOnboarding) router.push('/onboarding');
@@ -31,7 +29,6 @@ export default function Home() {
 
   if (!profile) return null;
   const { user, workspace } = profile;
-  const broken = connections.data?.filter((account) => account.status !== 'connected') ?? [];
 
   return (
     <TabScreen
@@ -42,14 +39,7 @@ export default function Home() {
           accessibilityRole="button"
           accessibilityLabel="Profile and connected accounts"
           onPress={() => router.push('/profile')}
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 22,
-            backgroundColor: t.accentBg,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
+          style={[styles.avatar, { backgroundColor: t.accentBg }]}
         >
           <Txt variant="label" color={t.accent}>
             {`${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase()}
@@ -58,128 +48,283 @@ export default function Home() {
       }
     >
       <ScreenScroll refreshControl={refreshControl}>
-        {broken.map((account) => (
-          <Notice
-            key={account.id}
-            tone="warning"
-            text={`${platformName[account.platform]} (${account.accountName}) needs reconnecting.`}
-            action="Fix"
-            onPress={() => router.push('/profile')}
-          />
-        ))}
-        {connections.data?.length === 0 ? (
-          <Card style={{ gap: space.md }}>
-            <Txt variant="label">Connect Facebook or Instagram</Txt>
-            <Txt color={t.muted}>You need at least one connected account to publish.</Txt>
-            <Button title="Connect accounts" onPress={() => router.push('/profile')} />
-          </Card>
+        {news && news.needsYou.length > 0 ? (
+          <Part title="Needs you">
+            {news.needsYou.map((line) => (
+              <NotificationLine key={line.id} line={line} isNew={line.isNew} />
+            ))}
+          </Part>
         ) : null}
-        <Overview />
+        {home.data && home.isError ? (
+          <Notice
+            tone="warning"
+            text="This may be out of date."
+            action="Try again"
+            onPress={() => home.refetch()}
+          />
+        ) : null}
+        <QueryView query={home}>
+          {(data) => (
+            <>
+              {data.latestPosts.length === 0 && connections.data ? (
+                <FirstSteps
+                  isConnected={connections.data.some(({ status }) => status === 'connected')}
+                  data={data}
+                />
+              ) : null}
+              <ComingUp posts={data.comingUp} />
+              {data.latestPosts.length > 0 ? (
+                <>
+                  <LatestPosts posts={data.latestPosts} />
+                  <OpenComments comments={data.comments} hasMore={data.moreComments} />
+                </>
+              ) : null}
+              <Drafts drafts={data.drafts} />
+            </>
+          )}
+        </QueryView>
       </ScreenScroll>
     </TabScreen>
   );
 }
 
-function Overview() {
-  const t = useTheme();
-  const results = useQueries({
-    queries: [
-      contentWith('needs_review', PREVIEW_COUNT),
-      contentWith('failed', PREVIEW_COUNT),
-      // The next post to go out may be the oldest one created, so all of these are read.
-      contentWith('scheduled'),
-      contentWith('queued', PREVIEW_COUNT),
-      contentWith('publishing', PREVIEW_COUNT),
-      contentWith('draft', PREVIEW_COUNT + 1),
-      contentWith('published', PREVIEW_COUNT + 1),
-    ],
-  });
-  const failed = results.find((result) => result.isError && !result.data);
-  if (failed) {
-    return (
-      <EmptyState
-        icon="cloud-offline-outline"
-        title="Couldn't load your posts"
-        text={failed.error?.message}
-      >
-        <Button
-          title="Try again"
-          variant="secondary"
-          onPress={() => results.forEach((result) => result.refetch())}
-        />
-      </EmptyState>
-    );
-  }
-  if (results.some((result) => result.fetchStatus === 'paused' && !result.data)) {
-    return (
-      <EmptyState
-        icon="cloud-offline-outline"
-        title="You're offline"
-        text="Your posts will load when you're back online."
-      />
-    );
-  }
-  if (results.some((result) => !result.data)) {
-    return (
-      <View style={{ paddingVertical: 48 }}>
-        <ActivityIndicator color={t.muted} accessibilityLabel="Loading" />
-      </View>
-    );
-  }
-
-  const [review, failures, scheduled, queued, publishing, drafts, published] = results.map(
-    (result) => result.data?.data ?? []
-  );
-  const attention = [...review, ...failures];
-  const upNext = [...publishing, ...queued, ...[...scheduled].sort(bySchedule)];
-
-  if ([attention, upNext, drafts, published].every((items) => items.length === 0)) {
-    return (
-      <EmptyState
-        icon="create-outline"
-        title="Create your first post"
-        text="Add a photo and caption, then publish it now or schedule it for later."
-      >
-        <Button title="Create post" icon="add" onPress={() => router.push('/compose')} />
-      </EmptyState>
-    );
-  }
-
-  return (
-    <>
-      {attention.length > 0 ? <Section title="Needs attention" items={attention} /> : null}
-      <Section title="Up next" items={upNext} empty="Nothing scheduled." />
-      {drafts.length > 0 ? <Section title="Drafts" items={drafts} /> : null}
-      {published.length > 0 ? <Section title="Recently published" items={published} /> : null}
-    </>
-  );
-}
-
-function Section({ title, items, empty }: { title: string; items: Content[]; empty?: string }) {
+function Part({
+  title,
+  link,
+  children,
+}: PropsWithChildren<{ title: string; link?: { href: Href; label: string } }>) {
   const t = useTheme();
   return (
-    <View style={{ gap: space.sm }}>
+    <View style={{ gap: space.sm, marginBottom: space.sm }}>
       <SectionHeader
         title={title}
         action={
-          items.length > PREVIEW_COUNT ? (
+          link ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`See all: ${title}`}
+              accessibilityLabel={link.label}
               hitSlop={12}
-              onPress={() => router.navigate('/content')}
+              onPress={() => router.navigate(link.href)}
             >
               <Txt variant="label" color={t.accent}>
-                See all
+                {link.label}
               </Txt>
             </Pressable>
           ) : null
         }
       />
-      {items.slice(0, PREVIEW_COUNT).map((item) => (
-        <PostCard key={item.id} content={item} />
-      ))}
-      {items.length === 0 && empty ? <Txt color={t.muted}>{empty}</Txt> : null}
+      {children}
     </View>
   );
 }
+
+function PostLine({ id, caption, details }: { id: string; caption: string | null; details: string[] }) {
+  const t = useTheme();
+  const text = caption ?? 'No caption';
+  return (
+    <Card
+      label={[text, ...details].join('. ')}
+      onPress={() => router.push(`/post/${id}`)}
+      style={styles.row}
+    >
+      <PostThumbnail contentId={id} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Txt variant="label" numberOfLines={1}>
+          {text}
+        </Txt>
+        {details.map((detail) => (
+          <Txt key={detail} variant="caption" color={t.muted}>
+            {detail}
+          </Txt>
+        ))}
+      </View>
+    </Card>
+  );
+}
+
+function ComingUp({ posts }: { posts: Dashboard['comingUp'] }) {
+  const t = useTheme();
+  const { when } = useTimeZone();
+  return (
+    <Part title="Coming up" link={{ href: '/content', label: 'All posts' }}>
+      {posts.length === 0 ? (
+        <Txt color={t.muted}>Nothing is planned. Create a post and choose when it goes out.</Txt>
+      ) : null}
+      {posts.map(({ id, caption, dueAt, platforms }) => (
+        <PostLine
+          key={id}
+          id={id}
+          caption={caption}
+          details={[when(dueAt), platforms.map((item) => platformName[item]).join(' and ')]}
+        />
+      ))}
+    </Part>
+  );
+}
+
+/** For example "Views 128 · Reactions 9". A number that was not reported is never shown as zero. */
+function numbersOf(platform: Platform, readings: { name: string; value: number }[]): string {
+  if (readings.length === 0) return 'no numbers yet';
+  return DASHBOARD_METRICS[platform]
+    .map((name) => {
+      const label = POST_METRICS[platform].find((metric) => metric.name === name)?.label ?? name;
+      const value = readings.find((reading) => reading.name === name)?.value;
+      return value === undefined ? `${label} not available` : `${label} ${formatNumber(value)}`;
+    })
+    .join(' \u00b7 ');
+}
+
+function LatestPosts({ posts }: { posts: Dashboard['latestPosts'] }) {
+  const { when } = useTimeZone();
+  return (
+    <Part title="Latest posts" link={{ href: '/insights', label: 'Insights' }}>
+      {posts.map(({ id, caption, publications }) => {
+        const last = publications
+          .map(({ publishedAt }) => publishedAt ?? '')
+          .sort()
+          .at(-1);
+        return (
+          <PostLine
+            key={id}
+            id={id}
+            caption={caption}
+            details={[
+              ...(last ? [when(last)] : []),
+              ...publications.map(
+                ({ platform, readings }) =>
+                  `${platformName[platform]}: ${numbersOf(platform, readings)}`
+              ),
+            ]}
+          />
+        );
+      })}
+    </Part>
+  );
+}
+
+function OpenComments({
+  comments,
+  hasMore,
+}: {
+  comments: Dashboard['comments'];
+  hasMore: boolean;
+}) {
+  const t = useTheme();
+  const { when } = useTimeZone();
+  return (
+    <Part title="Comments to answer" link={{ href: '/inbox', label: 'Inbox' }}>
+      {comments.length === 0 ? (
+        <Txt color={t.muted}>No comments are waiting for an answer.</Txt>
+      ) : null}
+      {comments.map(({ id, contentId, platform, authorName, message, postedAt, caption }) => {
+        const text = message || 'Sticker, photo or other comment without text';
+        const from = [authorName ?? 'Name not shared', platformName[platform], postedAt && when(postedAt)]
+          .filter(Boolean)
+          .join(' \u00b7 ');
+        return (
+          <Card
+            key={id}
+            label={`${text}. ${from}. Open to answer`}
+            onPress={() =>
+              router.navigate({ pathname: '/inbox', params: { post: contentId, platform } })
+            }
+            style={{ gap: 2 }}
+          >
+            <Txt numberOfLines={2}>{text}</Txt>
+            <Txt variant="caption" color={t.muted}>
+              {from}
+            </Txt>
+            <Txt variant="caption" color={t.muted} numberOfLines={1}>
+              {`On: ${caption ?? 'No caption'}`}
+            </Txt>
+          </Card>
+        );
+      })}
+      {hasMore ? <Txt color={t.muted}>There are more. These are the newest.</Txt> : null}
+      <Txt variant="caption" color={t.muted}>
+        From posts of the last 30 days. New comments are read every hour on a post&apos;s first day,
+        and at least once a day after that.
+      </Txt>
+    </Part>
+  );
+}
+
+function Drafts({ drafts }: { drafts: Dashboard['drafts'] }) {
+  const { when } = useTimeZone();
+  if (drafts.length === 0) return null;
+  return (
+    <Part title="Drafts" link={{ href: '/content', label: 'All posts' }}>
+      {drafts.map(({ id, caption, updatedAt }) => (
+        <PostLine
+          key={id}
+          id={id}
+          caption={caption}
+          details={[`Changed ${when(updatedAt).replace(/^[TY]/, (letter) => letter.toLowerCase())}`]}
+        />
+      ))}
+    </Part>
+  );
+}
+
+/** For a workspace that has not published anything. A step is done when it really happened. */
+function FirstSteps({ isConnected, data }: { isConnected: boolean; data: Dashboard }) {
+  const t = useTheme();
+  const [planned] = data.comingUp;
+  const next = planned ?? data.drafts[0];
+  const steps: { text: string; detail: string; href: Href; isDone: boolean }[] = [
+    {
+      text: 'Connect an account',
+      detail: 'A Facebook Page or an Instagram account.',
+      href: '/profile',
+      isDone: isConnected,
+    },
+    {
+      text: 'Create a post',
+      detail: 'A photo, a caption, or both.',
+      href: '/compose',
+      isDone: data.hasPosts,
+    },
+    {
+      text: 'Publish it',
+      detail: planned ? 'It is planned, and goes out at its time.' : 'Now, or at a time you choose.',
+      href: next ? `/post/${next.id}` : '/compose',
+      isDone: false,
+    },
+  ];
+  const current = steps.find(({ isDone }) => !isDone);
+  return (
+    <Part title="First steps">
+      <Card style={{ gap: space.lg }}>
+        {steps.map(({ text, detail, isDone }, index) => (
+          <View key={text} style={styles.row} accessible>
+            <View
+              style={[styles.number, { backgroundColor: isDone ? t.successBg : t.sunken }]}
+              accessibilityElementsHidden
+            >
+              {isDone ? (
+                <Icon name="checkmark" size={18} color={t.success} />
+              ) : (
+                <Txt variant="caption" style={{ fontWeight: '700' }}>
+                  {index + 1}
+                </Txt>
+              )}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Txt variant="label">{isDone ? `${text} \u00b7 Done` : text}</Txt>
+              <Txt variant="caption" color={t.muted}>
+                {detail}
+              </Txt>
+            </View>
+          </View>
+        ))}
+        {current ? <Button title={current.text} onPress={() => router.push(current.href)} /> : null}
+      </Card>
+    </Part>
+  );
+}
+
+const styles = StyleSheet.create({
+  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  number: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+});

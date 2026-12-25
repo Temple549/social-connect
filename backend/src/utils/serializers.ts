@@ -12,12 +12,14 @@ import type {
   MetricTotal,
   Publication,
   SocialAccount,
+  User,
   Workspace,
 } from '../contracts';
 import type { IComment } from '../models/Comment';
 import type { IContent } from '../models/Content';
 import type { IMetric } from '../models/Metric';
 import type { IPublication } from '../models/Publication';
+import type { IUser } from '../models/User';
 import type { CampaignPerformance, StoredCampaign } from '../services/campaign.service';
 import type { MediaResult } from '../services/media.service';
 import type { MetricTotal as SummarizedMetric } from '../services/analytics.service';
@@ -29,6 +31,16 @@ type Stored<T> = T & { _id: Types.ObjectId };
 type StoredWithDates<T> = Stored<T> & { createdAt: Date; updatedAt: Date };
 
 const date = (value?: Date | null): string | null => value?.toISOString() ?? null;
+
+export function toUser(user: Stored<IUser>): User {
+  return {
+    id: user._id.toString(),
+    email: user.email,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    status: user.status,
+  };
+}
 
 export function toWorkspace(workspace: StoredWorkspace): Workspace {
   return {

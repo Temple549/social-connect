@@ -30,13 +30,16 @@ import {
   type Platform,
 } from '@/lib/contracts';
 import { captionPreview, platformName } from '@/lib/format';
-import { commentsFor, contentDetail, contentWith } from '@/lib/queries';
+import { commentsFor, contentDetail, contentWith, dashboard } from '@/lib/queries';
 import { space, useTheme } from '@/lib/theme';
 import { useTimeZone } from '@/lib/use-time-zone';
 import { usePublishedPlatforms } from '@/lib/use-published-platforms';
 
 export default function Inbox() {
-  const { post: requested } = useLocalSearchParams<{ post?: string }>();
+  const { post: requested, platform } = useLocalSearchParams<{
+    post?: string;
+    platform?: Platform;
+  }>();
   const published = useQuery(contentWith('published'));
   // A post can be live on one platform while the other failed, so it may not be in the list.
   const [asked] = useQueries({
@@ -52,7 +55,12 @@ export default function Inbox() {
           const posts = [...extra, ...data];
           const current = posts.find((item) => item.id === requested) ?? posts[0];
           return current ? (
-            <PostComments key={current.id} post={current} posts={posts} />
+            <PostComments
+              key={`${current.id}:${platform ?? ''}`}
+              post={current}
+              posts={posts}
+              platform={current.id === requested ? platform : undefined}
+            />
           ) : (
             <EmptyState
               icon="chatbubbles-outline"
@@ -66,12 +74,24 @@ export default function Inbox() {
   );
 }
 
-function PostComments({ post, posts }: { post: Content; posts: Content[] }) {
+function PostComments({
+  post,
+  posts,
+  platform,
+}: {
+  post: Content;
+  posts: Content[];
+  /** The one a link asked for. */
+  platform?: Platform;
+}) {
   const t = useTheme();
   const client = useQueryClient();
   const { describe } = useTimeZone();
   const [picking, setPicking] = useState(false);
-  const { query, platforms, selected, select } = usePublishedPlatforms(post.id);
+  const { query, platforms, selected, select } = usePublishedPlatforms(
+    post.id,
+    platform
+  );
   const refreshControl = usePullToRefresh(() =>
     Promise.all([
       query.refetch(),
@@ -137,7 +157,7 @@ function PostComments({ post, posts }: { post: Content; posts: Content[] }) {
                 style={styles.row}
                 onPress={() => {
                   setPicking(false);
-                  router.setParams({ post: item.id });
+                  router.setParams({ post: item.id, platform: undefined });
                 }}
               >
                 <PostThumbnail contentId={item.id} />
@@ -216,7 +236,11 @@ function CommentCard({ contentId, comment }: { contentId: string; comment: Comme
       setOpen(false);
     },
     // Also after an error: Meta may have posted the reply without confirming it.
-    onSettled: () => client.invalidateQueries({ queryKey: ['comments', contentId] }),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ['comments', contentId] }),
+        client.invalidateQueries({ queryKey: dashboard.queryKey }),
+      ]),
   });
   const message = text.trim();
 

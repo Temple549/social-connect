@@ -73,6 +73,21 @@ export const calendarOf = (zone: string, days: string[]) =>
     refetchInterval: MINUTE_MS,
   });
 
+/** Coming back to the home screen always shows the present state. */
+export const dashboard = queryOptions({
+  queryKey: ['dashboard'],
+  queryFn: api.getDashboard,
+  staleTime: 0,
+  refetchInterval: MINUTE_MS,
+  refetchOnWindowFocus: 'always',
+});
+
+export const account = queryOptions({
+  queryKey: ['account'],
+  queryFn: api.getAccount,
+  staleTime: 0,
+});
+
 export const notifications = queryOptions({
   queryKey: ['notifications'],
   queryFn: api.getNotifications,
@@ -123,6 +138,7 @@ export function invalidateContent(client: QueryClient, id: string) {
     client.invalidateQueries({ queryKey: ['content'] }),
     client.invalidateQueries({ queryKey: ['calendar'] }),
     client.invalidateQueries({ queryKey: notifications.queryKey }),
+    client.invalidateQueries({ queryKey: dashboard.queryKey }),
     client.invalidateQueries({ queryKey: ['media', id] }),
     client.invalidateQueries({ queryKey: ['publications', id] }),
   ]);
@@ -133,5 +149,6 @@ export function invalidateAccounts(client: QueryClient) {
     client.invalidateQueries({ queryKey: accounts.queryKey }),
     client.invalidateQueries({ queryKey: adAccounts.queryKey }),
     client.invalidateQueries({ queryKey: notifications.queryKey }),
+    client.invalidateQueries({ queryKey: dashboard.queryKey }),
   ]);
 }

@@ -6,18 +6,18 @@ import { endpoints, ensureSession, request } from '@/lib/api/client';
 import {
   announceSignOut,
   clearSession,
-  getUser,
-  getWorkspace,
   isAuthenticated,
   loginAddress,
   onSignOutElsewhere,
 } from '@/lib/auth/session';
+import { useSignedIn } from '@/lib/hooks/useSignedIn';
 import { DashboardHeader } from '@/components/features/DashboardHeader';
 import { ErrorMessage, ErrorPage } from '@/components/ui/ErrorMessage';
 import { LoadingPage } from '@/components/ui/LoadingSpinner';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const { user, workspace } = useSignedIn();
   const [session, setSession] = useState<'checking' | 'open' | 'unreachable'>('checking');
   const [signOutFailed, setSignOutFailed] = useState(false);
 
@@ -64,7 +64,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <DashboardHeader user={getUser()} workspace={getWorkspace()} onLogout={handleLogout} />
+      <DashboardHeader user={user} workspace={workspace} onLogout={handleLogout} />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {signOutFailed && (

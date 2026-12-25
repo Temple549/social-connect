@@ -15,6 +15,7 @@ import calendarRouter from './routes/calendar.routes';
 import campaignRouter from './routes/campaign.routes';
 import commentRouter from './routes/comment.routes';
 import contentRouter from './routes/content.routes';
+import dashboardRouter from './routes/dashboard.routes';
 import insightsRouter from './routes/insights.routes';
 import jobsRouter from './routes/jobs.routes';
 import mediaRouter from './routes/media.routes';
@@ -28,6 +29,7 @@ export const apiRouters: ReadonlyArray<readonly [path: string, router: Router]> 
   ['/auth', authRouter],
   ['/workspace', workspaceRouter],
   ['/calendar', calendarRouter],
+  ['/dashboard', dashboardRouter],
   ['/notifications', notificationRouter],
   ['/content', contentRouter],
   ['/content', mediaRouter],

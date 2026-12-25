@@ -105,6 +105,8 @@ export class FakeEngagement {
             from: comment.author && { id: `u-${comment.author}`, name: comment.author },
             comments: comment.replies && { data: comment.replies.map(describe) } }
         : { text: comment.text, timestamp: comment.at, username: comment.author, hidden: comment.hidden ?? false,
+            // Not the ID of the account, also when it is the account's own comment
+            from: comment.author && { id: `igsid-${comment.author}`, username: comment.author },
             replies: comment.replies && { data: comment.replies.map(describe) } };
       // Only what was asked for comes back
       return { id: comment.id, ...Object.fromEntries(Object.entries(all).filter(([name]) => names.includes(name))) };

@@ -63,6 +63,7 @@ function Navigator() {
         <Stack.Screen name="move/[id]" options={{ title: 'Change time' }} />
         <Stack.Screen name="time-zone" options={{ title: 'Time zone' }} />
         <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen name="profile" options={{ title: 'Profile' }} />
         <Stack.Screen name="auth/callback" options={{ title: 'Choose accounts' }} />
       </Stack.Protected>

@@ -50,10 +50,14 @@ export interface Tokens {
   /** When the access token ends, by this phone's clock. */
   endsAt: number;
 }
-export type Renewed = { tokens: Tokens; user: User; workspace: Workspace };
+export interface LoginChange {
+  tokens: Tokens;
+  /** Sent with a renewal. */
+  profile?: { user: User; workspace: Workspace };
+}
 
 let tokens: Tokens | null = null;
-let onRenewed: (next: Renewed | null) => Promise<void> = async () => {};
+let onLoginChanged: (next: LoginChange | null) => Promise<void> = async () => {};
 let renewing: Promise<void> | null = null;
 
 export const toTokens = (
@@ -69,9 +73,9 @@ export function getTokens(): Tokens | null {
   return tokens;
 }
 
-/** Called after each renewal, or with null once the login has ended. */
-export function setRenewalListener(listener: typeof onRenewed): void {
-  onRenewed = listener;
+/** Called whenever the tokens change, or with null once the login has ended. */
+export function setLoginListener(listener: typeof onLoginChanged): void {
+  onLoginChanged = listener;
 }
 
 interface RawResponse {
@@ -180,11 +184,14 @@ async function renewTokens(): Promise<void> {
   // Only a clear answer that the login has ended signs someone out, never a network problem.
   if (response.status === 401 || response.status === 403) {
     tokens = null;
-    await onRenewed(null);
+    await onLoginChanged(null);
   }
   const result = readBody(endpoint, response).data;
   tokens = toTokens(loginToken, result);
-  await onRenewed({ tokens, user: result.user, workspace: result.workspace });
+  await onLoginChanged({
+    tokens,
+    profile: { user: result.user, workspace: result.workspace },
+  });
 }
 
 /** Requests that need a new access token at the same time share one renewal. */
@@ -193,6 +200,39 @@ function renew(): Promise<void> {
     renewing = null;
   });
   return renewing;
+}
+
+const endsSoon = () => tokens !== null && tokens.endsAt - Date.now() < RENEW_EARLY_MS;
+
+/**
+ * For requests that end this app's login and answer with its successor. Renewals wait meanwhile:
+ * one that used the old login at the wrong moment would sign the person out.
+ */
+export async function replaceLogin(
+  endpoint: EndpointContract & {
+    response: z.ZodType<{ data: { loginToken: string } }>;
+  },
+  body: object = {}
+): Promise<void> {
+  if (renewing) await renewing;
+  if (endsSoon()) await renew();
+  const used = tokens;
+  if (!used) throw new ApiError(SESSION_OVER, 401);
+
+  const replacing = (async () => {
+    const request = { body: { ...body, loginToken: used.loginToken } };
+    const response = await send(endpoint, request, used.accessToken);
+    const { loginToken } = readBody(endpoint, response).data;
+    if (tokens !== used) return;
+    tokens = { ...used, loginToken };
+    await onLoginChanged({ tokens });
+  })();
+  renewing = replacing
+    .catch(() => {})
+    .finally(() => {
+      renewing = null;
+    });
+  return replacing;
 }
 
 /** Runs a request, renewing the access token once if the server says it has expired. */
@@ -231,7 +271,7 @@ export async function upload<E extends EndpointContract>(
   onProgress: (fraction: number) => void = () => {}
 ): Promise<z.output<E['response']>> {
   // Renewed first if it is about to end, so that a large file is not sent twice.
-  if (tokens && tokens.endsAt - Date.now() < RENEW_EARLY_MS) await renew();
+  if (endsSoon()) await renew();
   const response = await withSession(async (accessToken) => {
     const form = await createForm();
     return new Promise<RawResponse>((resolve, reject) => {

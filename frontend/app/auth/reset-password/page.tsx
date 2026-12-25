@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { APIError, endpoints, request } from '@/lib/api/client';
+import { newPasswordSchema } from '@/lib/contracts';
 
 const invalidLinkMessage = 'This reset link is invalid or has expired. Request a new one.';
 
@@ -39,8 +40,9 @@ export default function ResetPasswordPage() {
 			setError('Enter and confirm your new password.');
 			return;
 		}
-		if (password.length < 8 || password.length > 128) {
-			setError('Password must be between 8 and 128 characters.');
+		const problem = newPasswordSchema.safeParse(password).error?.issues[0].message;
+		if (problem) {
+			setError(problem);
 			return;
 		}
 		if (password !== confirmPassword) {
@@ -114,7 +116,6 @@ export default function ResetPasswordPage() {
 								value={password}
 								onChange={(event) => setPassword(event.target.value)}
 								autoComplete="new-password"
-								maxLength={128}
 								required
 							/>
 							<Input
@@ -127,7 +128,7 @@ export default function ResetPasswordPage() {
 								required
 							/>
 						</div>
-						<p className="text-xs text-gray-600">Use 8–128 characters.</p>
+						<p className="text-xs text-gray-600">Use at least 8 characters.</p>
 						<Button type="submit" className="w-full" isLoading={isSubmitting} disabled={isSubmitting}>
 							Reset password
 						</Button>

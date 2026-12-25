@@ -4,7 +4,7 @@ import { User } from '../models/User';
 import { EmailVerificationToken } from '../models/EmailVerificationToken';
 import { resend } from '../config/resend';
 import env from '../config/env';
-import { AuthenticationError, NotFoundError } from '../errors';
+import { AuthenticationError, ExternalServiceError, NotFoundError } from '../errors';
 import { log } from '../config/logger';
 
 const TOKEN_LENGTH = 32; // 32 bytes = 64 hex characters
@@ -38,7 +38,7 @@ function createVerificationUrl(token: string): string {
 }
 
 /**
- * Send verification email to user
+ * Send verification email to user. Fails if it could not be sent, so that nobody is told it was.
  */
 export async function sendVerificationEmail(userId: Types.ObjectId, email: string): Promise<void> {
 	// Generate secure token
@@ -106,15 +106,13 @@ export async function sendVerificationEmail(userId: Types.ObjectId, email: strin
 			`,
 		});
 
-		log.info('Verification email sent', { userId: userId.toString(), email });
+		log.info('Verification email sent', { userId: userId.toString() });
 	} catch (error) {
 		log.error('Failed to send verification email', {
 			userId: userId.toString(),
-			email,
 			error: error instanceof Error ? error.message : 'Unknown error',
 		});
-		// Don't throw - we don't want to block registration if email fails
-		// User can request a new verification email later
+		throw new ExternalServiceError('The email could not be sent. Please try again later.');
 	}
 }
 
@@ -160,28 +158,29 @@ export async function verifyEmail(token: string): Promise<{ email: string; userI
 	user.emailVerifiedAt = new Date();
 	await user.save();
 
-	log.info('Email verified successfully', { userId: user._id.toString(), email: user.email });
+	log.info('Email verified successfully', { userId: user._id.toString() });
 
 	return { email: user.email, userId: user._id };
 }
 
 /**
- * Resend verification email
+ * Resend verification email. Resolves to what the user is told.
  */
-export async function resendVerificationEmail(userId: Types.ObjectId): Promise<void> {
+export async function resendVerificationEmail(userId: Types.ObjectId): Promise<string> {
 	const user = await User.findById(userId);
 	if (!user) {
 		throw new NotFoundError('User not found.');
 	}
 
 	if (user.emailVerified) {
-		// Already verified - no need to send again
-		return;
+		// No need to send again
+		return emailVerificationMessages.alreadyVerified;
 	}
 
 	// Invalidate old tokens by creating a new one
 	// (old tokens will expire naturally)
 	await sendVerificationEmail(user._id, user.email);
+	return emailVerificationMessages.resendSuccess;
 }
 
 /**

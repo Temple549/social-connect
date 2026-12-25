@@ -4,6 +4,7 @@ import * as analytics from './analytics';
 import * as auth from './auth';
 import * as calendar from './calendar';
 import * as comments from './comments';
+import * as dashboard from './dashboard';
 import { dataOf, idSchema, messageSchema, pageOf } from './common';
 import * as jobs from './jobs';
 import * as notifications from './notifications';
@@ -46,11 +47,18 @@ export const endpoints = {
   resetPassword: { method: 'POST', path: '/auth/reset-password', tag: 'Authentication', summary: 'Set a new password with a reset token', access: 'public', status: 200, body: auth.resetPasswordSchema, response: message },
   verifyEmail: { method: 'POST', path: '/auth/verify-email', tag: 'Authentication', summary: 'Verify an email address with a token', access: 'public', status: 200, body: auth.verifyEmailSchema, response: dataOf(messageSchema.extend({ email: z.string() })) },
   resendVerification: { method: 'POST', path: '/auth/resend-verification', tag: 'Authentication', summary: 'Send another verification email', access: 'user', status: 200, response: message },
+  getAccount: { method: 'GET', path: '/auth/account', tag: 'Authentication', summary: 'The signed-in user, whether their email is confirmed, and how many other logins there are', access: 'user', status: 200, response: dataOf(auth.accountSchema) },
+  updateAccount: { method: 'PATCH', path: '/auth/account', tag: 'Authentication', summary: 'Change the name of the signed-in user', access: 'user', status: 200, body: auth.updateAccountSchema, response: dataOf(auth.userSchema) },
+  changePassword: { method: 'POST', path: '/auth/change-password', tag: 'Authentication', summary: 'Change the password with the current one; ends all other logins', access: 'user', status: 200, body: auth.changePasswordSchema, response: message },
+  signOutOthers: { method: 'POST', path: '/auth/sign-out-others', tag: 'Authentication', summary: 'End all logins of this user except the one of this browser', access: 'user', status: 200, response: message },
   checkToken: { method: 'GET', path: '/auth/protected', tag: 'Authentication', summary: 'Return the signed-in user ID', access: 'user', status: 200, response: dataOf(z.object({ userId: idSchema })) },
 
   // Workspace
   getWorkspace: { method: 'GET', path: '/workspace', tag: 'Workspace', summary: 'Get the signed-in user\'s workspace', access: 'workspace', status: 200, response: dataOf(auth.workspaceSchema) },
-  updateWorkspace: { method: 'PATCH', path: '/workspace', tag: 'Workspace', summary: 'Choose the time zone; scheduled posts keep their real moment', access: 'workspace', status: 200, body: auth.updateWorkspaceSchema, response: dataOf(auth.workspaceSchema) },
+  updateWorkspace: { method: 'PATCH', path: '/workspace', tag: 'Workspace', summary: 'Change the name or the time zone; scheduled posts keep their real moment', access: 'workspace', status: 200, body: auth.updateWorkspaceSchema, response: dataOf(auth.workspaceSchema) },
+
+  // Dashboard
+  getDashboard: { method: 'GET', path: '/dashboard', tag: 'Dashboard', summary: 'The next and latest posts, comments without an answer, and drafts', access: 'workspace', status: 200, response: dataOf(dashboard.dashboardSchema) },
 
   // Notifications
   getNotifications: { method: 'GET', path: '/notifications', tag: 'Notifications', summary: 'What needs the user, and what was published', access: 'workspace', status: 200, response: dataOf(notifications.notificationsSchema) },

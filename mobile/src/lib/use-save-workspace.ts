@@ -3,14 +3,14 @@ import { updateWorkspace } from './api';
 import { workspace as workspaceQuery } from './queries';
 import { useSession } from './session';
 
-export function useSaveTimeZone() {
+export function useSaveWorkspace() {
   const client = useQueryClient();
-  const { saveWorkspace } = useSession();
+  const { saveProfile } = useSession();
   return useMutation({
     mutationFn: updateWorkspace,
     onSuccess: async (saved) => {
       client.setQueryData(workspaceQuery.queryKey, saved);
-      await saveWorkspace(saved);
+      await saveProfile({ workspace: saved });
     },
   });
 }

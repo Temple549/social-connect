@@ -29,10 +29,8 @@ export async function resendVerificationEmailController(
   next: NextFunction
 ): Promise<void> {
   try {
-    await resendVerificationEmail(new Types.ObjectId(req.userId));
-    respond(res, endpoints.resendVerification, {
-      data: { message: emailVerificationMessages.resendSuccess },
-    });
+    const message = await resendVerificationEmail(new Types.ObjectId(req.userId));
+    respond(res, endpoints.resendVerification, { data: { message } });
   } catch (error) {
     next(error);
   }

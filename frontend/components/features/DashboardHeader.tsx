@@ -15,6 +15,8 @@ const LINKS = [
   { href: '/dashboard/ads', label: 'Ads' },
 ];
 
+const SETTINGS = '/dashboard/settings';
+
 interface DashboardHeaderProps {
   user: User | null;
   workspace: Workspace | null;
@@ -44,12 +46,25 @@ export function DashboardHeader({ user, workspace, onLogout }: DashboardHeaderPr
             </span>
           )}
           {user && (
-            <span
-              className="hidden min-w-0 truncate text-gray-700 sm:block"
-              title={`${user.firstName} ${user.lastName}`}
+            <Link
+              href={SETTINGS}
+              aria-label={`Settings of ${user.firstName} ${user.lastName}`}
+              aria-current={isCurrent(SETTINGS) ? 'page' : undefined}
+              title="Settings"
+              className={`flex min-w-0 items-center gap-1.5 rounded p-1 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                isCurrent(SETTINGS) ? 'font-medium text-gray-900' : 'text-gray-700'
+              }`}
             >
-              {user.firstName} {user.lastName}
-            </span>
+              <svg aria-hidden className="h-6 w-6 flex-shrink-0 sm:h-4 sm:w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
+                <path strokeLinecap="round" d="M4 7h9m5 0h2M4 17h2m5 0h9" />
+                <circle cx="15.5" cy="7" r="2.5" />
+                <circle cx="8.5" cy="17" r="2.5" />
+              </svg>
+              {/* On a phone there is room for the symbol only */}
+              <span className="hidden truncate sm:block">
+                {user.firstName} {user.lastName}
+              </span>
+            </Link>
           )}
           <NotificationBell />
           <button

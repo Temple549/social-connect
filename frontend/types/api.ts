@@ -1,5 +1,6 @@
 // API types come from the shared contract. Do not declare response types by hand.
 export type {
+  Account,
   AdAccount,
   AuthResult,
   Calendar,
@@ -9,6 +10,7 @@ export type {
   Comment,
   CommentReply,
   Content,
+  Dashboard,
   Media,
   MetaDiscovery,
   Metric,

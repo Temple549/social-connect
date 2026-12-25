@@ -6,6 +6,19 @@ import type { AuthResult } from '@/types/api';
  */
 let current: (AuthResult & { renewAt: number }) | null = null;
 
+const listeners = new Set<() => void>();
+
+function replace(next: typeof current): void {
+  current = next;
+  listeners.forEach((listener) => listener());
+}
+
+/** Called after every change of who is signed in, or of their names. Returns how to stop. */
+export function onSessionChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 /** Renew a little early, so that a long upload is not refused halfway. */
 const EARLY_SECONDS = 60;
 
@@ -13,7 +26,7 @@ export function saveSession(result: AuthResult): void {
   forgetOldStorage();
   // Measured from now: the clock of this computer may be wrong
   const lifetime = result.expiresIn - Math.min(EARLY_SECONDS, result.expiresIn / 5);
-  current = { ...result, renewAt: Date.now() + lifetime * 1000 };
+  replace({ ...result, renewAt: Date.now() + lifetime * 1000 });
 }
 
 export function getToken(): string | null {
@@ -30,7 +43,12 @@ export function getWorkspace(): AuthResult['workspace'] | null {
 
 /** Keep the copy in memory up to date after a change. */
 export function saveWorkspace(workspace: AuthResult['workspace']): void {
-  if (current) current = { ...current, workspace };
+  if (current) replace({ ...current, workspace });
+}
+
+export function saveUser(user: AuthResult['user']): void {
+  // Never the answer to a request of somebody who has signed out since
+  if (current?.user.id === user.id) replace({ ...current, user });
 }
 
 export function needsRenewal(): boolean {
@@ -39,7 +57,7 @@ export function needsRenewal(): boolean {
 
 export function clearSession(): void {
   forgetOldStorage();
-  current = null;
+  replace(null);
 }
 
 export function isAuthenticated(): boolean {

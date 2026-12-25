@@ -10,13 +10,21 @@ import {
   renewSessionController,
   resetPasswordController,
 } from '../controllers/auth.controller';
+import {
+  changePasswordController,
+  getAccountController,
+  signOutOthersController,
+  updateAccountController,
+} from '../controllers/account.controller';
 import { verifyEmailController, resendVerificationEmailController } from '../controllers/email-verification.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import {
 	authRateLimiter,
+	passwordChangeRateLimiter,
 	passwordResetRequestRateLimiter,
 	passwordResetSubmitRateLimiter,
 	renewRateLimiter,
+	verificationEmailRateLimiter,
 } from '../middleware/rate-limit.middleware';
 
 const authRouter = Router();
@@ -51,6 +59,23 @@ authRouter.get('/protected', authenticate, protectedController);
 
 authRouter.post('/verify-email', validateRequest(endpoints.verifyEmail), verifyEmailController);
 
-authRouter.post('/resend-verification', authenticate, resendVerificationEmailController);
+authRouter.post(
+  '/resend-verification',
+  authenticate,
+  verificationEmailRateLimiter,
+  resendVerificationEmailController
+);
+
+// Below /auth, because only these addresses receive the login cookie: it says which browser asks
+authRouter.get('/account', authenticate, getAccountController);
+authRouter.patch('/account', authenticate, validateRequest(endpoints.updateAccount), updateAccountController);
+authRouter.post(
+  '/change-password',
+  authenticate,
+  validateRequest(endpoints.changePassword),
+  passwordChangeRateLimiter,
+  changePasswordController
+);
+authRouter.post('/sign-out-others', authenticate, signOutOthersController);
 
 export default authRouter;

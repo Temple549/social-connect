@@ -105,7 +105,7 @@ function Details({ post }: { post: Content }) {
             title="View comments"
             icon="chatbubble-outline"
             variant="secondary"
-            onPress={() => router.navigate({ pathname: '/inbox', params: { post: post.id } })}
+            onPress={() => router.navigate({ pathname: '/inbox', params: { post: post.id, platform: selected } })}
           />
         </>
       ) : null}

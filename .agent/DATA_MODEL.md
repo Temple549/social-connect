@@ -17,6 +17,7 @@ One login in one browser.
 - isKept: "Keep me signed in"
 - endsAt: the latest it can last
 - expiresAt: when it ends unless used before; MongoDB removes it then (TTL index)
+- index on user: to count and end the logins of one user
 
 ## Workspace
 Fields:
@@ -113,6 +114,7 @@ Indexes:
 - unique workspace + content + platform
 - workspace + dueAt (calendar)
 - workspace + status + settledAt (notifications)
+- workspace + status + publishedAt (home page)
 - status + dueAt; status + leaseExpiresAt (recovery)
 - platform + platformPostId
 

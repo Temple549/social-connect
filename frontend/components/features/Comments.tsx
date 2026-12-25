@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getToken } from '@/lib/auth/session';
 import { getComments, replyToComment } from '@/lib/api/comments';
@@ -10,7 +10,7 @@ import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Pager } from '@/components/ui/Pager';
 import { usePublishedPlatforms } from '@/lib/hooks/usePublishedPlatforms';
-import { PLATFORM_NAMES } from '@/lib/platforms';
+import { commentsAnchor, PLATFORM_NAMES, PLATFORMS } from '@/lib/platforms';
 import { useTimeZone } from '@/lib/hooks/useTimeZone';
 import { PlatformTabs } from './PlatformTabs';
 
@@ -30,6 +30,8 @@ export function Comments({ contentId }: CommentsProps) {
   const { format } = useTimeZone();
   const publications = usePublishedPlatforms(contentId);
   const selectedPlatform = publications.selected;
+  const section = useRef<HTMLElement>(null);
+  const hasArrived = useRef(false);
   const [page, setPage] = useState(1);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyMessage, setReplyMessage] = useState('');
@@ -77,6 +79,22 @@ export function Comments({ contentId }: CommentsProps) {
     setReplyError(null);
   };
 
+  // A link can lead straight to the comments of one platform. They are at the end of a long page,
+  // so go there once they are loaded and nothing above them moves any more.
+  const { select } = publications;
+  const isReady = !!data || !!error;
+  useEffect(() => {
+    const wanted = PLATFORMS.find((platform) => window.location.hash === `#${commentsAnchor(platform)}`);
+    if (wanted) select(wanted);
+  }, [select]);
+  useEffect(() => {
+    const isWanted = selectedPlatform && window.location.hash === `#${commentsAnchor(selectedPlatform)}`;
+    if (!isReady || !isWanted || hasArrived.current) return;
+    hasArrived.current = true;
+    section.current?.focus({ preventScroll: true });
+    section.current?.scrollIntoView({ block: 'start' });
+  }, [isReady, selectedPlatform]);
+
   if (publications.isLoading) {
     return (
       <div className="flex justify-center py-8">
@@ -92,7 +110,12 @@ export function Comments({ contentId }: CommentsProps) {
   }
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+    <section
+      ref={section}
+      tabIndex={-1}
+      aria-label="Comments"
+      className="rounded-lg border border-gray-200 bg-white shadow-sm focus:outline-none"
+    >
       <div className="p-6">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">Comments</h3>
 
@@ -218,6 +241,6 @@ export function Comments({ contentId }: CommentsProps) {
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }

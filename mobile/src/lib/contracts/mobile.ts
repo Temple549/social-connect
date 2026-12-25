@@ -2,8 +2,10 @@
 
 import { z } from 'zod';
 import {
+  accountSchema,
   authorizationUrlSchema,
   authResultSchema,
+  changePasswordSchema,
   connectMetaQuerySchema,
   dataOf,
   loginSchema,
@@ -23,6 +25,7 @@ const loginTokenSchema = z
 export const mobileAuthResultSchema = authResultSchema.extend({ loginToken: loginTokenSchema });
 export type MobileAuthResult = z.infer<typeof mobileAuthResultSchema>;
 
+/** Says which login is asking, as the cookie does for a browser. */
 const loginTokenBodySchema = z.object({ loginToken: loginTokenSchema });
 
 export const mobileConnectQuerySchema = connectMetaQuerySchema.extend({
@@ -35,5 +38,8 @@ export const mobileEndpoints = {
   mobileLogin: { method: 'POST', path: '/mobile/auth/login', tag: 'Mobile', summary: 'Sign the app in', access: 'public', status: 200, body: loginSchema, response: dataOf(mobileAuthResultSchema) },
   mobileRenew: { method: 'POST', path: '/mobile/auth/renew', tag: 'Mobile', summary: 'Get a new access token, using the login of this app', access: 'public', status: 200, body: loginTokenBodySchema, response: dataOf(authResultSchema) },
   mobileLogout: { method: 'POST', path: '/mobile/auth/logout', tag: 'Mobile', summary: 'End the login of this app', access: 'public', status: 200, body: loginTokenBodySchema, response: dataOf(messageSchema) },
+  mobileAccount: { method: 'POST', path: '/mobile/auth/account', tag: 'Mobile', summary: 'The signed-in user, whether their email is confirmed, and how many other logins there are', access: 'user', status: 200, body: loginTokenBodySchema, response: dataOf(accountSchema) },
+  mobileChangePassword: { method: 'POST', path: '/mobile/auth/change-password', tag: 'Mobile', summary: 'Change the password with the current one; ends all other logins and replaces the one of this app', access: 'user', status: 200, body: changePasswordSchema.and(loginTokenBodySchema), response: dataOf(loginTokenBodySchema) },
+  mobileSignOutOthers: { method: 'POST', path: '/mobile/auth/sign-out-others', tag: 'Mobile', summary: 'End all other logins and replace the one of this app', access: 'user', status: 200, body: loginTokenBodySchema, response: dataOf(loginTokenBodySchema) },
   mobileConnectMeta: { method: 'GET', path: '/mobile/meta/connect', tag: 'Mobile', summary: 'Get a Meta authorization URL that returns to the app', access: 'workspace', status: 200, query: mobileConnectQuerySchema, response: dataOf(authorizationUrlSchema) },
 } as const satisfies Record<string, EndpointContract>;

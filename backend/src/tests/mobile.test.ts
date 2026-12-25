@@ -125,6 +125,59 @@ test('ended, suspended, unknown and signed-out logins are refused', async () => 
   assert.equal((await renew(tablet.body.data.loginToken)).status, 200, 'other devices stay signed in');
 });
 
+test('changing the password keeps this phone signed in, with a new secret, and ends other logins', async () => {
+  const phone = await signUp();
+  const tablet = await call('mobileLogin', { body: { email: phone.email, password: 'Password123' } });
+  const token = phone.accessToken;
+  const account = await call('mobileAccount', { token, body: { loginToken: phone.loginToken } });
+  assert.equal(account.body.data.otherLogins, 1);
+
+  const passwords = { currentPassword: 'Password123', newPassword: 'Another456' };
+  const wrong = await call('mobileChangePassword', {
+    token,
+    body: { ...passwords, currentPassword: 'Wrong', loginToken: phone.loginToken },
+  });
+  assert.equal(wrong.status, 400);
+  assert.ok(wrong.body.error.data.fields.currentPassword);
+  const same = await call('mobileChangePassword', {
+    token,
+    body: { currentPassword: 'Password123', newPassword: 'Password123', loginToken: phone.loginToken },
+  });
+  assert.equal(same.status, 400);
+  assert.equal((await renew(phone.loginToken)).status, 200, 'a refusal changes nothing');
+
+  const changed = await call('mobileChangePassword', {
+    token,
+    body: { ...passwords, loginToken: phone.loginToken },
+  });
+  assert.equal(changed.status, 200);
+  assert.equal((await renew(changed.body.data.loginToken)).status, 200);
+  assert.equal((await renew(phone.loginToken)).status, 401, 'a copy of the old secret ends');
+  assert.equal((await renew(tablet.body.data.loginToken)).status, 401);
+});
+
+test('signing out other devices ends only those of the same user', async () => {
+  const phone = await signUp();
+  const tablet = await call('mobileLogin', { body: { email: phone.email, password: 'Password123' } });
+  const stranger = await signUp();
+
+  // Someone else's login cannot be named as one's own
+  const mixed = await call('mobileSignOutOthers', {
+    token: stranger.accessToken,
+    body: { loginToken: phone.loginToken },
+  });
+  assert.equal(mixed.status, 401);
+  assert.equal((await renew(phone.loginToken)).status, 200);
+
+  const ended = await call('mobileSignOutOthers', {
+    token: phone.accessToken,
+    body: { loginToken: phone.loginToken },
+  });
+  assert.equal((await renew(ended.body.data.loginToken)).status, 200);
+  assert.equal((await renew(tablet.body.data.loginToken)).status, 401);
+  assert.equal((await call('mobileAccount', { body: { loginToken: phone.loginToken } })).status, 401);
+});
+
 async function returnFromMeta(connectPath: string, token: string, result: Record<string, string>) {
   const connect = await fetch(`${baseUrl}${connectPath}`, { headers: { Authorization: `Bearer ${token}` } });
   const { data } = (await connect.json()) as { data: { url: string } };
