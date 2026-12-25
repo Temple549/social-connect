@@ -1,15 +1,16 @@
 # Current State
 
-Updated: 2026-12-24
+Updated: 2026-12-25
 
 ## Current phase
 REA milestone R5: R5.1 (checks and preview) and R5.2 (fit an image for Instagram) are complete, on
 `feat/r5.2-instagram-fit`. **Waiting for the owner to choose and approve the next item.**
 See rea/R5.1_REPORT.md and rea/R5.2_REPORT.md. R0 to R4 are complete.
 
-Checked with real accounts, 2026-12-23 and 24: connecting a Facebook Page and an Instagram account,
-publishing one Facebook text post, reading its comments and insights.
-Never tried live: Instagram publishing, images, replies, Instagram insights, ads, Cloudinary, Resend, Atlas.
+Checked with real accounts, 2026-12-23 to 25: connecting a Facebook Page and an Instagram account;
+publishing one Facebook text post and one image to both platforms; Cloudinary upload and deletion;
+reading Facebook comments, and insights from both.
+Never tried live: scheduled times, replies, Instagram comments, ads, Resend, Atlas.
 
 ## Correction to earlier status
 The 2026-12-23 audit (rea/DISCOVERY_REPORT.md) found that several items recorded

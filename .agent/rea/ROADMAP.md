@@ -73,7 +73,7 @@ Added by the owner on 2026-12-23. It covered C3, C4, C5, H3, H4, M5 and most of 
 
 ## R3 — Reliable publishing (Gates E, F)
 
-**Built in R2.2 and R3.** See [R3_REPORT.md](R3_REPORT.md). Confirmed live with one Facebook post; Instagram is untested live.
+**Built in R2.2 and R3.** See [R3_REPORT.md](R3_REPORT.md). Confirmed live with one Facebook text post, and one image on Facebook and Instagram.
 
 | Task | Fixes |
 |---|---|
@@ -99,7 +99,7 @@ Added by the owner on 2026-12-23. It covered C3, C4, C5, H3, H4, M5 and most of 
 
 **Exit:** each displayed number maps to a documented Meta field.
 
-**Result:** met. Facebook reading confirmed live; replies, Instagram and ads only simulated. See [R4_REPORT.md](R4_REPORT.md).
+**Result:** met. Facebook reading and Instagram insights confirmed live; replies, Instagram comments and ads only simulated. See [R4_REPORT.md](R4_REPORT.md).
 
 ## R5 — Missing V1 features
 
