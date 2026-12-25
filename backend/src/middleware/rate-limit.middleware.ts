@@ -97,6 +97,20 @@ export const renewRateLimiter = createRateLimiter({
   skipSuccessfulRequests: true,
 });
 
+// Counts wrong passwords only. Used after `authenticate`, so it counts per user
+export const passwordChangeRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  message: 'Too many attempts. Please try again after 15 minutes.',
+  skipSuccessfulRequests: true,
+});
+
+export const verificationEmailRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 3,
+  message: 'Too many emails were requested. Please try again after 15 minutes.',
+});
+
 export const passwordResetRequestRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 5,

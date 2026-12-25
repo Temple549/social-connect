@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import type { Types } from 'mongoose';
+import type { ClientSession, Types } from 'mongoose';
 import { AuthenticationError } from '../errors';
 import { Session } from '../models/Session';
 import { User } from '../models/User';
@@ -70,6 +70,48 @@ export async function renewSession(token: string | undefined): Promise<AuthResul
   // Signed out while this was running
   if (matchedCount === 0) throw sessionEnded();
   return result;
+}
+
+/** How many logins the user has besides this one. Those made with an older password have ended. */
+export async function countOtherSessions(
+  userId: Types.ObjectId,
+  passwordMark: string,
+  token: string | undefined
+): Promise<number> {
+  return Session.countDocuments({
+    user: userId,
+    passwordMark,
+    expiresAt: { $gt: new Date() },
+    ...(token ? { tokenHash: { $ne: hashOf(token) } } : {}),
+  });
+}
+
+/**
+ * End every login of the user except the one of this browser, which gets a new secret: whoever
+ * has a copy of the old one is signed out too. Resolves to null if this browser has no login.
+ */
+export async function keepOnlySession(
+  input: { userId: Types.ObjectId; token: string | undefined; passwordMark: string; newPasswordMark: string },
+  transaction: ClientSession
+): Promise<NewSession | null> {
+  const token = randomBytes(32).toString('hex');
+  const kept = input.token
+    ? await Session.findOneAndUpdate(
+        {
+          user: input.userId,
+          tokenHash: hashOf(input.token),
+          passwordMark: input.passwordMark,
+          expiresAt: { $gt: new Date() },
+        },
+        { $set: { tokenHash: hashOf(token), passwordMark: input.newPasswordMark } },
+        { returnDocument: 'after', session: transaction }
+      ).lean()
+    : null;
+  await Session.deleteMany(
+    { user: input.userId, ...(kept ? { _id: { $ne: kept._id as Types.ObjectId } } : {}) },
+    { session: transaction }
+  );
+  return kept && { token, isKept: kept.isKept, endsAt: kept.endsAt };
 }
 
 export async function endSession(token: string | undefined): Promise<void> {

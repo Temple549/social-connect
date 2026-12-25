@@ -13,11 +13,11 @@ export async function getWorkspace(workspaceId: string): Promise<StoredWorkspace
   return workspace;
 }
 
-/** Scheduled posts are stored as moments, so choosing another zone changes none of them. */
+/** Changes only what was sent. Scheduled posts are stored as moments, so another zone moves none of them. */
 export async function updateWorkspace(workspaceId: string, input: UpdateWorkspaceInput): Promise<StoredWorkspace> {
   const workspace = await Workspace.findByIdAndUpdate(
     workspaceId,
-    { $set: { timeZone: input.timeZone } },
+    { $set: input },
     { returnDocument: 'after', runValidators: true }
   ).lean<StoredWorkspace>();
   if (!workspace) throw notFound();
