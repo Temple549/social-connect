@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+// No React here: the outermost layout, which runs on the server, reads THEME_SCRIPT from this file
 
 /** `system` follows the device. */
 export const THEMES = ['system', 'light', 'dark'] as const;
@@ -64,14 +64,8 @@ export function followTheme(): () => void {
   };
 }
 
-function subscribe(listener: () => void): () => void {
+/** Called after every change. Returns how to stop. */
+export function onThemeChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
-}
-
-export function useTheme(): { theme: Theme; isDark: boolean } {
-  return {
-    theme: useSyncExternalStore(subscribe, getTheme, () => 'system' as const),
-    isDark: useSyncExternalStore(subscribe, isDark, () => false),
-  };
 }

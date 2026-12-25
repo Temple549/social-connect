@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useId } from 'react';
-import { followTheme, setTheme, THEMES, useTheme, type Theme } from '@/lib/theme';
+import { useTheme } from '@/lib/hooks/useTheme';
+import { followTheme, setTheme, THEMES, type Theme } from '@/lib/theme';
 
 /** Keeps the whole app in the chosen mode. Used once, around all pages. */
 export function ThemeKeeper() {
