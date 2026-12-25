@@ -5,7 +5,7 @@ Updated: 2026-12-25
 ## Current phase
 REA milestone R5: R5.1 (checks and preview), R5.2 (fit an image for Instagram), R5.3 (content
 calendar), R5.4 (staying signed in), R5.5 (notifications) and R5.6 (image and caption together) are
-complete, on `feat/r5.7-picture-formats`. **Waiting for the owner to choose and approve the next item.**
+complete, on `feat/r5.7-picture-formats`. **R5.8 (dashboard home) is planned and waits for the owner's approval.**
 See rea/R5.1_REPORT.md to rea/R5.5_REPORT.md and rea/R5.6_SPEC.md. R0 to R4 are complete.
 
 Emails need a domain verified at Resend by the owner; until then they reach only the Resend account's own address.
