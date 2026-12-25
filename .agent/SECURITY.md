@@ -6,6 +6,10 @@
 - A new password has at most 72 bytes: bcrypt ignores the rest. Older, longer ones still work.
 - Changing a password needs the current one and ends all other logins; this browser gets a new secret.
 - Email addresses of users do not belong in the log.
+
+## Uploads
+- The browser gets a signature for one new file only. Its name, `overwrite=false` and the allowed formats are signed.
+- What the browser says about a video is not believed. The server reads the file at Cloudinary itself.
 - JWT contains only necessary identity claims.
 - JWT access secret remains server-side.
 - Access tokens last 10 minutes and live only in the page's memory. Never put them, or anything about the login, in localStorage or sessionStorage.

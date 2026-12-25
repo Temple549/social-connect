@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-25 - REA R5.11: Videos
+- MP4 and MOV videos up to 100 MB can be published and scheduled: a normal video on Facebook, a Reel on Instagram.
+- They are uploaded in parts and go on after a break. Problems are explained before uploading.
+- "Published" is said only when the platform has finished with the video.
+- Details: rea/R5.11_REPORT.md
+
 ## 2026-12-25 - REA R5.10: Dark and Light Mode
 - The app follows the device, or the user chooses light or dark in the settings or next to the bell.
 - All colours of both modes are in frontend/theme/colors.ts. Light mode looks as before.

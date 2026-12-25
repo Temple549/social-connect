@@ -106,6 +106,16 @@ check. A retry uses the same container.
 belonging to another publication. Exactly one match counts as proof. No match proves nothing. A photo
 without a caption cannot be recognised.
 
+**A video on Facebook.** Facebook answers with an ID while it still prepares the video. The ID is saved at once in
+`providerContainerId`, also if the lease was lost, and the post stays `publishing`. The recovery pass asks for the state
+of exactly that video: ready is `published`, refused is `failed`. Until then it is asked again for about 40 minutes
+(`videoCheckDelaysMs`), and then the user decides. It is never sent again meanwhile. When it is ready, the post in the
+feed is looked up by its text, because comments and numbers belong to that post; without a text the video's ID is kept.
+If the answer with the ID was lost, the same rule holds as for texts: search by text, never send again.
+
+**A video on Instagram** is a Reel. The container is made and asked like that of an image. A problem that Instagram calls
+passing gets a new container.
+
 ## Queue recovery
 
 The same pass takes everything due within 10 minutes, compares it with the queue, and creates missing
@@ -130,7 +140,9 @@ because a post confirmed late is dated before the moment the app knew.
 | Subcode 2207042 | Daily Instagram limit | Fail, suggest tomorrow |
 | Code 506 | Repeats the previous post | Fail |
 | Subcode 2207050 | Restricted Instagram account | Fail |
-| Subcodes 2207004, 2207005, 2207009, 2207052 | Image too large, wrong format or shape, or unreachable | Fail, say which |
+| Subcodes 2207004, 2207005, 2207009, 2207026, 2207052 | File too large, wrong format or shape, or unreachable | Fail, say which |
+| Codes 389, 6000, and 1363022 to 1363129 as code or subcode | Facebook's problems with a video | Fail, say which |
+| Container failed with 2207001, 2207003, 2207020, 2207032, 2207053 (videos) | Passing | Retry with a new container |
 | Other 4xx | Invalid request | Fail |
 | 5xx, 408, codes 1, 2, −1, −2, timeout, lost connection | **Before** the final call: temporary | Retry |
 | The same | **During** the final call: unclear | Check, never repeat |

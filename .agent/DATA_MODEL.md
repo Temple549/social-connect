@@ -19,6 +19,16 @@ One login in one browser.
 - expiresAt: when it ends unless used before; MongoDB removes it then (TTL index)
 - index on user: to count and end the logins of one user
 
+## VideoUpload
+A video on its way from a browser to Cloudinary.
+- workspace, content, user
+- publicId: unique; chosen by the server
+- fileName, mimeType
+- expiresAt: 2 hours; then the file is removed, unless a post uses it
+- media: what it became
+
+Media.video holds what was read from a video: duration (seconds), videoCodec, audioCodec, frameRate.
+
 ## Workspace
 Fields:
 - name

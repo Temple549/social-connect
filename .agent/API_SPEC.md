@@ -68,6 +68,13 @@ final. States, retries and error codes: [PUBLISHING.md](PUBLISHING.md).
 `GET /health` is outside `/api/v1` and has its own format: `{ status, mongodb, redis }`.
 It answers 503 without MongoDB, and 200 with `degraded` without Redis.
 
+## Videos
+A video does not pass through this server. `POST /content/:id/media/video` (name, type, size) answers with an address at
+Cloudinary and signed form fields for exactly one new file. The browser sends the file there, in parts, and then calls
+`POST /content/:id/media/video/:uploadId/done`. The server asks Cloudinary what arrived, reads size, length and formats
+from the file itself, and adds it to the post. That call may be repeated: it answers the same and adds nothing twice.
+400 means the file is unusable and was removed, 502 that Cloudinary did not answer and asking again can succeed.
+
 ## Dashboard
 `GET /dashboard` is what the home page shows, from stored data only: up to 5 waiting posts, the 5 latest published
 posts with Meta's newest numbers, the 4 newest comments without an answer from us, and 3 drafts. A number that Meta
