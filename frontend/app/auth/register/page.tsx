@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { APIError, endpoints, request } from '@/lib/api/client';
 import { saveSession } from '@/lib/auth/session';
+import { newPasswordSchema } from '@/lib/contracts';
 import { deviceZone } from '@/lib/time-zone';
 
 export default function RegisterPage() {
@@ -40,10 +41,11 @@ export default function RegisterPage() {
       newErrors.email = 'Please provide a valid email';
     }
 
+    const passwordProblem = newPasswordSchema.safeParse(formData.password).error?.issues[0].message;
     if (!formData.password) {
       newErrors.password = 'Password is required';
-    } else if (formData.password.length < 8) {
-      newErrors.password = 'Password must be at least 8 characters';
+    } else if (passwordProblem) {
+      newErrors.password = passwordProblem;
     }
 
     if (!formData.firstName.trim()) {

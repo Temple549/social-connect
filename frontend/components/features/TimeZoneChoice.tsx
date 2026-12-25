@@ -8,7 +8,7 @@ import { Modal } from '@/components/ui/Modal';
 import { updateWorkspace } from '@/lib/api/workspace';
 import { saveWorkspace } from '@/lib/auth/session';
 import { useTimeZone, WORKSPACE_KEY } from '@/lib/hooks/useTimeZone';
-import { allZones, formatInZone } from '@/lib/time-zone';
+import { TimeZoneField } from './TimeZoneField';
 
 /** Names the zone in use, asks once for a workspace that has none, and lets the user change it. */
 export function TimeZoneChoice() {
@@ -68,24 +68,7 @@ export function TimeZoneChoice() {
           }}
           className="space-y-4"
         >
-          <label className="block text-sm font-medium text-gray-700">
-            Time zone
-            <select
-              value={selected}
-              onChange={(event) => setSelected(event.target.value)}
-              className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              {allZones(zone).map((option) => (
-                <option key={option} value={option}>
-                  {option.replace(/_/g, ' ')}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="text-sm text-gray-600">It is now {formatInZone(selected, new Date(), 'dayTime')} there.</p>
-          <p className="text-sm text-gray-600">
-            Scheduled posts still go out at the same real moment. Only the clock time shown for them changes.
-          </p>
+          <TimeZoneField value={selected} onChange={setSelected} />
           {save.error && <ErrorMessage message={save.error.message} />}
           <div className="flex gap-3">
             <Button type="button" variant="secondary" onClick={() => setIsOpen(false)} className="flex-1">
