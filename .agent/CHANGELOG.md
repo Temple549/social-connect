@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-25 - REA R5.6: Image and Caption Together
+- An image and a caption are added on one page, with one button.
+- A chosen image uploads by itself and can no longer be left out unnoticed.
+- Details: rea/R5.6_SPEC.md
+
 ## 2026-12-25 - REA R5.4: Staying Signed In
 - The login no longer ends after 10 minutes; it is renewed quietly and nothing typed is lost.
 - "Keep me signed in": up to 30 days, or 7 unused. Without it, until the browser is closed.
