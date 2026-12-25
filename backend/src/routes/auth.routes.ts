@@ -1,13 +1,22 @@
 import { Router } from 'express';
 import { endpoints } from '../contracts';
 import { validateRequest } from '../middleware/validation.middleware';
-import { forgotPasswordController, loginController, protectedController, registerController, resetPasswordController } from '../controllers/auth.controller';
+import {
+  forgotPasswordController,
+  loginController,
+  logoutController,
+  protectedController,
+  registerController,
+  renewSessionController,
+  resetPasswordController,
+} from '../controllers/auth.controller';
 import { verifyEmailController, resendVerificationEmailController } from '../controllers/email-verification.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import {
 	authRateLimiter,
 	passwordResetRequestRateLimiter,
 	passwordResetSubmitRateLimiter,
+	renewRateLimiter,
 } from '../middleware/rate-limit.middleware';
 
 const authRouter = Router();
@@ -20,6 +29,9 @@ authRouter.post(
 );
 
 authRouter.post('/login', authRateLimiter, validateRequest(endpoints.login), loginController);
+
+authRouter.post('/renew', renewRateLimiter, renewSessionController);
+authRouter.post('/logout', logoutController);
 
 authRouter.post(
   '/forgot-password',

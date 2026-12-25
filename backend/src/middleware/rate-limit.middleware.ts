@@ -89,6 +89,14 @@ export const authRateLimiter = createRateLimiter({
   skipSuccessfulRequests: true,
 });
 
+// Counts refused renewals only. The login is not guessable; this limits pointless work.
+export const renewRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  message: 'Too many requests. Please try again later.',
+  skipSuccessfulRequests: true,
+});
+
 export const passwordResetRequestRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 5,

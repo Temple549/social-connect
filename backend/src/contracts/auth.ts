@@ -43,6 +43,8 @@ export const loginSchema = z.object({
   password: z
     .string({ message: 'Password is required.' })
     .min(1, { message: 'Password is required.' }),
+  /** Up to 30 days in this browser, instead of until it is closed. */
+  keepSignedIn: z.boolean().optional(),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
@@ -91,6 +93,8 @@ export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceSchema>;
 
 export const authResultSchema = z.object({
   accessToken: z.string(),
+  /** Seconds until the access token ends. Then `renewSession` gives a new one. */
+  expiresIn: z.number().int().positive(),
   user: userSchema,
   workspace: workspaceSchema,
 });

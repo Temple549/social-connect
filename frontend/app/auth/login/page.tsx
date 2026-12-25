@@ -6,8 +6,11 @@ import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
-import { APIError, endpoints, request } from '@/lib/api/client';
-import { saveSession } from '@/lib/auth/session';
+import { APIError, endpoints, ensureSession, request } from '@/lib/api/client';
+import { safeReturnPath, saveSession } from '@/lib/auth/session';
+
+/** Where the user was before being asked to sign in. */
+const returnPath = () => safeReturnPath(new URLSearchParams(window.location.search).get('next'));
 
 export default function LoginPage() {
   const router = useRouter();
@@ -15,6 +18,7 @@ export default function LoginPage() {
     email: '',
     password: '',
   });
+  const [keepSignedIn, setKeepSignedIn] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -22,8 +26,14 @@ export default function LoginPage() {
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has('expired')) {
       setServerError('Your session has ended. Please sign in again.');
+      return;
     }
-  }, []);
+    // Someone who is still signed in does not have to do it again
+    ensureSession().then(
+      (signedIn) => signedIn && router.replace(returnPath()),
+      () => undefined
+    );
+  }, [router]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -59,10 +69,10 @@ export default function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      const { data: result } = await request(endpoints.login, { body: formData });
+      const { data: result } = await request(endpoints.login, { body: { ...formData, keepSignedIn } });
 
       saveSession(result);
-      router.push('/dashboard');
+      router.push(returnPath());
     } catch (error) {
       if (error instanceof APIError) {
         if (error.status === 401) {
@@ -126,6 +136,22 @@ export default function LoginPage() {
               required
               autoComplete="current-password"
             />
+
+            <div>
+              <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={keepSignedIn}
+                  onChange={(event) => setKeepSignedIn(event.target.checked)}
+                  aria-describedby="keep-signed-in-hint"
+                  className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                Keep me signed in
+              </label>
+              <p id="keep-signed-in-hint" className="mt-1 pl-6 text-sm text-gray-500">
+                For up to 30 days. Leave this off on a shared computer.
+              </p>
+            </div>
 
             <div className="text-right">
               <Link

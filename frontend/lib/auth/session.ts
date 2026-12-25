@@ -1,47 +1,88 @@
-import { AuthResult } from '@/types/api';
+import type { AuthResult } from '@/types/api';
 
-const TOKEN_KEY = 'social_connect_token';
-const USER_KEY = 'social_connect_user';
-const WORKSPACE_KEY = 'social_connect_workspace';
+/**
+ * Who is signed in, kept only in this page's memory. What survives a reload is a cookie that
+ * scripts cannot read; `ensureSession` in lib/api/client exchanges it for a new access token.
+ */
+let current: (AuthResult & { renewAt: number }) | null = null;
 
-export function saveSession(authResult: AuthResult): void {
-  if (typeof window === 'undefined') return;
-  
-  localStorage.setItem(TOKEN_KEY, authResult.accessToken);
-  localStorage.setItem(USER_KEY, JSON.stringify(authResult.user));
-  localStorage.setItem(WORKSPACE_KEY, JSON.stringify(authResult.workspace));
+/** Renew a little early, so that a long upload is not refused halfway. */
+const EARLY_SECONDS = 60;
+
+export function saveSession(result: AuthResult): void {
+  forgetOldStorage();
+  // Measured from now: the clock of this computer may be wrong
+  const lifetime = result.expiresIn - Math.min(EARLY_SECONDS, result.expiresIn / 5);
+  current = { ...result, renewAt: Date.now() + lifetime * 1000 };
 }
 
 export function getToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem(TOKEN_KEY);
+  return current?.accessToken ?? null;
 }
 
-export function getUser() {
-  if (typeof window === 'undefined') return null;
-  const userData = localStorage.getItem(USER_KEY);
-  return userData ? JSON.parse(userData) : null;
+export function getUser(): AuthResult['user'] | null {
+  return current?.user ?? null;
 }
 
-export function getWorkspace() {
-  if (typeof window === 'undefined') return null;
-  const workspaceData = localStorage.getItem(WORKSPACE_KEY);
-  return workspaceData ? JSON.parse(workspaceData) : null;
+export function getWorkspace(): AuthResult['workspace'] | null {
+  return current?.workspace ?? null;
 }
 
-/** Keep the stored copy up to date after a change. */
+/** Keep the copy in memory up to date after a change. */
 export function saveWorkspace(workspace: AuthResult['workspace']): void {
-  localStorage.setItem(WORKSPACE_KEY, JSON.stringify(workspace));
+  if (current) current = { ...current, workspace };
+}
+
+export function needsRenewal(): boolean {
+  return !!current && Date.now() >= current.renewAt;
 }
 
 export function clearSession(): void {
-  if (typeof window === 'undefined') return;
-  
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
-  localStorage.removeItem(WORKSPACE_KEY);
+  forgetOldStorage();
+  current = null;
 }
 
 export function isAuthenticated(): boolean {
-  return !!getToken();
+  return current !== null;
+}
+
+/** Versions before 2026-12-25 kept the access token where any script could read it. */
+function forgetOldStorage(): void {
+  for (const name of ['token', 'user', 'workspace']) localStorage.removeItem(`social_connect_${name}`);
+}
+
+// --- Other tabs --------------------------------------------------------------------
+
+const CHANNEL = 'social-connect-session';
+
+/** Tell the other tabs that this browser was signed out. */
+export function announceSignOut(): void {
+  if (typeof BroadcastChannel === 'undefined') return;
+  const channel = new BroadcastChannel(CHANNEL);
+  channel.postMessage('signed-out');
+  channel.close();
+}
+
+/** Returns a function that stops listening. */
+export function onSignOutElsewhere(react: () => void): () => void {
+  if (typeof BroadcastChannel === 'undefined') return () => undefined;
+  const channel = new BroadcastChannel(CHANNEL);
+  channel.onmessage = react;
+  return () => channel.close();
+}
+
+// --- The way back after signing in ---------------------------------------------------
+
+/** Only pages of the dashboard: a link must not be able to send people anywhere else. */
+export function safeReturnPath(path: string | null): string {
+  return path && /^\/dashboard(?:[/?][^\\]*)?$/.test(path) ? path : '/dashboard';
+}
+
+export function loginAddress(options: { ended?: boolean } = {}): string {
+  const query = new URLSearchParams();
+  if (options.ended) query.set('expired', '1');
+  const here = `${window.location.pathname}${window.location.search}`;
+  if (here !== '/dashboard' && safeReturnPath(here) === here) query.set('next', here);
+  const text = query.toString();
+  return `/auth/login${text ? `?${text}` : ''}`;
 }

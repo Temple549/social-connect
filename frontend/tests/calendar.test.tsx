@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarPage from '@/app/dashboard/calendar/page';
 import RegisterPage from '@/app/auth/register/page';
 import { PublishModal } from '@/components/features/PublishModal';
-import type { CalendarPost, Content, SocialAccount, Workspace } from '@/types/api';
-import { dates, ID, renderScreen, stubApi } from './support';
+import type { AuthResult, CalendarPost, Content, SocialAccount, Workspace } from '@/types/api';
+import { getWorkspace } from '@/lib/auth/session';
+import { authResult, dates, ID, renderScreen, stubApi } from './support';
 
 const router = { push: vi.fn(), replace: vi.fn() };
 let search = '';
@@ -44,14 +45,18 @@ const offer = post('Weekend offer', [publication(FRIDAY)]);
 
 const day = (date: string) => within(document.querySelector<HTMLElement>(`[data-day="${date}"]`)!);
 const entry = (date: string, name: RegExp = /Weekend offer/) => day(date).getByRole('link', { name });
-const show = async (posts: CalendarPost[] | (() => CalendarPost[]), extra: Parameters<typeof stubApi>[0] = {}) => {
+const show = async (
+  posts: CalendarPost[] | (() => CalendarPost[]),
+  extra: Parameters<typeof stubApi>[0] = {},
+  session: Partial<AuthResult> = {}
+) => {
   const sent = stubApi({
     getWorkspace: { data: workspace() },
     getCalendar: () => ({ data: { posts: typeof posts === 'function' ? posts() : posts, complete: true } }),
     getContent: { data: content('scheduled', FRIDAY) }, listMedia: { data: [] }, listPublications: { data: [] },
     ...extra,
   });
-  renderScreen(<CalendarPage />);
+  renderScreen(<CalendarPage />, session);
   await waitFor(() => expect(screen.queryByText('Loading posts…')).toBeNull());
   return sent;
 };
@@ -246,17 +251,16 @@ describe('The time zone', () => {
     expect(await screen.findByText(/All times in Lagos/)).toBeTruthy();
     expect(only(sent, 'updateWorkspace').map(({ body }) => body)).toEqual([{ timeZone: 'Africa/Lagos' }]);
     await waitFor(() => expect(entry('2027-01-08').textContent).toMatch(/9:00 AM/));
-    expect(JSON.parse(localStorage.getItem('social_connect_workspace')!).timeZone).toBe('Africa/Lagos');
+    expect(getWorkspace()?.timeZone).toBe('Africa/Lagos');
   });
 
   it('comes from the sign-in if the server does not answer', async () => {
-    localStorage.setItem('social_connect_workspace', JSON.stringify(workspace()));
-    await show([offer], { getWorkspace: () => { throw new Error('No connection'); } });
+    await show([offer], { getWorkspace: () => { throw new Error('No connection'); } }, { workspace: workspace() });
     expect(entry('2027-01-08').textContent).toMatch(/9:00 AM/);
   });
 
   it('is proposed from this device when signing up', async () => {
-    const sent = stubApi({ register: { data: { accessToken: 't', user: { id: ID.user, email: 'a@example.test', firstName: 'A', lastName: 'B', status: 'active' }, workspace: workspace() } } });
+    const sent = stubApi({ register: { data: authResult({ workspace: workspace() }) } });
     renderScreen(<RegisterPage />);
     for (const field of screen.getAllByRole('textbox')) await userEvent.type(field, field.getAttribute('type') === 'email' ? 'a@example.test' : 'Name');
     await userEvent.type(document.querySelector('input[type="password"]')!, 'Password123');
@@ -271,12 +275,11 @@ describe('The publish window', () => {
     tokenExpiresAt: null, dataAccessExpiresAt: null, lastCheckedAt: null, capabilities: null, missingPermissions: [], ...dates,
   };
   const openWindow = async (timeZone: string) => {
-    localStorage.setItem('social_connect_workspace', JSON.stringify(workspace(timeZone)));
     const sent = stubApi({
       getWorkspace: { data: workspace(timeZone) }, listSocialAccounts: { data: [account] }, listPublications: { data: [] },
       getContent: { data: content('draft') }, listMedia: { data: [] }, scheduleContent: { data: content('scheduled', FRIDAY) },
     });
-    renderScreen(<PublishModal contentId={ID.content} onClose={() => {}} onSuccess={() => {}} />);
+    renderScreen(<PublishModal contentId={ID.content} onClose={() => {}} onSuccess={() => {}} />, { workspace: workspace(timeZone) });
     await userEvent.click(await screen.findByRole('checkbox'));
     await userEvent.click(screen.getByRole('button', { name: 'Schedule' }));
     return sent;

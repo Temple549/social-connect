@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { APIError } from '@/lib/api/client';
+import { APIError, ensureSession } from '@/lib/api/client';
 import { completeMetaConnect } from '@/lib/api/social-accounts';
 import { getToken } from '@/lib/auth/session';
 
@@ -33,14 +33,14 @@ export default function OAuthCallbackPage() {
       return;
     }
 
-    const token = getToken();
-    if (!token) {
-      setError('Your session ended before the connection finished. Please sign in and try again.');
-      return;
-    }
-
-    completeMetaConnect({ code, state }, token)
-      .then((discovery) => {
+    // This page was opened by Facebook, so it starts without an access token
+    ensureSession()
+      .then(async (signedIn) => {
+        if (!signedIn) {
+          setError('Your session ended before the connection finished. Please sign in and try again.');
+          return;
+        }
+        const discovery = await completeMetaConnect({ code, state }, getToken()!);
         sessionStorage.setItem('meta_connection', JSON.stringify(discovery));
         router.replace('/auth/select-accounts');
       })

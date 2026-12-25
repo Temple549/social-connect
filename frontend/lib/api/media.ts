@@ -1,6 +1,6 @@
 import type { Media } from '@/types/api';
 import { getToken } from '../auth/session';
-import { buildUrl, endpoints, readResponse, request } from './client';
+import { buildUrl, endpoints, readResponse, request, sendSignedIn } from './client';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 /** The formats that can be published today: all three on Facebook, only JPEG on Instagram. */
@@ -46,37 +46,23 @@ export async function uploadMedia(
   const formData = new FormData();
   formData.append('file', file);
 
-  // Use XMLHttpRequest for upload progress tracking
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-
-    xhr.upload.addEventListener('progress', (e) => {
-      if (e.lengthComputable && onProgress) {
-        const progress = Math.round((e.loaded / e.total) * 100);
-        onProgress(progress);
-      }
+  // XMLHttpRequest reports progress; fetch does not
+  const send = (token: string) =>
+    new Promise<{ status: number; text: string }>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.upload.addEventListener('progress', (event) => {
+        if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100));
+      });
+      xhr.addEventListener('load', () => resolve({ status: xhr.status, text: xhr.responseText }));
+      xhr.addEventListener('error', () => reject(new Error('Network error during upload')));
+      xhr.addEventListener('abort', () => reject(new Error('Upload cancelled')));
+      xhr.open('POST', buildUrl(endpoints.uploadMedia, { params: { id: contentId } }));
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      xhr.send(formData);
     });
 
-    xhr.addEventListener('load', () => {
-      try {
-        resolve(readResponse(endpoints.uploadMedia, xhr.status, xhr.responseText, true).data);
-      } catch (error) {
-        reject(error);
-      }
-    });
-
-    xhr.addEventListener('error', () => {
-      reject(new Error('Network error during upload'));
-    });
-
-    xhr.addEventListener('abort', () => {
-      reject(new Error('Upload cancelled'));
-    });
-
-    xhr.open('POST', buildUrl(endpoints.uploadMedia, { params: { id: contentId } }));
-    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-    xhr.send(formData);
-  });
+  const { status, text } = await sendSignedIn(token, send);
+  return readResponse(endpoints.uploadMedia, status, text, true).data;
 }
 
 export async function listMedia(contentId: string): Promise<Media[]> {

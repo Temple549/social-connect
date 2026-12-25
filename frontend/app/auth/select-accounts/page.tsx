@@ -8,7 +8,7 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { getToken } from '@/lib/auth/session';
 import { MissingPermissions } from '@/components/features/MissingPermissions';
-import { APIError } from '@/lib/api/client';
+import { APIError, ensureSession } from '@/lib/api/client';
 import { selectAdAccount, selectMetaAccount } from '@/lib/api/social-accounts';
 import { metaDiscoverySchema } from '@/lib/contracts';
 import type { MetaDiscovery } from '@/types/api';
@@ -51,14 +51,21 @@ export default function SelectAccountsPage() {
       return;
     }
 
+    setIsLoading(true);
+    setError(null);
+
+    // After a reload this page starts without an access token
+    const signedIn = await ensureSession().catch(() => null);
+    if (signedIn === null) {
+      setError('The server could not be reached. Check your connection and try again.');
+      setIsLoading(false);
+      return;
+    }
     const token = getToken();
-    if (!token) {
+    if (!signedIn || !token) {
       router.push('/auth/login');
       return;
     }
-
-    setIsLoading(true);
-    setError(null);
 
     // Each account is saved on its own, so one failure does not undo the others.
     const { connectionId } = connectionData;

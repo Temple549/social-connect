@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { LoadingPage } from '@/components/ui/LoadingSpinner';
-import { APIError, endpoints, request } from '@/lib/api/client';
+import { APIError, endpoints, ensureSession, request } from '@/lib/api/client';
 import { getToken } from '@/lib/auth/session';
 
 type View = 'loading' | 'confirm' | 'verified' | 'invalid' | 'resent';
@@ -28,7 +28,8 @@ export default function VerifyEmailPage() {
       setToken(fromLink);
       window.history.replaceState(null, '', window.location.pathname);
     }
-    setSignedIn(Boolean(getToken()));
+    // Only decides which links are offered, so a failure changes nothing
+    ensureSession().then(setSignedIn, () => undefined);
     // React runs effects twice in development, and the second time the token is gone
     setView((current) => (fromLink ? 'confirm' : current === 'loading' ? 'invalid' : current));
   }, []);

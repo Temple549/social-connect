@@ -7,6 +7,7 @@ export interface CallOptions {
   query?: Record<string, string>;
   body?: unknown;
   form?: FormData;
+  headers?: Record<string, string>;
 }
 
 export interface CallResult {
@@ -14,6 +15,7 @@ export interface CallResult {
   // Tests read many response shapes; the contract check above them provides the safety.
   body: any;
   text: string;
+  setCookie: string | null;
 }
 
 /** Call a real endpoint over HTTP and check the whole response against its contract. */
@@ -29,6 +31,7 @@ export function createContractClient(baseUrl: () => string) {
     const response = await fetch(`${baseUrl()}${path}${query}`, {
       method: endpoint.method,
       headers: {
+        ...options.headers,
         ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
         ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
@@ -52,6 +55,6 @@ export function createContractClient(baseUrl: () => string) {
     );
     // Zod drops undeclared fields, so any difference means the API sent something extra.
     assert.deepEqual(body, parsed.data, `${name} sent undeclared fields`);
-    return { status: response.status, body, text };
+    return { status: response.status, body, text, setCookie: response.headers.get('set-cookie') };
   };
 }

@@ -3,7 +3,9 @@ import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 import type { z } from 'zod';
+import { saveSession } from '@/lib/auth/session';
 import { endpoints, type EndpointContract, type EndpointName } from '@/lib/contracts';
+import type { AuthResult } from '@/types/api';
 
 export const ID = {
   workspace: 'a'.repeat(24),
@@ -63,8 +65,17 @@ export function stubApi(replies: Replies): SentRequest[] {
   return sent;
 }
 
-export function renderScreen(screen: ReactElement) {
-  localStorage.setItem('social_connect_token', 'test-token');
+export const authResult = (changes: Partial<AuthResult> = {}): AuthResult => ({
+  accessToken: 'test-token',
+  expiresIn: 600,
+  user: { id: ID.user, email: 'a@example.test', firstName: 'A', lastName: 'B', status: 'active' },
+  workspace: { id: ID.workspace, name: 'W', status: 'active', timeZone: null },
+  ...changes,
+});
+
+/** Render as a signed-in user. */
+export function renderScreen(screen: ReactElement, session: Partial<AuthResult> = {}) {
+  saveSession(authResult(session));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}>{screen}</QueryClientProvider>);
 }

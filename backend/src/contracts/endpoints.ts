@@ -39,6 +39,8 @@ export const endpoints = {
   // Authentication
   register: { method: 'POST', path: '/auth/register', tag: 'Authentication', summary: 'Create a user and their workspace', access: 'public', status: 201, body: auth.registerSchema, response: dataOf(auth.authResultSchema) },
   login: { method: 'POST', path: '/auth/login', tag: 'Authentication', summary: 'Sign in with email and password', access: 'public', status: 200, body: auth.loginSchema, response: dataOf(auth.authResultSchema) },
+  renewSession: { method: 'POST', path: '/auth/renew', tag: 'Authentication', summary: 'Get a new access token, using the login cookie of this browser', access: 'public', status: 200, response: dataOf(auth.authResultSchema) },
+  logout: { method: 'POST', path: '/auth/logout', tag: 'Authentication', summary: 'End the login of this browser', access: 'public', status: 200, response: message },
   forgotPassword: { method: 'POST', path: '/auth/forgot-password', tag: 'Authentication', summary: 'Request a password reset; the answer never reveals whether the account exists', access: 'public', status: 200, body: auth.forgotPasswordSchema, response: message },
   resetPassword: { method: 'POST', path: '/auth/reset-password', tag: 'Authentication', summary: 'Set a new password with a reset token', access: 'public', status: 200, body: auth.resetPasswordSchema, response: message },
   verifyEmail: { method: 'POST', path: '/auth/verify-email', tag: 'Authentication', summary: 'Verify an email address with a token', access: 'public', status: 200, body: auth.verifyEmailSchema, response: dataOf(messageSchema.extend({ email: z.string() })) },
