@@ -9,6 +9,7 @@ export type {
   Comment,
   CommentReply,
   Content,
+  Dashboard,
   Media,
   MetaDiscovery,
   Metric,

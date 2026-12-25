@@ -1,54 +1,99 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
+import {
+  AccountStates,
+  ComingUp,
+  FirstSteps,
+  HomePartLoading,
+  LatestDrafts,
+  LatestPosts,
+  OpenComments,
+} from '@/components/features/HomeParts';
+import { NotificationLines } from '@/components/features/NotificationLines';
+import { ErrorMessage } from '@/components/ui/ErrorMessage';
+import { getDashboard } from '@/lib/api/dashboard';
+import { getMetaAccounts } from '@/lib/api/social-accounts';
+import { getToken } from '@/lib/auth/session';
+import { useNotifications } from '@/lib/hooks/useNotifications';
+import { useTimeZone } from '@/lib/hooks/useTimeZone';
 
 // Dashboard pages require authentication and cannot be statically generated
 export const dynamic = 'force-dynamic';
 
-export default function DashboardPage() {
+/** Coming back to this page always shows the present state. */
+const FRESH = { refetchOnMount: 'always', refetchOnWindowFocus: 'always' } as const;
+
+interface ProblemProps {
+  what: string;
+  query: { data?: unknown; error: Error | null; refetch: () => unknown };
+}
+
+/** Each request fails alone. What was read before stays on the page. */
+function Problem({ what, query: { data, error, refetch } }: ProblemProps) {
+  if (!error) return null;
   return (
-    <div>
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Dashboard</h1>
-      
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white p-6 rounded-lg shadow">
-          <h3 className="text-lg font-medium text-gray-900 mb-2">Content</h3>
-          <p className="text-sm text-gray-600">
-            Create and manage your social media content
-          </p>
-          <Link
-            href="/dashboard/content"
-            className="mt-4 inline-block text-blue-600 hover:text-blue-700 text-sm font-medium"
-          >
-            View Content →
-          </Link>
-        </div>
+    <div role="alert">
+      <ErrorMessage
+        title={data ? `${what} may be out of date` : `${what} could not be loaded`}
+        message={error.message}
+        onRetry={() => refetch()}
+      />
+    </div>
+  );
+}
 
-        <div className="bg-white p-6 rounded-lg shadow">
-          <h3 className="text-lg font-medium text-gray-900 mb-2">Connected Accounts</h3>
-          <p className="text-sm text-gray-600">
-            Connect and manage your social media accounts
-          </p>
-          <Link
-            href="/dashboard/accounts"
-            className="mt-4 inline-block text-blue-600 hover:text-blue-700 text-sm font-medium"
-          >
-            Manage Accounts →
-          </Link>
-        </div>
+export default function DashboardPage() {
+  const { name: zoneName } = useTimeZone();
+  const home = useQuery({ queryKey: ['dashboard'], queryFn: getDashboard, refetchInterval: 60_000, ...FRESH });
+  const accounts = useQuery({ queryKey: ['meta-accounts'], queryFn: () => getMetaAccounts(getToken()!), ...FRESH });
+  // The bell reports it if these cannot be read
+  const { data: notifications } = useNotifications();
 
-        <div className="bg-white p-6 rounded-lg shadow">
-          <h3 className="text-lg font-medium text-gray-900 mb-2">Analytics</h3>
-          <p className="text-sm text-gray-600">
-            Track your social media performance
-          </p>
-          <Link
-            href="/dashboard/analytics"
-            className="mt-4 inline-block text-blue-600 hover:text-blue-700 text-sm font-medium"
-          >
-            View Analytics →
-          </Link>
+  const needsYou = notifications?.needsYou ?? [];
+  const hasPublished = !!home.data && home.data.latestPosts.length > 0;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
+          <p className="text-sm text-gray-600">Times are {zoneName} time.</p>
         </div>
+        <Link
+          href="/dashboard/content/new"
+          className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+        >
+          Create post
+        </Link>
+      </div>
+
+      {needsYou.length > 0 && (
+        <section aria-label="Needs you" className="rounded-lg border border-red-200 bg-white shadow-sm">
+          <NotificationLines title="Needs you" lines={needsYou} isUrgent />
+        </section>
+      )}
+
+      <Problem what="Your posts and comments" query={home} />
+      <Problem what="Your accounts" query={accounts} />
+
+      {(home.isPending || accounts.isPending) && <p role="status" className="sr-only">Loading your dashboard</p>}
+      <div className="grid items-start gap-6 md:grid-cols-2">
+        {home.isPending &&
+          ['Coming up', 'Latest posts', 'Comments without an answer'].map((title) => (
+            <HomePartLoading key={title} title={title} />
+          ))}
+        {home.data && !hasPublished && accounts.isPending && <HomePartLoading title="First steps" />}
+        {home.data && !hasPublished && accounts.data && (
+          <FirstSteps isConnected={accounts.data.some(({ status }) => status === 'connected')} dashboard={home.data} />
+        )}
+        {home.data && <ComingUp posts={home.data.comingUp} />}
+        {home.data && hasPublished && <LatestPosts posts={home.data.latestPosts} />}
+        {home.data && hasPublished && <OpenComments comments={home.data.comments} hasMore={home.data.moreComments} />}
+        {home.data && <LatestDrafts drafts={home.data.drafts} />}
+        {accounts.isPending && <HomePartLoading title="Accounts" />}
+        {accounts.data && <AccountStates accounts={accounts.data} />}
       </div>
     </div>
   );
