@@ -13,6 +13,7 @@ import {
 } from '@/components/features/HomeParts';
 import { NotificationLines } from '@/components/features/NotificationLines';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
+import { APIError } from '@/lib/api/client';
 import { getDashboard } from '@/lib/api/dashboard';
 import { getMetaAccounts } from '@/lib/api/social-accounts';
 import { getToken } from '@/lib/auth/session';
@@ -37,7 +38,11 @@ function Problem({ what, query: { data, error, refetch } }: ProblemProps) {
     <div role="alert">
       <ErrorMessage
         title={data ? `${what} may be out of date` : `${what} could not be loaded`}
-        message={error.message}
+        message={
+          error instanceof APIError
+            ? error.message
+            : 'The server could not be reached. Check your connection and try again.'
+        }
         onRetry={() => refetch()}
       />
     </div>

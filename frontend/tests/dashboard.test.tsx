@@ -44,7 +44,8 @@ const failed: Notification = {
 };
 const nothingNew = { needsYou: [], published: [], newCount: 0, complete: true };
 const lagos = { data: { ...authResult().workspace, timeZone: 'Africa/Lagos' } };
-const fail = (message: string) => () => { throw new Error(message); };
+/** What a browser says when there is no connection. */
+const fail = () => { throw new TypeError('Failed to fetch'); };
 
 function show(home: Parameters<typeof stubApi>[0]['getDashboard'], accounts: Parameters<typeof stubApi>[0]['listSocialAccounts'] = { data: [account()] }, extra = {}) {
   const sent = stubApi({ getWorkspace: lagos, getNotifications: { data: nothingNew }, getDashboard: home, listSocialAccounts: accounts, ...extra });
@@ -162,9 +163,9 @@ describe('A new user', () => {
 describe('When something cannot be loaded', () => {
   it('keeps the parts that can, and tries again', async () => {
     let isBroken = true;
-    show(() => (isBroken ? fail('The server could not be reached.')() : { data: FULL }));
+    show(() => (isBroken ? fail() : { data: FULL }));
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toMatch(/Your posts and comments could not be loaded/);
+    expect(alert.textContent).toMatch(/Your posts and comments could not be loaded.*The server could not be reached\./);
     expect(await screen.findByText('Mama Bakes')).toBeTruthy();
     isBroken = false;
     await userEvent.click(within(alert).getByRole('button', { name: 'Try Again' }));
@@ -173,7 +174,7 @@ describe('When something cannot be loaded', () => {
   });
 
   it('does not guess the first steps without knowing the accounts', async () => {
-    show({ data: NOTHING }, fail('The server could not be reached.'));
+    show({ data: NOTHING }, fail);
     expect((await screen.findByRole('alert')).textContent).toMatch(/Your accounts could not be loaded/);
     expect(await screen.findByText(/Nothing is planned/)).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'First steps' })).toBeNull();
@@ -181,7 +182,7 @@ describe('When something cannot be loaded', () => {
 
   it('keeps what it knew, and says that it may be old', async () => {
     let isBroken = false;
-    show(() => (isBroken ? fail('The server could not be reached.')() : { data: FULL }));
+    show(() => (isBroken ? fail() : { data: FULL }));
     await screen.findByText('Weekend offer');
     isBroken = true;
     window.dispatchEvent(new Event('visibilitychange'));
