@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { createContent, updateContent } from '@/lib/api/content';
 import { addImage } from '@/lib/api/media';
+import { prepareImage } from '@/lib/image/prepare';
 
 // Content pages require authentication and cannot be statically generated
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,8 @@ export default function NewContentPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [caption, setCaption] = useState('');
-  const [file, setFile] = useState<File | null>(null);
+  const image = useMutation({ mutationFn: prepareImage });
+  const file = image.data?.file;
   const [percent, setPercent] = useState<number | null>(null);
   /** The post as the server has it. Set when its text was saved but its image was not. */
   const [saved, setSaved] = useState<{ id: string; caption: string } | null>(null);
@@ -49,6 +51,8 @@ export default function NewContentPage() {
   });
 
   const isEmpty = !caption.trim() && !file;
+  // Saving while a picture is being prepared would leave it out
+  const canSave = !isEmpty && !image.isPending;
   // Also while the next page is loading, so that nothing is sent twice
   const isBusy = save.isPending || save.isSuccess;
 
@@ -64,7 +68,7 @@ export default function NewContentPage() {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (!isEmpty && !isBusy) save.mutate();
+          if (canSave && !isBusy) save.mutate();
         }}
         className="space-y-6"
       >
@@ -73,13 +77,21 @@ export default function NewContentPage() {
             <p className="mb-2 block text-sm font-medium text-gray-700">Image</p>
             {file ? (
               <ChosenImage file={file}>
-                <Button type="button" variant="secondary" size="sm" onClick={() => setFile(null)}>
+                {image.data?.isConverted && (
+                  <p className="w-full text-sm text-gray-700">
+                    This picture was changed to a JPEG, so that it can be published.
+                  </p>
+                )}
+                <Button type="button" variant="secondary" size="sm" onClick={() => image.reset()}>
                   Remove image
                 </Button>
               </ChosenImage>
             ) : (
-              <ImagePicker onChoose={setFile} />
+              <ImagePicker onChoose={(chosen) => image.mutate(chosen)} problem={image.error?.message} />
             )}
+            <p role="status" className="text-sm text-gray-600">
+              {image.isPending && 'Preparing the image…'}
+            </p>
           </div>
 
           <div>
@@ -119,7 +131,7 @@ export default function NewContentPage() {
 
         <div>
           <div className="flex gap-3">
-            <Button type="submit" isLoading={isBusy} disabled={isBusy || isEmpty}>
+            <Button type="submit" isLoading={isBusy} disabled={isBusy || !canSave}>
               {save.error ? 'Try again' : 'Save and continue'}
             </Button>
             <Button type="button" variant="secondary" onClick={() => router.back()} disabled={isBusy}>

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { addImage, listMedia, uploadKey } from '@/lib/api/media';
+import { prepareImage } from '@/lib/image/prepare';
 import { ChosenImage, ImagePicker, UploadProgress } from './ImagePicker';
 
 /** Adds the image of an existing post. It uploads as soon as it is chosen, so it cannot be forgotten. */
@@ -15,9 +16,10 @@ export function MediaUpload({ contentId }: { contentId: string }) {
 
   const upload = useMutation({
     mutationKey: uploadKey(contentId),
-    mutationFn: ({ file, again }: { file: File; again: boolean }) => {
+    mutationFn: async ({ file, again }: { file: File; again: boolean }) => {
       setPercent(0);
-      return addImage(contentId, file, { again, onProgress: setPercent });
+      const ready = await prepareImage(file);
+      return addImage(contentId, ready.file, { again, onProgress: setPercent });
     },
     // Waiting for it means that the picture is in its place when the progress goes
     onSettled: () =>

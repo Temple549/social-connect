@@ -12,7 +12,11 @@ export async function loadPicture(url: string): Promise<HTMLImageElement> {
   return image;
 }
 
-export function drawFit(canvas: HTMLCanvasElement, picture: HTMLImageElement, plan: FitPlan): void {
+export function drawFit(
+  canvas: HTMLCanvasElement,
+  picture: HTMLImageElement,
+  plan: Pick<FitPlan, 'width' | 'height' | 'source' | 'target'>
+): void {
   canvas.width = plan.width;
   canvas.height = plan.height;
   const context = canvas.getContext('2d');
@@ -30,12 +34,12 @@ export function drawFit(canvas: HTMLCanvasElement, picture: HTMLImageElement, pl
 }
 
 /** Exactly what the canvas shows, as a JPEG without location or camera data. */
-export function toJpeg(canvas: HTMLCanvasElement): Promise<File> {
+export function toJpeg(canvas: HTMLCanvasElement, name = 'instagram.jpg'): Promise<File> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) =>
         blob
-          ? resolve(new File([blob], 'instagram.jpg', { type: 'image/jpeg' }))
+          ? resolve(new File([blob], name, { type: 'image/jpeg' }))
           : reject(new Error('The image could not be prepared. Try a smaller one.')),
       'image/jpeg',
       JPEG_QUALITY

@@ -2,7 +2,7 @@ import type { Media } from '@/types/api';
 import { getToken } from '../auth/session';
 import { buildUrl, endpoints, readResponse, request, sendSignedIn } from './client';
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 /** The formats that can be published today: all three on Facebook, only JPEG on Instagram. */
 export const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/gif'];
 

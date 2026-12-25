@@ -3,27 +3,31 @@
 import clsx from 'clsx';
 import Image from 'next/image';
 import { useEffect, useId, useState, type DragEvent, type ReactNode } from 'react';
-import { UPLOAD_TYPES, validateMediaFile } from '@/lib/api/media';
+
+/** What browsers can open. Formats that cannot be published are converted by prepareImage. */
+const OFFERED = 'image/jpeg,image/png,image/gif,image/webp,image/avif,image/bmp';
 
 interface ImagePickerProps {
-  /** Receives only files that can be published. */
+  /** Receives the file as it was chosen; see prepareImage. */
   onChoose: (file: File) => void;
+  /** Why the last file could not be used. */
+  problem?: string;
   label?: string;
 }
 
 /** A button that opens the device's pictures. A picture can also be dropped on it. */
-export function ImagePicker({ onChoose, label = 'Add image' }: ImagePickerProps) {
+export function ImagePicker({ onChoose, problem, label = 'Add image' }: ImagePickerProps) {
   const id = useId();
-  const [problem, setProblem] = useState<string | null>(null);
+  const [tooMany, setTooMany] = useState(false);
   const [isOver, setIsOver] = useState(false);
 
   const choose = (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const reason =
-      files.length > 1 ? 'Please choose one image. A post can have only one.' : validateMediaFile(files[0])?.message;
-    setProblem(reason ?? null);
-    if (!reason) onChoose(files[0]);
+    setTooMany(files.length > 1);
+    if (files.length === 1) onChoose(files[0]);
   };
+
+  const message = tooMany ? 'Please choose one image. A post can have only one.' : problem;
 
   return (
     <div>
@@ -47,7 +51,7 @@ export function ImagePicker({ onChoose, label = 'Add image' }: ImagePickerProps)
         <input
           id={id}
           type="file"
-          accept={UPLOAD_TYPES.join(',')}
+          accept={OFFERED}
           onChange={(event) => {
             choose(event.target.files);
             // So that the same picture can be chosen again
@@ -63,13 +67,13 @@ export function ImagePicker({ onChoose, label = 'Add image' }: ImagePickerProps)
           {label}
         </label>
         <p id={`${id}-hint`} className="text-xs text-gray-600">
-          Or drop a picture here. JPEG works on Facebook and Instagram; PNG and GIF on Facebook only. At most 10 MB, or 8 MB
-          for Instagram.
+          Or drop a picture here. JPEG works on Facebook and Instagram; PNG and GIF on Facebook only. Other pictures become a
+          JPEG.
         </p>
       </div>
-      {problem && (
+      {message && (
         <p role="alert" className="mt-2 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {problem}
+          {message}
         </p>
       )}
     </div>
