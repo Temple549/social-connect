@@ -62,6 +62,12 @@ final. States, retries and error codes: [PUBLISHING.md](PUBLISHING.md).
 `GET /health` is outside `/api/v1` and has its own format: `{ status, mongodb, redis }`.
 It answers 503 without MongoDB, and 200 with `degraded` without Redis.
 
+## Dashboard
+`GET /dashboard` is what the home page shows, from stored data only: up to 5 waiting posts, the 5 latest published
+posts with Meta's newest numbers, the 4 newest comments without an answer from us, and 3 drafts. A number that Meta
+did not report is left out, never sent as zero. `moreComments` says that there are more; they are not counted.
+`hasPosts` is false until the first post is created.
+
 ## Notifications
 `GET /notifications` is read from the posts and accounts themselves; there is no stored list. `needsYou` holds
 problems for as long as they exist, `published` the posts of the last 30 days. `POST /notifications/seen` takes the

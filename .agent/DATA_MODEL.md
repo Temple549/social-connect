@@ -113,6 +113,7 @@ Indexes:
 - unique workspace + content + platform
 - workspace + dueAt (calendar)
 - workspace + status + settledAt (notifications)
+- workspace + status + publishedAt (home page)
 - status + dueAt; status + leaseExpiresAt (recovery)
 - platform + platformPostId
 

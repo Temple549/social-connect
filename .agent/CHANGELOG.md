@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-25 - REA R5.8: Dashboard Home
+- The first page shows what needs the user, the next and latest posts, comments without an answer, drafts and accounts.
+- New users see three first steps, each ticked when it really happened.
+- A post that failed on one platform still shows the comments and numbers of the other.
+- Details: rea/R5.8_REPORT.md
+
 ## 2026-12-25 - REA R5.5: In-App Notifications
 - A bell on every page: failed and unclear posts, accounts to reconnect, access that ends soon, published posts.
 - Problems leave by themselves when they are solved.
