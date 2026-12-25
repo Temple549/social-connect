@@ -5,6 +5,9 @@
 - Password hashes are never returned.
 - JWT contains only necessary identity claims.
 - JWT access secret remains server-side.
+- Access tokens last 10 minutes and live only in the page's memory. Never put them, or anything about the login, in localStorage or sessionStorage.
+- What keeps a user signed in is a cookie that scripts cannot read. The server stores only its hash and decides when it ends.
+- Never answer a protected request before the access token was checked: clients repeat requests refused with 401.
 
 ## Multi-tenancy
 - Workspace is the primary tenant boundary.

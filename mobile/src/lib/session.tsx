@@ -1,9 +1,9 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 import * as api from './api';
-import { getTokens, setTokenListener, setTokens } from './client';
+import { getTokens, setRenewalListener, setTokens, toTokens, type Tokens } from './client';
 import type { LoginInput, RegisterInput, User, Workspace } from './contracts';
-import type { MobileAuthResult, MobileTokens } from './contracts/mobile';
+import type { MobileAuthResult } from './contracts/mobile';
 import { queryClient } from './query';
 import { deleteItem, readItem, writeItem } from './storage';
 
@@ -18,6 +18,8 @@ interface Profile {
 interface SessionValue {
   isLoading: boolean;
   profile: Profile | null;
+  /** The server ended the login, for example because the password was changed. */
+  hasEnded: boolean;
   /** True until the welcome steps have been shown to someone who just registered. */
   needsOnboarding: boolean;
   finishOnboarding: () => void;
@@ -41,10 +43,12 @@ export function useProfile(): Profile | null {
   return useSession().profile;
 }
 
-async function readStoredSession(): Promise<{ tokens: MobileTokens; profile: Profile } | null> {
+async function readStoredSession(): Promise<{ tokens: Tokens; profile: Profile } | null> {
   try {
     const [tokens, profile] = await Promise.all([readItem(TOKENS_KEY), readItem(PROFILE_KEY)]);
-    return tokens && profile ? { tokens: JSON.parse(tokens), profile: JSON.parse(profile) } : null;
+    if (!tokens || !profile) return null;
+    const stored = { tokens: JSON.parse(tokens) as Tokens, profile: JSON.parse(profile) as Profile };
+    return stored.tokens.loginToken ? stored : null;
   } catch {
     // Unreadable storage (for example after a device restore) means signing in again.
     return null;
@@ -59,14 +63,21 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const [isLoading, setIsLoading] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
+  const [hasEnded, setHasEnded] = useState(false);
 
   useEffect(() => {
-    setTokenListener(async (next) => {
+    setRenewalListener(async (next) => {
       if (next) {
-        await writeItem(TOKENS_KEY, JSON.stringify(next));
+        const { tokens, user, workspace } = next;
+        setProfile({ user, workspace });
+        await Promise.all([
+          writeItem(TOKENS_KEY, JSON.stringify(tokens)),
+          writeItem(PROFILE_KEY, JSON.stringify({ user, workspace })),
+        ]);
         return;
       }
       await clearStoredSession();
+      setHasEnded(true);
       setProfile(null);
       queryClient.clear();
     });
@@ -81,7 +92,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   }, []);
 
   const start = useCallback(async (result: MobileAuthResult) => {
-    const tokens = { accessToken: result.accessToken, refreshToken: result.refreshToken };
+    const tokens = toTokens(result.loginToken, result);
     const nextProfile = { user: result.user, workspace: result.workspace };
 
     await Promise.all([
@@ -90,6 +101,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     ]);
     queryClient.clear();
     setTokens(tokens);
+    setHasEnded(false);
     setProfile(nextProfile);
   }, []);
 
@@ -97,6 +109,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     () => ({
       isLoading,
       profile,
+      hasEnded,
       needsOnboarding,
       finishOnboarding: () => setNeedsOnboarding(false),
       signIn: async (input) => start(await api.login(input)),
@@ -112,17 +125,18 @@ export function SessionProvider({ children }: PropsWithChildren) {
         await writeItem(PROFILE_KEY, JSON.stringify(next));
       },
       signOut: async () => {
-        const refreshToken = getTokens()?.refreshToken;
+        const loginToken = getTokens()?.loginToken;
         // Signing out on this phone must work even when the server is unreachable.
-        if (refreshToken) api.logout(refreshToken).catch(() => {});
+        if (loginToken) api.logout(loginToken).catch(() => {});
         setTokens(null);
+        setHasEnded(false);
         await clearStoredSession();
         setNeedsOnboarding(false);
         setProfile(null);
         queryClient.clear();
       },
     }),
-    [isLoading, profile, needsOnboarding, start]
+    [isLoading, profile, hasEnded, needsOnboarding, start]
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;

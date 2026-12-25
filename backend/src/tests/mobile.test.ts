@@ -8,9 +8,9 @@ import app from '../app';
 import { closeRedisConnection } from '../config/redis';
 import { errorResponseSchema } from '../contracts';
 import { mobileEndpoints } from '../mobile/contract';
-import { RefreshToken } from '../mobile/refresh-token.model';
-import { ROTATION_GRACE_MS } from '../mobile/refresh-token.service';
+import { Session } from '../models/Session';
 import { User } from '../models/User';
+import { hashPassword } from '../services/auth.service';
 import { connectTestDatabase } from './support/test-environment';
 
 let server: Server;
@@ -44,11 +44,11 @@ async function signUp() {
   return { email, ...body.data };
 }
 
-const refresh = (refreshToken: string) => call('mobileRefresh', { body: { refreshToken } });
+const renew = (loginToken: string) => call('mobileRenew', { body: { loginToken } });
 
 before(async () => {
   await connectTestDatabase('mobile_test');
-  await Promise.all([User.init(), RefreshToken.init()]);
+  await Promise.all([User.init(), Session.init()]);
   server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   baseUrl = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/v1`;
@@ -61,17 +61,23 @@ after(async () => {
   await closeRedisConnection();
 });
 
-test('signing in returns a refresh token that is stored only as a hash', async () => {
+test('the app receives a login that is stored only as a hash, and no cookie', async () => {
   const { email } = await signUp();
-  const { status, body } = await call('mobileLogin', { body: { email, password: 'Password123' } });
+  const response = await fetch(`${baseUrl}${mobileEndpoints.mobileLogin.path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: 'Password123' }),
+  });
+  assert.equal(response.headers.get('set-cookie'), null);
+  const { data } = (await response.json()) as { data: { loginToken: string; user: { id: string } } };
 
-  assert.equal(status, 200);
-  const stored = await RefreshToken.find({ user: body.data.user.id }).lean();
+  const stored = await Session.find({ user: data.user.id }).lean();
   assert.equal(stored.length, 2);
-  assert.ok(!JSON.stringify(stored).includes(body.data.refreshToken));
+  assert.ok(stored.every(({ isKept }) => isKept));
+  assert.ok(!JSON.stringify(stored).includes(data.loginToken));
 });
 
-test('the web sign-in does not hand out refresh tokens', async () => {
+test('the web sign-in does not put its login in the answer', async () => {
   const { email } = await signUp();
   const response = await fetch(`${baseUrl}/auth/login`, {
     method: 'POST',
@@ -79,44 +85,44 @@ test('the web sign-in does not hand out refresh tokens', async () => {
     body: JSON.stringify({ email, password: 'Password123' }),
   });
   const { data } = (await response.json()) as { data: Record<string, unknown> };
-  assert.deepEqual(Object.keys(data).sort(), ['accessToken', 'user', 'workspace']);
+  assert.deepEqual(Object.keys(data).sort(), ['accessToken', 'expiresIn', 'user', 'workspace']);
 });
 
-test('refreshing replaces the token, tolerates a quick retry, and detects later reuse', async () => {
-  const { refreshToken } = await signUp();
-  const first = await refresh(refreshToken);
-  assert.equal(first.status, 200);
-  assert.notEqual(first.body.data.refreshToken, refreshToken);
-  assert.equal((await refresh(refreshToken)).status, 200, 'a lost response can be retried');
-
-  await RefreshToken.updateMany(
-    { rotatedAt: { $exists: true } },
-    { $set: { rotatedAt: new Date(Date.now() - ROTATION_GRACE_MS - 1000) } }
-  );
-  assert.equal((await refresh(refreshToken)).status, 401);
-  assert.equal((await refresh(first.body.data.refreshToken)).status, 401, 'the whole sign-in ends');
-});
-
-test('simultaneous refreshes never end the session', async () => {
-  const { refreshToken } = await signUp();
-  const results = await Promise.all([refresh(refreshToken), refresh(refreshToken), refresh(refreshToken)]);
+test('renewing gives a working access token, also several times at once', async () => {
+  const { loginToken } = await signUp();
+  const results = await Promise.all([renew(loginToken), renew(loginToken), renew(loginToken)]);
   assert.deepEqual(results.map(({ status }) => status), [200, 200, 200]);
+  assert.ok(results[0].body.data.expiresIn > 0);
+  const connect = await call('mobileConnectMeta', { token: results[0].body.data.accessToken });
+  assert.equal(connect.status, 200);
 });
 
-test('expired tokens, suspended users and signed-out sessions are refused', async () => {
-  const expired = await signUp();
-  await RefreshToken.updateMany({ user: expired.user.id }, { $set: { expiresAt: new Date(Date.now() - 1) } });
-  assert.equal((await refresh(expired.refreshToken)).status, 401);
+test('a new password ends the login of every phone', async () => {
+  const phone = await signUp();
+  await User.updateOne({ _id: phone.user.id }, { $set: { password: await hashPassword('Another456') } });
+  assert.equal((await renew(phone.loginToken)).status, 401);
+
+  const again = await call('mobileLogin', { body: { email: phone.email, password: 'Another456' } });
+  assert.equal((await renew(again.body.data.loginToken)).status, 200);
+});
+
+test('ended, suspended, unknown and signed-out logins are refused', async () => {
+  const ended = await signUp();
+  await Session.updateMany({ user: ended.user.id }, { $set: { expiresAt: new Date(Date.now() - 1) } });
+  assert.equal((await renew(ended.loginToken)).status, 401);
 
   const suspended = await signUp();
   await User.updateOne({ _id: suspended.user.id }, { $set: { status: 'suspended' } });
-  assert.equal((await refresh(suspended.refreshToken)).status, 401);
+  assert.equal((await renew(suspended.loginToken)).status, 403);
+
+  assert.equal((await renew('a'.repeat(64))).status, 401);
+  assert.equal((await renew('not a login')).status, 400);
 
   const phone = await signUp();
   const tablet = await call('mobileLogin', { body: { email: phone.email, password: 'Password123' } });
-  await call('mobileLogout', { body: { refreshToken: phone.refreshToken } });
-  assert.equal((await refresh(phone.refreshToken)).status, 401);
-  assert.equal((await refresh(tablet.body.data.refreshToken)).status, 200, 'other devices stay signed in');
+  await call('mobileLogout', { body: { loginToken: phone.loginToken } });
+  assert.equal((await renew(phone.loginToken)).status, 401);
+  assert.equal((await renew(tablet.body.data.loginToken)).status, 200, 'other devices stay signed in');
 });
 
 async function returnFromMeta(connectPath: string, token: string, result: Record<string, string>) {

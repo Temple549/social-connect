@@ -1,7 +1,14 @@
 import Constants from 'expo-constants';
 import type { z } from 'zod';
-import { postIssueSchema, type EndpointContract, type ErrorCode, type PostIssue } from './contracts';
-import { mobileEndpoints, type MobileTokens } from './contracts/mobile';
+import {
+  postIssueSchema,
+  type EndpointContract,
+  type ErrorCode,
+  type PostIssue,
+  type User,
+  type Workspace,
+} from './contracts';
+import { mobileEndpoints } from './contracts/mobile';
 
 export class ApiError extends Error {
   constructor(
@@ -33,23 +40,38 @@ function resolveBaseUrl(): string {
 const BASE_URL = resolveBaseUrl();
 const REQUEST_TIMEOUT_MS = 30_000;
 const UPLOAD_TIMEOUT_MS = 120_000;
+const RENEW_EARLY_MS = 60_000;
 const SESSION_OVER = 'Please sign in again.';
 
-let tokens: MobileTokens | null = null;
-let onTokensChanged: (next: MobileTokens | null) => Promise<void> = async () => {};
-let refreshing: Promise<void> | null = null;
+/** Signs the app in. The login lasts for weeks; the access token it renews, for minutes. */
+export interface Tokens {
+  loginToken: string;
+  accessToken: string;
+  /** When the access token ends, by this phone's clock. */
+  endsAt: number;
+}
+export type Renewed = { tokens: Tokens; user: User; workspace: Workspace };
 
-export function setTokens(next: MobileTokens | null): void {
+let tokens: Tokens | null = null;
+let onRenewed: (next: Renewed | null) => Promise<void> = async () => {};
+let renewing: Promise<void> | null = null;
+
+export const toTokens = (
+  loginToken: string,
+  { accessToken, expiresIn }: { accessToken: string; expiresIn: number }
+): Tokens => ({ loginToken, accessToken, endsAt: Date.now() + expiresIn * 1000 });
+
+export function setTokens(next: Tokens | null): void {
   tokens = next;
 }
 
-export function getTokens(): MobileTokens | null {
+export function getTokens(): Tokens | null {
   return tokens;
 }
 
-/** Called with new tokens after a refresh, or with null once the session is over. */
-export function setTokenListener(listener: typeof onTokensChanged): void {
-  onTokensChanged = listener;
+/** Called after each renewal, or with null once the login has ended. */
+export function setRenewalListener(listener: typeof onRenewed): void {
+  onRenewed = listener;
 }
 
 interface RawResponse {
@@ -144,22 +166,33 @@ async function send(
   }
 }
 
-async function refreshTokens(): Promise<void> {
+async function renewTokens(): Promise<void> {
   const used = tokens;
   if (!used) throw new ApiError(SESSION_OVER, 401);
 
-  const endpoint = mobileEndpoints.mobileRefresh;
-  const response = await send(endpoint, { body: { refreshToken: used.refreshToken } });
+  const { loginToken } = used;
+  const endpoint = mobileEndpoints.mobileRenew;
+  const response = await send(endpoint, { body: { loginToken } });
 
   // The user signed out, or into another account, while this was in flight.
   if (tokens !== used) throw new ApiError(SESSION_OVER, 401);
 
-  if (response.status === 401) {
+  // Only a clear answer that the login has ended signs someone out, never a network problem.
+  if (response.status === 401 || response.status === 403) {
     tokens = null;
-    await onTokensChanged(null);
+    await onRenewed(null);
   }
-  tokens = readBody(endpoint, response).data;
-  await onTokensChanged(tokens);
+  const result = readBody(endpoint, response).data;
+  tokens = toTokens(loginToken, result);
+  await onRenewed({ tokens, user: result.user, workspace: result.workspace });
+}
+
+/** Requests that need a new access token at the same time share one renewal. */
+function renew(): Promise<void> {
+  renewing ??= renewTokens().finally(() => {
+    renewing = null;
+  });
+  return renewing;
 }
 
 /** Runs a request, renewing the access token once if the server says it has expired. */
@@ -173,12 +206,7 @@ async function withSession(
   if (response.status !== 401) return response;
 
   // Another request may already have renewed the token this one was sent with.
-  if (tokens === current) {
-    refreshing ??= refreshTokens().finally(() => {
-      refreshing = null;
-    });
-    await refreshing;
-  }
+  if (tokens === current) await renew();
   if (!tokens) throw new ApiError(SESSION_OVER, 401);
   return attempt(tokens.accessToken);
 }
@@ -202,6 +230,8 @@ export async function upload<E extends EndpointContract>(
   createForm: () => Promise<FormData>,
   onProgress: (fraction: number) => void = () => {}
 ): Promise<z.output<E['response']>> {
+  // Renewed first if it is about to end, so that a large file is not sent twice.
+  if (tokens && tokens.endsAt - Date.now() < RENEW_EARLY_MS) await renew();
   const response = await withSession(async (accessToken) => {
     const form = await createForm();
     return new Promise<RawResponse>((resolve, reject) => {

@@ -15,25 +15,25 @@ backend and web branches: only finished, working steps are brought over. Setup i
 | R5.1 | "Ready to publish?" for each platform while writing, reasons and a preview before publishing |
 | R5.2 | "Fit for Instagram": shape, position or white borders; Instagram gets the copy, Facebook the original |
 | R5.3 | Month calendar from the server, "Change time" that refuses outdated moves, one time zone per workspace for every time shown or chosen |
+| R5.4 | The same server-side login as the web app; a new password ends it, and the app says so |
 
-Followed up to `feat/r5.3-calendar` at `0f88b8d`. R5.4 (staying signed in) is being built there. **It will
-overlap with this app's own renewable sessions; compare the two before merging it.**
+Followed up to `feat/r5.4-sessions` at `0da3d23`. The other R5 items and R6 are not started there.
 
 ## What the app adds to the backend
 
 Everything is in `backend/src/mobile/`, mounted at `/api/v1/mobile`. The web app's endpoints and
 responses are unchanged.
 
-- **Renewable sessions.** The app signs in through `/mobile/auth` and also gets a refresh token:
-  random, valid for 60 days, replaced on every use, stored only as a SHA-256 hash. Reusing a
-  replaced token after a 60-second grace period ends that sign-in; the grace period covers a
-  phone that lost the response. The web app's session renewal remains a separate, open decision.
+- **Sign-in for the app.** `/mobile/auth` uses the web app's own login records (`session.service.ts`), so
+  both end in the same ways. A browser gets the login in a protected cookie; the app gets it in the answer
+  and keeps it in the iOS Keychain or Android Keystore-backed storage. It counts as "Keep me signed in":
+  30 days in all, 7 days without opening the app. The app's earlier refresh tokens were removed.
 - **Meta sign-in that returns to the app.** `/mobile/meta/connect` marks the signed OAuth state.
   For a marked state the existing Meta redirect goes to `socialconnect://auth/callback` instead
   of the web page. An app that intercepted the link could not use it: finishing needs the session
   of the person who started.
 
-Shared files touched: `app.ts` (mounts the folder), `auth.service.ts` (exports a function),
+Shared files touched: `app.ts` (mounts the folder),
 `meta.service.ts` and `meta-callback.controller.ts` (the optional marker), `package.json` (one test).
 
 ## Decisions
@@ -54,7 +54,5 @@ Shared files touched: `app.ts` (mounts the folder), `auth.service.ts` (exports a
   camera there first: the preview used for testing draws copies the way a browser does.
 - Check times on a real phone, above all around midnight: phones use a different engine for time zones than
   the browser used for testing.
-- **Security: resetting a password does not end app sign-ins yet.** R5.4 adds this for the web app in the same
-  code, so close it here when that step is merged, before any release.
 - App stores require account deletion in the app; the backend does not offer it.
 - The app identifiers and icon are placeholders.

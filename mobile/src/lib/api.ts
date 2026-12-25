@@ -17,8 +17,8 @@ export const login = async (body: LoginInput) =>
   (await request(mobileEndpoints.mobileLogin, { body })).data;
 export const register = async (body: RegisterInput) =>
   (await request(mobileEndpoints.mobileRegister, { body })).data;
-export const logout = (refreshToken: string) =>
-  request(mobileEndpoints.mobileLogout, { body: { refreshToken } });
+export const logout = (loginToken: string) =>
+  request(mobileEndpoints.mobileLogout, { body: { loginToken } });
 export const forgotPassword = async (email: string) =>
   (await request(endpoints.forgotPassword, { body: { email } })).data.message;
 

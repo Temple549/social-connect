@@ -57,7 +57,8 @@ export function Calendar() {
 
   const show = (next: string) => {
     setNews('');
-    router.replace(`/dashboard/calendar?month=${next}`, { scroll: false });
+    // Not through the router, which would ask the server for the page that is already here
+    window.history.replaceState(null, '', `/dashboard/calendar?month=${next}`);
   };
   const close = () => {
     if (open) focusPost(open.entry.post.id);

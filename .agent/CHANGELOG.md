@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-25 - REA R5.4: Staying Signed In
+- The login no longer ends after 10 minutes; it is renewed quietly and nothing typed is lost.
+- "Keep me signed in": up to 30 days, or 7 unused. Without it, until the browser is closed.
+- Signing out ends the login on the server and in every tab. A new password ends all older logins.
+- Nothing about the login can be read by scripts from the browser's storage.
+- Everyone signs in once more after this update.
+- Details: rea/R5.4_REPORT.md
+
 ## 2026-12-25 - REA R5.3: Content Calendar
 - A month of posts; waiting ones can be moved by dragging or with "Change time".
 - Moving never revives a cancelled post or touches one that has started.

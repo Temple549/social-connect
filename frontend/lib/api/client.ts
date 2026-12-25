@@ -7,7 +7,7 @@ import {
   type ErrorCode,
   type PostIssue,
 } from '@/lib/contracts';
-import { clearSession } from '../auth/session';
+import { clearSession, getToken, getUser, loginAddress, needsRenewal, saveSession } from '../auth/session';
 
 export { endpoints };
 
@@ -78,11 +78,8 @@ export function readResponse<E extends EndpointContract>(
     return parsed.data as z.output<E['response']>;
   }
 
-  if (status === 401 && usedToken) {
-    // The token is missing, invalid or expired, so every further request would fail too.
-    clearSession();
-    window.location.assign('/auth/login?expired=1');
-  }
+  // Still refused after renewing, so every further request would fail too
+  if (status === 401 && usedToken) goToLogin();
 
   const parsed = errorResponseSchema.safeParse(body);
   if (!parsed.success) {
@@ -98,19 +95,110 @@ export function readResponse<E extends EndpointContract>(
   );
 }
 
+function goToLogin(): void {
+  clearSession();
+  window.location.assign(loginAddress({ ended: true }));
+}
+
+// --- Staying signed in ---------------------------------------------------------------
+
+let renewing: Promise<boolean> | null = null;
+
+/**
+ * Exchange this browser's login for a new access token. Resolves to false if the login has
+ * ended, and rejects if that could not be found out: a lost connection signs nobody out.
+ */
+export function renewSession(): Promise<boolean> {
+  // Several requests can need this at once; one renewal serves them all
+  renewing ??= renew().finally(() => {
+    renewing = null;
+  });
+  return renewing;
+}
+
+async function renew(): Promise<boolean> {
+  const endpoint = endpoints.renewSession;
+  const response = await fetch(buildUrl(endpoint), { method: endpoint.method, credentials: 'include' });
+  // 401: ended. 403: the account or workspace was suspended
+  if (response.status === 401 || response.status === 403) {
+    clearSession();
+    return false;
+  }
+  const { data } = readResponse(endpoint, response.status, await response.text(), false);
+  const before = getUser();
+  if (before && before.id !== data.user.id) {
+    // Someone else signed in from another tab. What this page shows is not theirs
+    clearSession();
+    window.location.assign('/dashboard');
+    throw new APIError('Another account was signed in, so this page is loading again.', 409);
+  }
+  saveSession(data);
+  return true;
+}
+
+/** For a page that has just loaded: is anyone signed in? */
+export async function ensureSession(): Promise<boolean> {
+  return getToken() !== null || renewSession();
+}
+
+interface Answer {
+  status: number;
+  text: string;
+}
+
+/**
+ * Send a request with an access token that still works. If the server refuses the token, get
+ * a new one and send it again. That repeats nothing: the server checks the token first.
+ */
+export async function sendSignedIn(
+  token: string,
+  send: (token: string) => Promise<Answer>
+): Promise<Answer> {
+  // A caller may hold a token from before the last renewal
+  // If renewing early fails, the token still has a little time left
+  if (needsRenewal() && (await renewSession().catch(keepUnlessReplaced)) === false) return ENDED;
+  const used = getToken() ?? token;
+  const answer = await send(used);
+  if (answer.status !== 401) return answer;
+
+  const newer = getToken();
+  if ((newer === null || newer === used) && !(await renewSession())) return answer;
+  return send(getToken()!);
+}
+
+/** A lost connection is no reason to stop, but a request must never go out for another user. */
+function keepUnlessReplaced(error: unknown): true {
+  if (getToken() === null) throw error;
+  return true;
+}
+
+const ENDED: Answer = {
+  status: 401,
+  text: JSON.stringify({
+    error: { code: 'AUTHENTICATION_ERROR', message: 'Your session has ended. Please sign in again.' },
+  }),
+};
+
 /** Call an endpoint. Paths, inputs and outputs all come from its contract. */
 export async function request<E extends EndpointContract>(
   endpoint: E,
   options: RequestOptions<E> = {}
 ): Promise<z.output<E['response']>> {
-  const headers = new Headers();
-  if (options.body !== undefined) headers.set('Content-Type', 'application/json');
-  if (options.token) headers.set('Authorization', `Bearer ${options.token}`);
+  const send = async (token?: string): Promise<Answer> => {
+    const headers = new Headers();
+    if (options.body !== undefined) headers.set('Content-Type', 'application/json');
+    if (token) headers.set('Authorization', `Bearer ${token}`);
 
-  const response = await fetch(buildUrl(endpoint, options), {
-    method: endpoint.method,
-    headers,
-    body: options.form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
-  });
-  return readResponse(endpoint, response.status, await response.text(), Boolean(options.token));
+    const response = await fetch(buildUrl(endpoint, options), {
+      method: endpoint.method,
+      headers,
+      // For the login cookie. Browsers send it only to the addresses under /auth
+      credentials: 'include',
+      body: options.form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
+    });
+    return { status: response.status, text: await response.text() };
+  };
+
+  const { status, text } = options.token ? await sendSignedIn(options.token, send) : await send();
+  return readResponse(endpoint, status, text, Boolean(options.token));
 }

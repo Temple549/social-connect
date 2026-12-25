@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Icon, Txt, type IconName } from '@/components/ui';
+import { Button, Icon, Notice, Txt, type IconName } from '@/components/ui';
+import { useSession } from '@/lib/session';
 import { radius, space, useTheme } from '@/lib/theme';
 
 const POINTS: { icon: IconName; text: string }[] = [
@@ -12,6 +13,7 @@ const POINTS: { icon: IconName; text: string }[] = [
 
 export default function Welcome() {
   const t = useTheme();
+  const { hasEnded } = useSession();
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: t.bg }]}>
       <View style={styles.body}>
@@ -29,6 +31,9 @@ export default function Welcome() {
         </View>
       </View>
       <View style={{ gap: space.md }}>
+        {hasEnded ? (
+          <Notice tone="warning" text="Your login has ended. Please sign in again." />
+        ) : null}
         <Button title="Create account" onPress={() => router.push('/register')} />
         <Button title="Sign in" variant="secondary" onPress={() => router.push('/login')} />
       </View>

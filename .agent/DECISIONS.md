@@ -210,3 +210,13 @@ equal times the first is used, and the user is told.
 Scheduling accepts drafts, so using it for moving would let an old page publish a cancelled post.
 Moving names the time it expects and never starts anything that is not waiting. Dragging only opens
 the same window as the button; nothing changes until Save (owner approved).
+
+### Logins are kept by a protected cookie (2026-12-25, R5.4, owner approved)
+A cookie that scripts cannot read renews the 10-minute access token. "Keep me signed in" is off at first
+because some users share computers: without it the login ends with the browser, after 12 hours at most; with
+it after 30 days, or 7 unused. The app and the API must therefore share a main domain.
+
+### A login is not replaced when it is used (2026-12-25, R5.4)
+Replacing it at every renewal can reveal a stolen one, but signs honest people out when two tabs renew
+together or an answer is lost. Scripts cannot read the cookie, so the gain is small. A new password ends
+older logins because each one carries a fingerprint of the password it was made with.

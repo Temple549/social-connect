@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
+import jwt, { type JwtPayload } from 'jsonwebtoken';
 import mongoose, { Types } from 'mongoose';
-import { User } from '../models/User';
-import { Workspace } from '../models/Workspace';
+import { IUser, User } from '../models/User';
+import { IWorkspace, Workspace } from '../models/Workspace';
 import env from '../config/env';
 import { isTimeZone, type LoginInput, type RegisterInput } from '../contracts';
 import {
@@ -16,6 +17,10 @@ import { sendVerificationEmail } from './email-verification.service';
 
 export interface AuthResult {
   accessToken: string;
+  /** Seconds until the access token ends. */
+  expiresIn: number;
+  /** Ties a session to the password in use now. For the server only. */
+  passwordMark: string;
   user: {
     id: Types.ObjectId;
     email: string;
@@ -37,8 +42,13 @@ export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, SALT_ROUNDS);
 }
 
-export function generateAccessToken(userId: Types.ObjectId): string {
-  return jwt.sign(
+/** Recognises a password hash without storing it a second time. Every new password has another. */
+export function markOf(passwordHash: string): string {
+  return createHash('sha256').update(passwordHash, 'utf8').digest('hex');
+}
+
+function generateAccessToken(userId: Types.ObjectId): Pick<AuthResult, 'accessToken' | 'expiresIn'> {
+  const accessToken = jwt.sign(
     { sub: userId.toString() },
     env.JWT_ACCESS_SECRET,
     { 
@@ -46,6 +56,8 @@ export function generateAccessToken(userId: Types.ObjectId): string {
       algorithm: 'HS256'
     }
   );
+  const { exp, iat } = jwt.decode(accessToken) as JwtPayload;
+  return { accessToken, expiresIn: exp! - iat! };
 }
 
 export async function register(input: RegisterInput): Promise<AuthResult> {
@@ -77,9 +89,6 @@ export async function register(input: RegisterInput): Promise<AuthResult> {
     return { user, workspace };
   });
 
-  // Sign a JWT — only the user ID goes in; nothing sensitive
-  const accessToken = generateAccessToken(user._id);
-
   // Send verification email (don't await - don't block registration)
   sendVerificationEmail(user._id, user.email).catch((error: unknown) => {
     log.error('Could not prepare a verification email', {
@@ -88,22 +97,7 @@ export async function register(input: RegisterInput): Promise<AuthResult> {
     });
   });
 
-  return {
-    accessToken,
-    user: {
-      id: user._id,
-      email: user.email,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      status: user.status,
-    },
-    workspace: {
-      id: workspace._id,
-      name: workspace.name,
-      status: workspace.status,
-      timeZone: workspace.timeZone ?? null,
-    },
-  };
+  return resultOf(user, passwordHash, workspace);
 }
 
 export async function login(input: LoginInput): Promise<AuthResult> {
@@ -142,6 +136,13 @@ export async function login(input: LoginInput): Promise<AuthResult> {
     throw new AuthenticationError('Invalid email or password.');
   }
 
+  return signedIn(user);
+}
+
+type Stored<T> = T & { _id: Types.ObjectId };
+
+/** What a user who has proved who they are receives. Refuses suspended users and workspaces. */
+export async function signedIn(user: Stored<IUser>): Promise<AuthResult> {
   if (user.status !== 'active') {
     throw new AuthorizationError('This account is not active.');
   }
@@ -155,10 +156,14 @@ export async function login(input: LoginInput): Promise<AuthResult> {
     throw new AuthorizationError('This workspace is not active.');
   }
 
-  const accessToken = generateAccessToken(user._id);
+  return resultOf(user, user.password, workspace);
+}
 
+function resultOf(user: Stored<IUser>, passwordHash: string, workspace: Stored<IWorkspace>): AuthResult {
   return {
-    accessToken,
+    // Only the user ID goes into the token; nothing sensitive
+    ...generateAccessToken(user._id),
+    passwordMark: markOf(passwordHash),
     user: {
       id: user._id,
       email: user.email,

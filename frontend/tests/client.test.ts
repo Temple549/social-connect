@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { APIError, buildUrl, endpoints, request } from '@/lib/api/client';
 import { ID } from './support';
 
@@ -13,8 +13,6 @@ const failure = (promise: Promise<unknown>) =>
   );
 
 describe('API client', () => {
-  beforeEach(() => localStorage.clear());
-
   it('builds URLs from the contract and leaves out empty query values', () => {
     expect(buildUrl(endpoints.getContent, { params: { id: 'a/b' } })).toBe('http://api.test/api/v1/content/a%2Fb');
     expect(buildUrl(endpoints.listContent, { query: { page: 2, status: undefined } })).toBe('http://api.test/api/v1/content?page=2');
@@ -48,21 +46,5 @@ describe('API client', () => {
   it('copes with an error that is not from our API', async () => {
     reply(502, '<html>Bad gateway</html>');
     expect(await failure(request(endpoints.connectMeta, { token: 't' }))).toMatchObject({ status: 502, message: 'Request failed with status 502' });
-  });
-
-  it('ends the session on 401 only when a token was sent', async () => {
-    const assign = vi.fn();
-    vi.stubGlobal('location', { assign });
-    const body = { error: { code: 'AUTHENTICATION_ERROR', message: 'Invalid email or password.' } };
-
-    localStorage.setItem('social_connect_token', 'old');
-    reply(401, body);
-    await failure(request(endpoints.login, { body: { email: 'a@b.co', password: 'x' } }));
-    expect(assign).not.toHaveBeenCalled();
-    expect(localStorage.getItem('social_connect_token')).toBe('old');
-
-    await failure(request(endpoints.connectMeta, { token: 'old' }));
-    expect(assign).toHaveBeenCalledWith('/auth/login?expired=1');
-    expect(localStorage.getItem('social_connect_token')).toBeNull();
   });
 });

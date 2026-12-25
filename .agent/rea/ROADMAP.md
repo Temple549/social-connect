@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
 - Date: 2026-12-23
-- Status: **R0 to R4 complete, including R2.2. R5: items 1, 2 and 6 complete (2026-12-25). The other R5 items and R6 are NOT approved; each needs owner approval first.**
+- Status: **R0 to R4 complete, including R2.2. R5: items 1, 2, 6 and 7 complete (2026-12-25). The other R5 items and R6 are NOT approved; each needs owner approval first.**
 - Finding IDs refer to [DISCOVERY_REPORT.md](DISCOVERY_REPORT.md).
 
 ## Principles
@@ -49,7 +49,7 @@ R3 depends on R2 (valid tokens and permissions). R4 depends on R3 (published pos
 
 **Exit:** every dashboard page renders real API responses, including empty and error states.
 
-**Carried over, not started:** session renewal, email verification page, safe background sending, unique workspace owner, suspended-user check. The owner approved R1 as the API contract only. These need their own decision.
+**Carried over:** session renewal and the suspended-user check are done in R5.4. The email verification page and safe background sending came with R2.2. Not started: unique workspace owner. The owner approved R1 as the API contract only, so it needs its own decision.
 
 ## R2 — Meta connection (Gate D)
 
@@ -111,6 +111,7 @@ Each needs an approved spec first; the calendar also needs the reference-product
 4. Workspace and profile settings
 5. A dashboard home showing real activity
 6. Fit an image for Instagram (added by the owner, 2026-12-24): **done**, see [R5.2_REPORT.md](R5.2_REPORT.md)
+7. Staying signed in (carried over from R1): **done**, see [R5.4_REPORT.md](R5.4_REPORT.md)
 
 Out of scope: other networks, team roles, direct messages, AI content, billing, ad creation. Facebook video stays deferred under the existing decision.
 
@@ -119,7 +120,7 @@ Out of scope: other networks, team roles, direct messages, AI content, billing, 
 | Task | Fixes |
 |---|---|
 | Working Docker images, configuration and health checks | C5 |
-| Shared rate limits, proxy handling, token storage review | M7, M8 |
+| Shared rate limits, proxy handling; app and API on one main domain with https (R5.4) | M7 |
 | Rewritten end-to-end tests for the core journey | H9 |
 | Accessibility and responsive review; real logo | M9, open tasks |
 | Monitoring, backup and restore, runbooks, Meta app review, account and data deletion | Gate H |

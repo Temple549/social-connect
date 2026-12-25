@@ -254,6 +254,17 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 - JSON logs
 - HTTPS required
 
+### One Main Domain (required)
+
+The login is a cookie that browsers send only within one site, so the frontend and the API must share a main
+domain and both use https:
+
+- one domain for both, with `/api/` sent to the backend, as in the Nginx example above; or
+- two subdomains, such as `app.example.com` and `api.example.com`.
+
+Two unrelated addresses, such as a free Vercel address and a free Railway address, do not work: users would have
+to sign in again after every reload. Set `FRONTEND_URL` to the exact address of the frontend.
+
 ## Security Checklist
 
 Before going live, verify:
@@ -267,6 +278,7 @@ Before going live, verify:
 
 ### Network Security
 - [ ] HTTPS enabled with valid SSL certificate
+- [ ] Frontend and API share one main domain (see above)
 - [ ] CORS configured for production domain only
 - [ ] Rate limiting enabled (default: configured)
 - [ ] Security headers enabled (default: configured)
