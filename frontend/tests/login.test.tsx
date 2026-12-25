@@ -18,7 +18,7 @@ it('explains an ended session and still signs in with the Enter key', async () =
       data: {
         accessToken: 'new-token',
         user: { id: ID.user, email: 'a@example.test', firstName: 'A', lastName: 'B', status: 'active' },
-        workspace: { id: ID.workspace, name: 'W', status: 'active' },
+        workspace: { id: ID.workspace, name: 'W', status: 'active', timeZone: null },
       },
     },
   });

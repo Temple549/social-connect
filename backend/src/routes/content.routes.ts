@@ -6,6 +6,7 @@ import {
   deleteContentController,
   getContentsController,
   getContentController,
+  moveContentController,
   scheduleContentController,
   unscheduleContentController,
   updateContentController,
@@ -49,6 +50,14 @@ contentRouter.patch(
   requireWorkspace,
   validateRequest(endpoints.scheduleContent),
   scheduleContentController
+);
+
+contentRouter.patch(
+  '/:id/time',
+  authenticate,
+  requireWorkspace,
+  validateRequest(endpoints.moveContent),
+  moveContentController
 );
 
 contentRouter.post(

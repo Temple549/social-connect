@@ -1,4 +1,4 @@
-import mongoose, { Types } from 'mongoose';
+import mongoose, { ClientSession, Types } from 'mongoose';
 import { log } from '../config/logger';
 import { publishingConfig } from '../config/publishing';
 import { checkPost, isPublishable, type Platform, type PublicationStatus } from '../contracts';
@@ -136,38 +136,124 @@ function assertPublishable(caption: string | undefined, media: IMedia[], platfor
   throw new ValidationError(reasons.join(' '), { issues });
 }
 
-/**
- * Schedule a draft, change the time of a scheduled post, or try a failed one again.
- * MongoDB is updated in one transaction, so a worker sees all of it or none of it.
- */
+/** A target whose account was checked, with Meta's ID of that account. */
+type CheckedTarget = ScheduleTarget & { platformAccountId: string };
+
+/** The connected accounts of these targets, or undefined if one is missing. */
+async function connectedTargets(
+  targets: ScheduleTarget[],
+  workspace: Types.ObjectId,
+  session?: ClientSession
+): Promise<CheckedTarget[] | undefined> {
+  const accounts = await SocialAccount.find({
+    _id: { $in: targets.map((target) => target.socialAccountId) },
+    workspace,
+    status: 'connected',
+  })
+    .session(session ?? null)
+    .lean();
+  const checked = targets.flatMap((target) => {
+    const account = accounts.find((candidate) => candidate._id.equals(target.socialAccountId));
+    return account?.platform === target.platform
+      ? [{ ...target, platformAccountId: account.platformAccountId }]
+      : [];
+  });
+  return checked.length === targets.length ? checked : undefined;
+}
+
+function futureTime(scheduledAt: string): Date {
+  const time = new Date(scheduledAt);
+  if (!(time.getTime() > Date.now())) {
+    throw new ValidationError('Scheduled time must be in the future.');
+  }
+  return time;
+}
+
+/** Schedule a draft, change the time of a scheduled post, or try a failed one again. */
 export async function scheduleContent(
   contentId: string,
   workspaceId: string,
   scheduledAt: string,
   targets: ScheduleTarget[]
 ): Promise<IContent> {
-  const workspace = new Types.ObjectId(workspaceId);
   if (new Set(targets.map((target) => target.platform)).size !== targets.length) {
     throw new ValidationError('Only one target per platform is allowed.');
   }
-
-  const accounts = await SocialAccount.find({
-    _id: { $in: targets.map((target) => target.socialAccountId) },
-    workspace,
-    status: 'connected',
-  }).lean();
-  for (const target of targets) {
-    const account = accounts.find((candidate) => candidate._id.equals(target.socialAccountId));
-    if (!account || account.platform !== target.platform) {
-      throw new ValidationError('Every publication target must be a connected account in this workspace.');
-    }
+  const checked = await connectedTargets(targets, new Types.ObjectId(workspaceId));
+  if (!checked) {
+    throw new ValidationError('Every publication target must be a connected account in this workspace.');
   }
-
   const immediate = scheduledAt === 'now';
-  const dueAt = immediate ? new Date() : new Date(scheduledAt);
-  if (!immediate && !(dueAt.getTime() > Date.now())) {
-    throw new ValidationError('Scheduled time must be in the future.');
+  return startOperations(contentId, workspaceId, {
+    dueAt: immediate ? new Date() : futureTime(scheduledAt),
+    immediate,
+    chooseTargets: async () => checked,
+  });
+}
+
+/**
+ * Move a waiting post, keeping its accounts. Unlike scheduling, this never starts a post that
+ * is not waiting at `expectedAt`: a page left open could otherwise revive a cancelled one.
+ */
+export async function moveContent(
+  contentId: string,
+  workspaceId: string,
+  scheduledAt: string,
+  expectedAt: string
+): Promise<IContent> {
+  const from = new Date(expectedAt);
+  const dueAt = futureTime(scheduledAt);
+  const content = await startOperations(contentId, workspaceId, {
+    dueAt,
+    immediate: false,
+    chooseTargets: async (publications, session) => {
+      const waiting = publications.filter(({ status }) => status === 'pending');
+      if (
+        waiting.length === 0 ||
+        waiting.some((publication) => publication.dueAt?.getTime() !== from.getTime()) ||
+        // Moving only the rest would drop a platform that is waiting for a retry
+        publications.some(({ status }) => status === 'queued' || status === 'publishing')
+      ) {
+        throw new ConflictError('This post has changed or already started, so it was not moved.');
+      }
+      const checked = await connectedTargets(
+        waiting.map(({ platform, socialAccount }) => ({ platform, socialAccountId: socialAccount })),
+        new Types.ObjectId(workspaceId),
+        session
+      );
+      if (!checked) {
+        throw new ConflictError(
+          'An account of this post is no longer connected. Cancel the schedule, then schedule it again.'
+        );
+      }
+      return checked;
+    },
+  });
+  log.info('A scheduled post was moved', {
+    contentId,
+    workspaceId,
+    from: from.toISOString(),
+    to: dueAt.toISOString(),
+  });
+  return content;
+}
+
+/**
+ * Give a post new operations, one for each chosen platform.
+ * MongoDB is updated in one transaction, so a worker sees all of it or none of it.
+ */
+async function startOperations(
+  contentId: string,
+  workspaceId: string,
+  options: {
+    dueAt: Date;
+    immediate: boolean;
+    /** Runs inside the transaction, with what is stored at that moment. */
+    chooseTargets: (publications: StoredPublication[], session: ClientSession) => Promise<CheckedTarget[]>;
   }
+): Promise<IContent> {
+  const workspace = new Types.ObjectId(workspaceId);
+  const { dueAt, immediate } = options;
 
   // Before anything is saved, so a refused request changes nothing
   const queueAnswers = await within(
@@ -196,6 +282,7 @@ export async function scheduleContent(
         .session(session)
         .lean<StoredPublication[]>();
       replaced = existing;
+      const targets = await options.chooseTargets(existing, session);
 
       const currentFor = (platform: Platform) => existing.find((publication) => publication.platform === platform);
       for (const { platform } of targets) {
@@ -215,7 +302,7 @@ export async function scheduleContent(
             workspace,
             content: found._id,
             socialAccount: target.socialAccountId,
-            platformAccountId: accounts.find(({ _id }) => _id.equals(target.socialAccountId))!.platformAccountId,
+            platformAccountId: target.platformAccountId,
             platform: target.platform,
             dueAt,
             immediate,

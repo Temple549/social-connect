@@ -10,6 +10,7 @@ import { requestLogger } from './middleware/request-logger.middleware';
 import { securityHeaders } from './middleware/security.middleware';
 import analyticsRouter from './routes/analytics.routes';
 import authRouter from './routes/auth.routes';
+import calendarRouter from './routes/calendar.routes';
 import campaignRouter from './routes/campaign.routes';
 import commentRouter from './routes/comment.routes';
 import contentRouter from './routes/content.routes';
@@ -18,10 +19,13 @@ import jobsRouter from './routes/jobs.routes';
 import mediaRouter from './routes/media.routes';
 import metaConnectRouter from './routes/meta-connect.routes';
 import publicationRouter from './routes/publication.routes';
+import workspaceRouter from './routes/workspace.routes';
 
 /** Routers and where they are mounted below /api/v1. */
 export const apiRouters: ReadonlyArray<readonly [path: string, router: Router]> = [
   ['/auth', authRouter],
+  ['/workspace', workspaceRouter],
+  ['/calendar', calendarRouter],
   ['/content', contentRouter],
   ['/content', mediaRouter],
   ['/social-accounts', metaConnectRouter],

@@ -5,6 +5,8 @@ export interface IWorkspace {
     name: string;
     owner: Types.ObjectId;
     status:  "active" | "suspended";
+    /** An official name such as "Africa/Lagos". Unset until chosen; see contracts/time-zone.ts. */
+    timeZone?: string;
 }
 
 const workspaceSchema = new Schema<IWorkspace>(
@@ -21,6 +23,9 @@ const workspaceSchema = new Schema<IWorkspace>(
       type: String,
       enum: ["active", "suspended"],
       default: 'active'
+    },
+    timeZone: {
+      type: String,
     },
 },
     { timestamps: true }

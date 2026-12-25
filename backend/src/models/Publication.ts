@@ -82,6 +82,8 @@ const publicationSchema = new Schema<IPublication>(
 publicationSchema.index({ workspace: 1 });
 publicationSchema.index({ content: 1 });
 publicationSchema.index({ workspace: 1, status: 1 });
+// The calendar reads one month of one workspace.
+publicationSchema.index({ workspace: 1, dueAt: 1 });
 publicationSchema.index({ workspace: 1, content: 1, platform: 1 }, { unique: true });
 // Recovery looks across workspaces for due work and for expired leases.
 publicationSchema.index({ status: 1, dueAt: 1 });

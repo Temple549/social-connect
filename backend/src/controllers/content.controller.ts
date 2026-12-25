@@ -1,6 +1,12 @@
 import { NextFunction, Request, Response } from 'express';
 import { Types } from 'mongoose';
-import { CreateContentInput, endpoints, ScheduleContentInput, UpdateContentInput } from '../contracts';
+import {
+  CreateContentInput,
+  endpoints,
+  MoveContentInput,
+  ScheduleContentInput,
+  UpdateContentInput,
+} from '../contracts';
 import { NotFoundError } from '../errors';
 import { queryOf } from '../middleware/validation.middleware';
 import {
@@ -8,6 +14,7 @@ import {
   deleteContent,
   getContentById,
   getContentsByWorkspace,
+  moveContent,
   scheduleContent,
   unscheduleContent,
   updateContentCaption,
@@ -101,6 +108,20 @@ export async function scheduleContentController(
       }))
     );
     respond(res, endpoints.scheduleContent, { data: toContent(content) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function moveContentController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { scheduledAt, expectedAt } = req.body as MoveContentInput;
+    const content = await moveContent(req.params.id as string, req.workspaceId!, scheduledAt, expectedAt);
+    respond(res, endpoints.moveContent, { data: toContent(content) });
   } catch (error) {
     next(error);
   }
