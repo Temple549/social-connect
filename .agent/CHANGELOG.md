@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-25 - REA R5.5: In-App Notifications
+- A bell on every page: failed and unclear posts, accounts to reconnect, access that ends soon, published posts.
+- Problems leave by themselves when they are solved.
+- Each connected account is checked with Meta once a day, before a post fails.
+- Details: rea/R5.5_REPORT.md
+
 ## 2026-12-25 - REA R5.6: Image and Caption Together
 - An image and a caption are added on one page, with one button.
 - A chosen image uploads by itself and can no longer be left out unnoticed.

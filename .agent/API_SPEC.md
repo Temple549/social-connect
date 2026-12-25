@@ -62,6 +62,11 @@ final. States, retries and error codes: [PUBLISHING.md](PUBLISHING.md).
 `GET /health` is outside `/api/v1` and has its own format: `{ status, mongodb, redis }`.
 It answers 503 without MongoDB, and 200 with `degraded` without Redis.
 
+## Notifications
+`GET /notifications` is read from the posts and accounts themselves; there is no stored list. `needsYou` holds
+problems for as long as they exist, `published` the posts of the last 30 days. `POST /notifications/seen` takes the
+time of the newest line that was *shown*, so what arrives meanwhile stays new. It never goes back.
+
 ## Workspace
 `GET` and `PATCH /workspace` read and set `timeZone`, an official name such as `Africa/Lagos`; fixed
 offsets are refused. It is `null` until chosen. The API itself always uses UTC. Clients show and read

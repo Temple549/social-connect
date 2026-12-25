@@ -220,3 +220,11 @@ it after 30 days, or 7 unused. The app and the API must therefore share a main d
 Replacing it at every renewal can reveal a stolen one, but signs honest people out when two tabs renew
 together or an answer is lost. Scripts cannot read the cookie, so the gain is small. A new password ends
 older logins because each one carries a fingerprint of the password it was made with.
+
+### Notifications have no list of their own (2026-12-25, R5.5)
+They are read from posts and accounts, so they cannot miss an event, repeat it, or outlive a problem that was
+solved. The publishing code only records when a result was reached (`settledAt`), in the write that records the
+result. Emails would be made from the same lines.
+
+### Connected accounts are checked daily (2026-12-25, R5.5, owner approved)
+Meta does not tell apps when access ends. The check only reads. No answer from Meta changes nothing.

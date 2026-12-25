@@ -113,6 +113,12 @@ jobs. The job ID comes from the operation and the attempt number, so a repeat is
 retry is not. Posts more than **1 hour** late become `failed` with `SCHEDULE_MISSED`; they are never
 published without asking. Requests wait at most about 2 seconds for Redis.
 
+## Notifications
+
+`settledAt` is saved in the same write as `published`, `failed` or `needs_review`, and removed when a post is
+scheduled again. The bell depends on it: a new way to end a post must set it too. `publishedAt` cannot be used,
+because a post confirmed late is dated before the moment the app knew.
+
 ## Errors
 
 | Meta's answer | Meaning | Action |

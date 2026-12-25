@@ -4,11 +4,16 @@ Updated: 2026-12-25
 
 ## Current phase
 REA milestone R5: R5.1 (checks and preview), R5.2 (fit an image for Instagram), R5.3 (content
-calendar) and R5.4 (staying signed in) are complete, on `feat/r5.4-sessions`. **Waiting for the owner to
-choose and approve the next item.** See rea/R5.1_REPORT.md to rea/R5.4_REPORT.md. R0 to R4 are complete.
+calendar), R5.4 (staying signed in), R5.5 (notifications) and R5.6 (image and caption together) are
+complete, on `feat/r5.5-notifications`. **Waiting for the owner to choose and approve the next item.**
+See rea/R5.1_REPORT.md to rea/R5.5_REPORT.md and rea/R5.6_SPEC.md. R0 to R4 are complete.
+
+Set aside, unfinished: pictures whose name does not match their format, on `wip/picture-formats`.
+Emails need a domain verified at Resend by the owner; until then they reach only the Resend account's own address.
+The owner's own app runs with the Atlas database `test` and a connected Facebook Page.
 
 Checked with real accounts, 2026-12-23 to 25: connecting a Facebook Page and an Instagram account;
-publishing one Facebook text post and one image to both platforms; Cloudinary upload and deletion;
+publishing text posts and images to Facebook, one image to Instagram; Cloudinary upload and deletion;
 reading Facebook comments, and insights from both.
 Never tried live: scheduled times, replies, Instagram comments, ads, Resend, Atlas.
 
