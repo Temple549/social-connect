@@ -228,3 +228,8 @@ result. Emails would be made from the same lines.
 
 ### Connected accounts are checked daily (2026-12-25, R5.5, owner approved)
 Meta does not tell apps when access ends. The check only reads. No answer from Meta changes nothing.
+
+### Pictures are judged by their content (2026-12-25, R5.6, owner approved)
+Formats that cannot be published, and photos over 10 MB, become a JPEG in the browser, and the user sees the
+result first. PNG and GIF stay as they are: PNG is still not converted for Instagram without asking. The server
+keeps refusing files whose content does not match their type.

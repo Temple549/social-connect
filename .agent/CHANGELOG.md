@@ -9,6 +9,7 @@
 ## 2026-12-25 - REA R5.6: Image and Caption Together
 - An image and a caption are added on one page, with one button.
 - A chosen image uploads by itself and can no longer be left out unnoticed.
+- Pictures from websites work even if their name does not match their format; WebP, AVIF, BMP and photos over 10 MB become a JPEG.
 - Details: rea/R5.6_SPEC.md
 
 ## 2026-12-25 - REA R5.4: Staying Signed In

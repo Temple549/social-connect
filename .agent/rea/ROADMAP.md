@@ -112,7 +112,7 @@ Each needs an approved spec first; the calendar also needs the reference-product
 5. A dashboard home showing real activity
 6. Fit an image for Instagram (added by the owner, 2026-12-24): **done**, see [R5.2_REPORT.md](R5.2_REPORT.md)
 7. Staying signed in (carried over from R1): **done**, see [R5.4_REPORT.md](R5.4_REPORT.md)
-8. Image and caption on one page (added by the owner, 2026-12-25): **done**, see [R5.6_SPEC.md](R5.6_SPEC.md). Pictures whose name does not match their format are still refused; the fix is unfinished on `wip/picture-formats`
+8. Image and caption on one page (added by the owner, 2026-12-25): **done**, with any picture the browser can open, see [R5.6_SPEC.md](R5.6_SPEC.md)
 
 Out of scope: other networks, team roles, direct messages, AI content, billing, ad creation. Facebook video stays deferred under the existing decision.
 
