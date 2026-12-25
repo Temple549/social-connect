@@ -1,93 +1,132 @@
 'use client';
 
-import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMutation } from '@tanstack/react-query';
-import { createContent } from '@/lib/api/content';
+import { useState } from 'react';
+import { ChosenImage, ImagePicker, UploadProgress } from '@/components/features/ImagePicker';
 import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
+import { createContent, updateContent } from '@/lib/api/content';
+import { addImage } from '@/lib/api/media';
 
 // Content pages require authentication and cannot be statically generated
 export const dynamic = 'force-dynamic';
 
 export default function NewContentPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [caption, setCaption] = useState('');
-  const [serverError, setServerError] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [percent, setPercent] = useState<number | null>(null);
+  /** The post as the server has it. Set when its text was saved but its image was not. */
+  const [saved, setSaved] = useState<{ id: string; caption: string } | null>(null);
 
-  const createMutation = useMutation({
-    mutationFn: createContent,
-    onSuccess: (data) => {
-      router.push(`/dashboard/content/${data.id}`);
+  const save = useMutation({
+    mutationFn: async () => {
+      const text = caption.trim();
+      const again = saved !== null;
+      let id = saved?.id;
+      if (!id) {
+        ({ id } = await createContent({ caption: text || undefined }));
+      } else if (saved!.caption !== text) {
+        await updateContent(id, { caption: text });
+      }
+      // From here on, trying again must not create a second post
+      setSaved({ id, caption: text });
+      if (file) {
+        setPercent(0);
+        await addImage(id, file, { again, onProgress: setPercent });
+      }
+      return id;
     },
-    onError: (error: Error) => {
-      setServerError(error.message);
+    onSuccess: (id) => {
+      queryClient.invalidateQueries({ queryKey: ['content'] });
+      queryClient.invalidateQueries({ queryKey: ['media', id] });
+      router.push(`/dashboard/content/${id}`);
     },
+    onSettled: () => setPercent(null),
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setServerError(null);
-    createMutation.mutate({ caption: caption.trim() || undefined });
-  };
-
-  const handleCancel = () => {
-    router.back();
-  };
+  const isEmpty = !caption.trim() && !file;
+  // Also while the next page is loading, so that nothing is sent twice
+  const isBusy = save.isPending || save.isSuccess;
 
   return (
     <div className="max-w-3xl">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Create Content</h1>
         <p className="mt-1 text-sm text-gray-600">
-          Start by writing a caption. You can add media and schedule publishing later.
+          Add an image and write a caption. On the next page you check the post, then publish or schedule it.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {serverError && (
-          <ErrorMessage
-            message={serverError}
-            onRetry={() => setServerError(null)}
-          />
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!isEmpty && !isBusy) save.mutate();
+        }}
+        className="space-y-6"
+      >
+        <fieldset disabled={isBusy} className="min-w-0 space-y-6">
+          <div>
+            <p className="mb-2 block text-sm font-medium text-gray-700">Image</p>
+            {file ? (
+              <ChosenImage file={file}>
+                <Button type="button" variant="secondary" size="sm" onClick={() => setFile(null)}>
+                  Remove image
+                </Button>
+              </ChosenImage>
+            ) : (
+              <ImagePicker onChoose={setFile} />
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="caption" className="mb-2 block text-sm font-medium text-gray-700">
+              Caption
+            </label>
+            <textarea
+              id="caption"
+              value={caption}
+              onChange={(event) => setCaption(event.target.value)}
+              rows={6}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="Write your caption here..."
+            />
+          </div>
+        </fieldset>
+
+        {percent !== null && <UploadProgress percent={percent} />}
+        {save.error && (
+          <div role="alert">
+            <ErrorMessage
+              title={saved ? 'Your text is saved, but the image was not uploaded' : 'The post was not saved'}
+              message={save.error.message}
+              action={
+                saved ? (
+                  <Link
+                    href={`/dashboard/content/${saved.id}`}
+                    className="text-sm font-medium text-red-800 underline hover:text-red-900"
+                  >
+                    Continue without the image
+                  </Link>
+                ) : undefined
+              }
+            />
+          </div>
         )}
 
         <div>
-          <label
-            htmlFor="caption"
-            className="block text-sm font-medium text-gray-700 mb-2"
-          >
-            Caption
-          </label>
-          <textarea
-            id="caption"
-            value={caption}
-            onChange={(e) => setCaption(e.target.value)}
-            rows={6}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            placeholder="Write your caption here..."
-          />
-          <p className="mt-1 text-sm text-gray-500">
-            Optional: You can create a draft without a caption
-          </p>
-        </div>
-
-        <div className="flex gap-3">
-          <Button
-            type="submit"
-            isLoading={createMutation.isPending}
-            disabled={createMutation.isPending}
-          >
-            Create Draft
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={handleCancel}
-            disabled={createMutation.isPending}
-          >
-            Cancel
-          </Button>
+          <div className="flex gap-3">
+            <Button type="submit" isLoading={isBusy} disabled={isBusy || isEmpty}>
+              {save.error ? 'Try again' : 'Save and continue'}
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => router.back()} disabled={isBusy}>
+              Cancel
+            </Button>
+          </div>
+          {isEmpty && <p className="mt-2 text-sm text-gray-600">Add an image or write a caption to continue.</p>}
         </div>
       </form>
     </div>

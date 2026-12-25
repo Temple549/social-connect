@@ -65,6 +65,22 @@ export async function uploadMedia(
   return readResponse(endpoints.uploadMedia, status, text, true).data;
 }
 
+/** Names a running upload, so that a post is not published before its image has arrived. */
+export const uploadKey = (contentId: string) => ['upload', contentId];
+
+/**
+ * Give a post its image. With `again`, look first whether it already has one: when an answer is
+ * lost on the way, the image may have arrived, and a second one could not be published.
+ */
+export async function addImage(
+  contentId: string,
+  file: File,
+  { again, onProgress }: { again: boolean; onProgress?: (percent: number) => void }
+): Promise<void> {
+  if (again && (await listMedia(contentId)).length > 0) return;
+  await uploadMedia(contentId, file, onProgress);
+}
+
 export async function listMedia(contentId: string): Promise<Media[]> {
   const token = getToken();
   if (!token) throw new Error('Not authenticated');

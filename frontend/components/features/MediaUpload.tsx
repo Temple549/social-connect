@@ -1,192 +1,58 @@
 'use client';
 
-import Image from 'next/image';
-import { useState, useRef } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { UPLOAD_TYPES, uploadMedia, validateMediaFile } from '@/lib/api/media';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
+import { addImage, listMedia, uploadKey } from '@/lib/api/media';
+import { ChosenImage, ImagePicker, UploadProgress } from './ImagePicker';
 
-interface MediaUploadProps {
-  contentId: string;
-  onSuccess?: () => void;
-}
-
-export function MediaUpload({ contentId, onSuccess }: MediaUploadProps) {
+/** Adds the image of an existing post. It uploads as soon as it is chosen, so it cannot be forgotten. */
+export function MediaUpload({ contentId }: { contentId: string }) {
   const queryClient = useQueryClient();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [validationError, setValidationError] = useState<string | null>(null);
-  const [serverError, setServerError] = useState<string | null>(null);
+  const [percent, setPercent] = useState(0);
+  const media = useQuery({ queryKey: ['media', contentId], queryFn: () => listMedia(contentId) });
 
-  const uploadMutation = useMutation({
-    mutationFn: (file: File) =>
-      uploadMedia(contentId, file, (progress) => {
-        setUploadProgress(progress);
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['media', contentId] });
-      setSelectedFile(null);
-      setPreview(null);
-      setUploadProgress(0);
-      setServerError(null);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-      onSuccess?.();
+  const upload = useMutation({
+    mutationKey: uploadKey(contentId),
+    mutationFn: ({ file, again }: { file: File; again: boolean }) => {
+      setPercent(0);
+      return addImage(contentId, file, { again, onProgress: setPercent });
     },
-    onError: (error: Error) => {
-      setServerError(error.message);
-      setUploadProgress(0);
-    },
+    // Waiting for it means that the picture is in its place when the progress goes
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['media', contentId] }),
+        queryClient.invalidateQueries({ queryKey: ['content', contentId] }),
+      ]),
   });
+  const file = upload.variables?.file;
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    // Validate file
-    const error = validateMediaFile(file);
-    if (error) {
-      setValidationError(error.message);
-      setSelectedFile(null);
-      setPreview(null);
-      return;
-    }
-
-    setValidationError(null);
-    setServerError(null);
-    setSelectedFile(file);
-
-    // Generate preview
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      setPreview(event.target?.result as string);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleUpload = () => {
-    if (!selectedFile) return;
-    setServerError(null);
-    uploadMutation.mutate(selectedFile);
-  };
-
-  const handleCancel = () => {
-    setSelectedFile(null);
-    setPreview(null);
-    setValidationError(null);
-    setServerError(null);
-    setUploadProgress(0);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-  };
-
-  return (
-    <div className="space-y-4">
-      {/* File Input */}
-      <div>
-        <label htmlFor="media-file" className="block text-sm font-medium text-gray-700 mb-2">
-          Upload an image
-        </label>
-        <input
-          id="media-file"
-          ref={fileInputRef}
-          type="file"
-          accept={UPLOAD_TYPES.join(',')}
-          onChange={handleFileSelect}
-          disabled={uploadMutation.isPending}
-          className="block w-full text-sm text-gray-500
-            file:mr-4 file:py-2 file:px-4
-            file:rounded-lg file:border-0
-            file:text-sm file:font-medium
-            file:bg-blue-50 file:text-blue-700
-            hover:file:bg-blue-100
-            disabled:opacity-50 disabled:cursor-not-allowed"
-        />
-        <p className="mt-1 text-xs text-gray-500">
-          JPEG works on both platforms. PNG and GIF work on Facebook only. One image per post, at most 10 MB, or 8 MB for
-          Instagram.
-        </p>
+  if (upload.isPending && file) {
+    return (
+      <div className="space-y-3">
+        <ChosenImage file={file} />
+        <UploadProgress percent={percent} />
       </div>
-
-      {/* Validation Error */}
-      {validationError && (
-        <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded p-3">
-          {validationError}
-        </div>
-      )}
-
-      {/* Server Error */}
-      {serverError && (
+    );
+  }
+  if (upload.error && file) {
+    return (
+      <div role="alert">
         <ErrorMessage
-          message={serverError}
-          onRetry={() => setServerError(null)}
+          title="The image was not uploaded"
+          message={upload.error.message}
+          onRetry={() => upload.mutate({ file, again: true })}
+          action={
+            <Button type="button" variant="secondary" size="sm" className="ml-3" onClick={() => upload.reset()}>
+              Choose another
+            </Button>
+          }
         />
-      )}
-
-      {/* Preview */}
-      {preview && selectedFile && (
-        <div className="space-y-3">
-          <div className="border rounded-lg p-4 bg-gray-50">
-            <div className="flex items-start gap-4">
-              <Image
-                src={preview}
-                alt="Preview"
-                width={128}
-                height={128}
-                unoptimized
-                className="w-32 h-32 object-cover rounded"
-              />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-900 truncate">
-                  {selectedFile.name}
-                </p>
-                <p className="text-xs text-gray-500">
-                  {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Upload Progress */}
-          {uploadMutation.isPending && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-600">Uploading...</span>
-                <span className="font-medium text-gray-900">{uploadProgress}%</span>
-              </div>
-              <div className="w-full bg-gray-200 rounded-full h-2">
-                <div
-                  className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                  style={{ width: `${uploadProgress}%` }}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Actions */}
-          <div className="flex gap-3">
-            <Button
-              onClick={handleUpload}
-              disabled={uploadMutation.isPending}
-              isLoading={uploadMutation.isPending}
-            >
-              Upload
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={handleCancel}
-              disabled={uploadMutation.isPending}
-            >
-              Cancel
-            </Button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+      </div>
+    );
+  }
+  // A post has one image. The button returns when it is removed
+  if (!media.data || media.data.length > 0) return null;
+  return <ImagePicker onChoose={(chosen) => upload.mutate({ file: chosen, again: false })} />;
 }
