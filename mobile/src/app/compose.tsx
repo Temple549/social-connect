@@ -11,13 +11,14 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { FitButton } from '@/components/instagram-copy';
 import { PostReadiness } from '@/components/post-readiness';
 import { QueryView } from '@/components/screen';
 import { Button, Icon, IconButton, Notice, Txt } from '@/components/ui';
 import * as api from '@/lib/api';
 import { confirm } from '@/lib/confirm';
-import { checkPost, MAX_CAPTION_LENGTH, type CheckedPost, type Media } from '@/lib/contracts';
-import { cropPhoto, pickPhoto, type Photo } from '@/lib/photo';
+import { MAX_CAPTION_LENGTH, type CheckedPost, type Media } from '@/lib/contracts';
+import { pickPhoto, type Photo } from '@/lib/photo';
 import { contentDetail, invalidateContent, mediaFor } from '@/lib/queries';
 import { radius, space, useTheme } from '@/lib/theme';
 
@@ -54,7 +55,6 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
   const [startMedia] = useState(initial.media);
   const [caption, setCaption] = useState(startCaption);
   const [photo, setPhoto] = useState<Photo | null>(null);
-  const [uncropped, setUncropped] = useState<Photo | null>(null);
   const [removedPhoto, setRemovedPhoto] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [saved, setSaved] = useState(false);
@@ -72,9 +72,6 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
     : removedPhoto
       ? []
       : startMedia;
-  const isWrongShape = checkPost('instagram', { caption, media }).some(
-    ({ code }) => code === 'SHAPE_NOT_SUPPORTED',
-  );
 
   const save = useMutation({
     mutationFn: async () => {
@@ -110,20 +107,11 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
   const pick = useMutation({
     mutationFn: pickPhoto,
     onSuccess: (picked) => {
-      if (!picked) return;
-      setPhoto(picked);
-      setUncropped(null);
+      if (picked) setPhoto(picked);
     },
   });
 
-  const crop = useMutation({
-    mutationFn: (original: Photo) => cropPhoto(original),
-    onSuccess: (cropped, original) => {
-      setPhoto(cropped);
-      setUncropped(original);
-    },
-  });
-  const isBusy = pick.isPending || crop.isPending || save.isPending;
+  const isBusy = pick.isPending || save.isPending;
 
   const allowLeaving = usePreventRemove(dirty || save.isPending, ({ repeat }) => {
     if (save.isPending) return;
@@ -142,7 +130,12 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
       },
     });
 
-  const error = save.error ?? pick.error ?? crop.error;
+  const openPost = (contentId: string) => {
+    router.dismissTo('/');
+    router.push(`/post/${contentId}`);
+  };
+
+  const error = save.error ?? pick.error;
 
   return (
     <KeyboardAvoidingView
@@ -178,7 +171,6 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
                 label="Remove photo"
                 onPress={() => {
                   setPhoto(null);
-                  setUncropped(null);
                   setRemovedPhoto(startMedia.length > 0 || server.current.media.length > 0);
                 }}
               />
@@ -190,31 +182,6 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
             <Txt color={t.muted}>Add a photo</Txt>
           </View>
         )}
-
-        {isWrongShape ? (
-          <Button
-            title="Crop to fit Instagram"
-            icon="crop-outline"
-            loading={crop.isPending}
-            disabled={isBusy}
-            onPress={() => {
-              const { width, height } = media[0];
-              if (preview && width && height) crop.mutate({ uri: preview, width, height });
-            }}
-          />
-        ) : null}
-        {uncropped ? (
-          <Button
-            title="Undo crop"
-            variant="plain"
-            disabled={isBusy}
-            onPress={() => {
-              // A photo that was already saved is still on the server, so nothing needs uploading.
-              setPhoto(uncropped.uri === savedPhoto?.url ? null : uncropped);
-              setUncropped(null);
-            }}
-          />
-        ) : null}
 
         <View style={{ flexDirection: 'row', gap: space.md }}>
           <Button
@@ -250,7 +217,21 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
             { color: t.text, backgroundColor: t.surface, borderColor: t.border },
           ]}
         />
-        {isEmpty ? null : <PostReadiness contentId={initial.id} post={{ caption, media }} />}
+        {isEmpty ? null : (
+          <PostReadiness contentId={initial.id} post={{ caption, media }}>
+            {/* The copy belongs to a saved photo, so the post is saved first. */}
+            <FitButton
+              post={{ caption, media }}
+              disabled={isBusy}
+              onPress={() =>
+                saveThen((contentId) => {
+                  openPost(contentId);
+                  router.push(`/fit/${contentId}`);
+                })
+              }
+            />
+          </PostReadiness>
+        )}
       </ScrollView>
 
       <View style={{ padding: space.lg, gap: space.sm }}>
@@ -261,12 +242,11 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
         ) : null}
         <Button
           title="Next"
-          disabled={isEmpty || pick.isPending || crop.isPending}
+          disabled={isEmpty || pick.isPending}
           loading={save.isPending}
           onPress={() =>
             saveThen((contentId) => {
-              router.dismissTo('/');
-              router.push(`/post/${contentId}`);
+              openPost(contentId);
               router.push(`/publish/${contentId}`);
             })
           }

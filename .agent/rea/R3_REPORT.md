@@ -26,7 +26,7 @@ The owner approved the text, the Page and the action. Code: `a9aa98f`, in a temp
 
 A lock in the temporary copy allowed only that text, to that Page, once. It also refused a second post, "testing if it is working", which had been created in the same copy. That post never reached Meta and was cancelled. The temporary copy and its tokens were removed. **The test post stays on the Page until the owner deletes it.**
 
-Not tried live: Instagram, images, a scheduled time, and Meta's own errors.
+Not tried live: a scheduled time, and Meta's own errors. Instagram and images were tried on 2026-12-25: see [R5.2_REPORT.md](R5.2_REPORT.md).
 
 ## Where the work came from
 

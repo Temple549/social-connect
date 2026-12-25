@@ -23,6 +23,10 @@ A post that does not fit a chosen platform is refused with 400 and
 `data.issues: [{ platform, code, severity, message }]`; nothing is scheduled. `stop` must be
 fixed, `warning` need not be. The rules are `checkPost` in the contract.
 
+`PUT /content/:contentId/media/:mediaId/instagram` adds or replaces a JPEG copy of an image, made
+in the browser; `DELETE` removes it. Instagram is sent the copy, Facebook the original. The
+server measures the file itself and answers 400 if it does not fit.
+
 Captions and media can be changed only while a post is a draft or failed; otherwise 409.
 
 The same endpoint moves a scheduled post and retries a failed one. It answers 409 for a

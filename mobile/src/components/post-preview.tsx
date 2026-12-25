@@ -16,7 +16,8 @@ export function PostPreview({
   media: Media[];
 }) {
   const t = useTheme();
-  const image = media.length === 1 && media[0].type === 'image' ? media[0] : undefined;
+  const original = media.length === 1 && media[0].type === 'image' ? media[0] : undefined;
+  const image = (account.platform === 'instagram' && original?.instagram) || original;
   const text = caption ? <Txt style={{ padding: space.md }}>{caption}</Txt> : null;
   return (
     <Card style={{ padding: 0, overflow: 'hidden' }}>

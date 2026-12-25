@@ -17,19 +17,3 @@ export function actionsFor(status: ContentStatus) {
     canDelete: isEditable || status === 'scheduled',
   };
 }
-
-/** The shapes Instagram accepts; the contract's `checkPost` decides, this only makes them. */
-const TALLEST = 4 / 5;
-const WIDEST = 1.91;
-
-/** The largest centred part of an image that Instagram accepts. */
-export function cropForInstagram(size: { width: number; height: number }) {
-  const width = Math.min(size.width, Math.floor(size.height * WIDEST));
-  const height = Math.min(size.height, Math.floor(size.width / TALLEST));
-  return {
-    originX: Math.floor((size.width - width) / 2),
-    originY: Math.floor((size.height - height) / 2),
-    width,
-    height,
-  };
-}

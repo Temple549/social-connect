@@ -59,6 +59,7 @@ function Navigator() {
             sheetCornerRadius: 24,
           }}
         />
+        <Stack.Screen name="fit/[id]" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="profile" options={{ title: 'Profile' }} />
         <Stack.Screen name="auth/callback" options={{ title: 'Choose accounts' }} />
       </Stack.Protected>

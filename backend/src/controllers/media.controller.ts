@@ -4,7 +4,14 @@ import { log } from '../config/logger';
 import { endpoints } from '../contracts';
 import { ValidationError } from '../errors';
 import { deleteMediaAsset, uploadMediaBuffer } from '../services/cloudinary.service';
-import { createMedia, deleteMedia, getMediaByContent } from '../services/media.service';
+import {
+  createMedia,
+  deleteMedia,
+  getMediaByContent,
+  MediaReference,
+  removeInstagramCopy,
+  saveInstagramCopy,
+} from '../services/media.service';
 import { imageDimensions } from '../utils/image-dimensions';
 import { matchesDeclaredMediaType } from '../utils/media-validation';
 import { respond } from '../utils/respond';
@@ -93,6 +100,44 @@ export async function createMediaController(
     }
 
     respond(res, endpoints.uploadMedia, { data: toMedia(media) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+const referenceOf = (req: Request): MediaReference => ({
+  contentId: new Types.ObjectId(req.params.contentId as string),
+  mediaId: new Types.ObjectId(req.params.mediaId as string),
+  workspaceId: new Types.ObjectId(req.workspaceId),
+});
+
+export async function saveInstagramCopyController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.file) {
+      throw new ValidationError('A media file is required.');
+    }
+    const media = await saveInstagramCopy(referenceOf(req), {
+      buffer: req.file.buffer,
+      fileName: req.file.originalname,
+    });
+    respond(res, endpoints.saveInstagramCopy, { data: toMedia(media) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function removeInstagramCopyController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const media = await removeInstagramCopy(referenceOf(req));
+    respond(res, endpoints.removeInstagramCopy, { data: toMedia(media) });
   } catch (error) {
     next(error);
   }

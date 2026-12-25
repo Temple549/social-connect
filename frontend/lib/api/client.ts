@@ -35,6 +35,8 @@ export interface RequestOptions<E extends EndpointContract> {
   params?: Input<E['params']>;
   query?: Input<E['query']>;
   body?: Input<E['body']>;
+  /** For endpoints that take a file, instead of `body`. */
+  form?: FormData;
 }
 
 export function buildUrl(
@@ -108,7 +110,7 @@ export async function request<E extends EndpointContract>(
   const response = await fetch(buildUrl(endpoint, options), {
     method: endpoint.method,
     headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body: options.form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
   });
   return readResponse(endpoint, response.status, await response.text(), Boolean(options.token));
 }

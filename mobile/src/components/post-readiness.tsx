@@ -1,3 +1,4 @@
+import type { PropsWithChildren } from 'react';
 import { View } from 'react-native';
 import { checkPost, isPublishable, platformSchema, type CheckedPost } from '@/lib/contracts';
 import { platformName } from '@/lib/format';
@@ -6,8 +7,12 @@ import { usePublishedPlatforms } from '@/lib/use-published-platforms';
 import { PostIssues } from './post-issues';
 import { Card, Icon, SectionHeader, Txt } from './ui';
 
-/** Whether a post fits each platform it is not on yet, and what to change if not. */
-export function PostReadiness({ contentId, post }: { contentId?: string; post: CheckedPost }) {
+/** Whether a post fits each platform it is not on yet. `children` go with Instagram's reasons. */
+export function PostReadiness({
+  contentId,
+  post,
+  children,
+}: PropsWithChildren<{ contentId?: string; post: CheckedPost }>) {
   const t = useTheme();
   const { platforms: published } = usePublishedPlatforms(contentId);
   const platforms = platformSchema.options.filter((platform) => !published.includes(platform));
@@ -25,6 +30,7 @@ export function PostReadiness({ contentId, post }: { contentId?: string; post: C
                 {`${platformName[platform]}: ${ready ? 'ready' : 'not ready'}`}
               </Txt>
               <PostIssues issues={issues} />
+              {platform === 'instagram' ? children : null}
             </View>
             <Icon
               name={ready ? 'checkmark-circle' : 'alert-circle-outline'}

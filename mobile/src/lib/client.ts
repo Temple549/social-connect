@@ -200,7 +200,7 @@ export async function upload<E extends EndpointContract>(
   endpoint: E,
   params: Input<E['params']>,
   createForm: () => Promise<FormData>,
-  onProgress: (fraction: number) => void
+  onProgress: (fraction: number) => void = () => {}
 ): Promise<z.output<E['response']>> {
   const response = await withSession(async (accessToken) => {
     const form = await createForm();

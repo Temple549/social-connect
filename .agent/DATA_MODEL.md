@@ -65,6 +65,7 @@ Fields:
 - mimeType
 - size
 - width, height: in pixels, as people see the image; absent if unknown or uploaded before R5.1
+- instagram: a JPEG copy that fits Instagram (url, publicId, width, height, size), if the user made one
 
 Indexes:
 - workspace

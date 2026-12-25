@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { InstagramCopy } from '@/components/instagram-copy';
 import { MetricGrid } from '@/components/metric-grid';
 import { PlatformChips } from '@/components/platform-chips';
 import { StatusBadge } from '@/components/post-card';
@@ -84,7 +85,9 @@ function Details({ post }: { post: Content }) {
 
       {post.status === 'draft' ? null : <Outcomes contentId={post.id} />}
       {actionsFor(post.status).canEdit && media.data ? (
-        <PostReadiness contentId={post.id} post={{ caption: post.caption, media: media.data }} />
+        <PostReadiness contentId={post.id} post={{ caption: post.caption, media: media.data }}>
+          <InstagramCopy post={post} media={media.data} />
+        </PostReadiness>
       ) : null}
       <Actions post={post} />
 

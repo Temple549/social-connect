@@ -107,7 +107,7 @@ export async function publishInstagramContent(
       method: 'POST',
       path: `${accountPath}/media`,
       accessToken,
-      fields: { image_url: media[0].url, caption: text },
+      fields: { image_url: media[0].instagram?.url ?? media[0].url, caption: text },
     });
     if (typeof container.id !== 'string' || !container.id) {
       throw new PublishError('retry', 'META_UNAVAILABLE', 'Instagram returned an unreadable response.');

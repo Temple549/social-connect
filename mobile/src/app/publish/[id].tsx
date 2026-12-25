@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { DateTimeField } from '@/components/date-time-field';
+import { InstagramCopy } from '@/components/instagram-copy';
 import { PostIssues } from '@/components/post-issues';
 import { PostPreview } from '@/components/post-preview';
 import { QueryView } from '@/components/screen';
@@ -215,6 +216,9 @@ function PublishForm({
               {selected ? (
                 <>
                   <PostIssues issues={issuesFor(account.platform)} />
+                  {account.platform === 'instagram' && actionsFor(post.status).canEdit ? (
+                    <InstagramCopy post={post} media={media} />
+                  ) : null}
                   <PostPreview account={account} caption={post.caption} media={media} />
                 </>
               ) : null}

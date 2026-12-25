@@ -55,6 +55,21 @@ test('Instagram limits hold exactly at their edge', () => {
   assert.deepEqual(check('facebook', tags('#', 31)), [], 'Meta documents no such limit for Facebook');
 });
 
+test('Instagram is judged by its copy, Facebook by the original', () => {
+  const copy = { size: MB, width: 1440, height: 1800 };
+  const tallPng = image({ mimeType: 'image/png', size: 9 * MB, width: 3000, height: 9000, instagram: copy });
+  assert.deepEqual(check('instagram', { media: [tallPng] }), []);
+  assert.deepEqual(check('facebook', { media: [tallPng] }), ['warning PNG_MAY_LOOK_PIXELATED']);
+  assert.deepEqual(check('instagram', { media: [{ ...tallPng, instagram: { ...copy, height: 4000 } }] }), ['stop SHAPE_NOT_SUPPORTED']);
+  assert.deepEqual(check('instagram', { media: [{ ...tallPng, instagram: null }] }), ['stop FORMAT_NOT_SUPPORTED']);
+  assert.deepEqual(check('instagram', { media: [tallPng, image()] }), ['stop TOO_MANY_FILES']);
+
+  const advice = (file: object) => checkPost('instagram', { caption: null, media: [image(file)] })[0].message;
+  assert.match(advice({ mimeType: 'image/png' }), /Fit for Instagram/);
+  assert.match(advice({ width: 3000, height: 4000 }), /Fit for Instagram/);
+  assert.match(advice({ mimeType: 'image/gif' }), /Upload a JPEG instead/, 'a GIF cannot be fitted here');
+});
+
 test('only clear hashtags and mentions are counted', () => {
   const many = (text: string) => check('instagram', { caption: `${text} `.repeat(40) });
   for (const text of ['#1', '# word', 'a#b', 'me@example.com', '@ home', 'https://x.co/#part', '&#39;']) {

@@ -2,10 +2,14 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { listMedia } from '@/lib/api/media';
-import { checkPost, isPublishable } from '@/lib/contracts';
+import { checkPost, isPublishable, type PostIssue } from '@/lib/contracts';
 import { usePublishedPlatforms } from '@/lib/hooks/usePublishedPlatforms';
 import { PLATFORM_ICONS, PLATFORM_NAMES, PLATFORMS } from '@/lib/platforms';
+import { InstagramCopy } from './InstagramCopy';
 import { PostIssues } from './PostIssues';
+
+/** What a fitted copy solves. Too many hashtags, for example, it does not. */
+const FIXED_BY_FITTING = new Set<PostIssue['code']>(['FORMAT_NOT_SUPPORTED', 'SHAPE_NOT_SUPPORTED', 'FILE_TOO_LARGE']);
 
 interface PostReadinessProps {
   contentId: string;
@@ -34,6 +38,13 @@ export function PostReadiness({ contentId, caption }: PostReadinessProps) {
                   {PLATFORM_NAMES[platform]}: {ready ? 'ready' : 'not ready'}
                 </p>
                 <PostIssues issues={issues} />
+                {platform === 'instagram' && media.length === 1 && (
+                  <InstagramCopy
+                    contentId={contentId}
+                    media={media[0]}
+                    needed={issues.some(({ code }) => FIXED_BY_FITTING.has(code))}
+                  />
+                )}
               </div>
             </li>
           );

@@ -13,8 +13,9 @@ backend and web branches: only finished, working steps are brought over. Setup i
 | R2.2, R3 | All post states, publish now on the server's clock, reschedule, cancel, delete, review of unconfirmed posts, links to posts |
 | R4 | Comment threads, times and paging, Meta's current metrics, missing numbers shown as missing, ad spend in its own currency |
 | R5.1 | "Ready to publish?" for each platform while writing, reasons and a preview before publishing |
+| R5.2 | "Fit for Instagram": shape, position or white borders; Instagram gets the copy, Facebook the original |
 
-Followed up to `feat/r5.1-post-checks` at `18ad895`. The other R5 items and R6 are not finished there.
+Followed up to `feat/r5.2-instagram-fit` at `638d50f`. R5.3 (calendar) is still being built there.
 
 ## What the app adds to the backend
 
@@ -36,13 +37,15 @@ Shared files touched: `app.ts` (mounts the folder), `auth.service.ts` (exports a
 ## Decisions
 
 - One photo per post, converted to JPEG: Facebook accepts at most one image, Instagram exactly one JPEG.
-- An upright phone photo is too tall for Instagram, so the app offers a one-tap centred crop, with undo. It
-  runs on the phone; the server still only checks. Revisit when image fitting (R5.2) is finished there.
+- The fitting maths is a generated copy of the web app's `lib/image/instagram-fit.ts`. Making the file
+  differs: a phone crops the original pixels, but cannot add borders, so "Show the whole photo" (and any
+  PNG) saves a capture of the preview, at most 1,080 pixels wide.
 - An installed app can be older than the server, so an unknown value in a response is tolerated.
 - Push notifications wait for a later version.
 
 ## Open
 
-- Never run on a physical device or simulator, or against the real Meta.
+- Never run on a physical device or simulator, or against the real Meta. Check cropping, borders and the
+  camera there first: the preview used for testing draws copies the way a browser does.
 - App stores require account deletion in the app; the backend does not offer it.
 - The app identifiers and icon are placeholders.

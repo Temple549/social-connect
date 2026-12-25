@@ -21,7 +21,7 @@ import { runPublication } from '../services/publication-orchestrator.service';
 import type { StoredPublication } from '../services/PublicationService';
 import { createContractClient } from './support/contract-client';
 import { FakePublishing } from './support/fake-publishing';
-import { jpeg } from './support/image-files';
+import { jpeg, png } from './support/image-files';
 import { connectTestDatabase } from './support/test-environment';
 
 const HOUR = 3_600_000;
@@ -34,6 +34,8 @@ let owner: Person;
 let stranger: Person;
 let destroyed: string[] = [];
 let destroyFails = false;
+/** Files sent to Cloudinary. */
+let uploads = 0;
 const realUpload = cloudinary.uploader.upload_stream;
 const realDestroy = cloudinary.uploader.destroy;
 
@@ -80,11 +82,10 @@ before(async () => {
   await mongoose.connection.dropDatabase();
   await Promise.all([Content.init(), Media.init(), Publication.init()]);
   await (await getRedisClient()).flushdb();
-  let count = 0;
   cloudinary.uploader.upload_stream = ((_options: unknown, done: Function) => ({
     end: (file: Buffer) => {
-      count += 1;
-      done(undefined, { secure_url: `https://res.cloudinary.com/x/${count}`, public_id: `asset-${count}`, format: 'jpg', bytes: file.length, width: 1, height: 1 });
+      uploads += 1;
+      done(undefined, { secure_url: `https://res.cloudinary.com/x/${uploads}`, public_id: `asset-${uploads}`, format: 'jpg', bytes: file.length, width: 1, height: 1 });
     },
   })) as unknown as typeof realUpload;
   cloudinary.uploader.destroy = (async (publicId: string) => {
@@ -264,4 +265,129 @@ test('the worker checks once more, so an older post fails with the reason and is
   await attach(older);
   await Media.updateMany({ content: older }, { $unset: { width: 1, height: 1 } });
   assert.equal((await schedule(older, ['instagram'], 'now')).status, 200);
+});
+
+// --- The Instagram copy (R5.2) -------------------------------------------------
+
+/** A post with one photo that Instagram refuses, in a workspace of its own so upload limits do not add up. */
+async function tallPhoto(changes: object = {}) {
+  owner = await signUp('fit');
+  const id = await draft('Photo');
+  const mediaId = await attach(id, { width: 3000, height: 4000, url: 'https://res.cloudinary.com/x/original', ...changes });
+  return { id, mediaId, params: { contentId: id, mediaId } };
+}
+function saveCopy(params: { contentId: string; mediaId: string }, file: Buffer = jpeg(1440, 1800), person = owner) {
+  const form = new FormData();
+  form.append('file', new Blob([new Uint8Array(file)], { type: 'image/jpeg' }), 'copy.jpg');
+  return call('saveInstagramCopy', { token: person.token, params, form });
+}
+const removeCopy = (params: { contentId: string; mediaId: string }, person = owner) =>
+  call('removeInstagramCopy', { token: person.token, params });
+const assetOf = (url: string) => `asset-${url.split('/').at(-1)}`;
+async function publish(id: string, platform: Platform) {
+  const publication = (await Publication.findOne({ content: id, platform }).lean<StoredPublication>())!;
+  return runPublication({ publicationId: publication._id, workspaceId: publication.workspace, operationId: publication.operationId! });
+}
+
+test('with a copy a refused photo goes to Instagram, and Facebook gets the original', async () => {
+  const { id, params } = await tallPhoto();
+  assert.deepEqual(codes(await schedule(id, ['facebook', 'instagram'])), ['instagram stop SHAPE_NOT_SUPPORTED']);
+
+  const saved = await saveCopy(params);
+  assert.equal(saved.status, 200);
+  const { url, width, height, size } = saved.body.data.instagram;
+  assert.deepEqual([width, height, size], [1440, 1800, jpeg(1440, 1800).length]);
+  assert.deepEqual([saved.body.data.width, saved.body.data.height], [3000, 4000], 'the original is unchanged');
+  assert.deepEqual((await call('listMedia', { token: owner.token, params: { id } })).body.data[0].instagram, saved.body.data.instagram);
+
+  assert.equal((await schedule(id, ['facebook', 'instagram'], 'now')).status, 200);
+  assert.deepEqual([await publish(id, 'facebook'), await publish(id, 'instagram')], ['published', 'published']);
+  assert.deepEqual(meta.images, { facebook: ['https://res.cloudinary.com/x/original'], instagram: [url] });
+});
+
+test('a copy can be made of a JPEG or PNG only', async () => {
+  const fitted = await tallPhoto({ mimeType: 'image/png', width: 1200, height: 900 });
+  assert.equal((await saveCopy(fitted.params, jpeg(1200, 900))).status, 200);
+  assert.equal((await schedule(fitted.id, ['instagram'])).status, 200);
+  for (const changes of [{ mimeType: 'image/gif' }, { mimeType: 'image/webp' }, { type: 'video', mimeType: 'video/mp4' }]) {
+    const { params, mediaId } = await tallPhoto(changes);
+    assert.equal((await saveCopy(params)).status, 400, JSON.stringify(changes));
+    assert.equal((await Media.findById(mediaId).lean())?.instagram, undefined);
+  }
+});
+
+test('the server judges the copy itself and stores nothing that does not fit', async () => {
+  const { params, mediaId } = await tallPhoto();
+  const files = [jpeg(3000, 4000), jpeg(4000, 3000, 6), png(1080, 1080), Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('<svg/>')];
+  const before = uploads;
+  for (const [index, file] of files.entries()) assert.equal((await saveCopy(params, file)).status, 400, `file ${index}`);
+  assert.equal(uploads, before, 'nothing was sent to Cloudinary');
+  assert.equal((await Media.findById(mediaId).lean())?.instagram, undefined);
+});
+
+test('a replaced or removed copy leaves no file behind', async () => {
+  const { id, params } = await tallPhoto();
+  const first = (await saveCopy(params)).body.data.instagram.url;
+  const second = (await saveCopy(params, jpeg(1080, 1080))).body.data.instagram.url;
+  assert.deepEqual(destroyed, [assetOf(first)]);
+
+  const removed = await removeCopy(params);
+  assert.deepEqual([removed.status, removed.body.data.instagram], [200, null]);
+  assert.deepEqual(destroyed, [assetOf(first), assetOf(second)]);
+  assert.equal((await removeCopy(params)).status, 404);
+  assert.deepEqual(codes(await schedule(id, ['instagram'])), ['instagram stop SHAPE_NOT_SUPPORTED']);
+
+  destroyed = [];
+  const third = (await saveCopy(params)).body.data.instagram.url;
+  assert.equal((await call('deleteMedia', { token: owner.token, params })).status, 200);
+  assert.ok(destroyed.includes(assetOf(third)) && destroyed.length === 2, 'the original and its copy');
+
+  destroyed = [];
+  const other = await tallPhoto();
+  const fourth = (await saveCopy(other.params)).body.data.instagram.url;
+  assert.equal((await call('deleteContent', { token: owner.token, params: { id: other.id } })).status, 200);
+  assert.ok(destroyed.includes(assetOf(fourth)) && destroyed.length === 2);
+
+  destroyFails = true;
+  const last = await tallPhoto();
+  await saveCopy(last.params);
+  assert.equal((await saveCopy(last.params)).status, 200, 'an old file that cannot be deleted is only logged');
+});
+
+test('copies saved at the same moment leave one, and one file', async () => {
+  const { params, mediaId } = await tallPhoto();
+  const results = await Promise.all([1080, 1200, 1300, 1440].map((width) => saveCopy(params, jpeg(width, width))));
+  assert.deepEqual(results.map(({ status }) => status), [200, 200, 200, 200]);
+  const kept = (await Media.findById(mediaId).lean())!.instagram!.publicId;
+  const made = results.map(({ body }) => assetOf(body.data.instagram.url));
+  assert.deepEqual([...destroyed, kept].sort(), made.sort());
+});
+
+test('a scheduled post keeps its copy, also at the very moment of scheduling', async () => {
+  const { id, params } = await tallPhoto();
+  await saveCopy(params);
+  assert.equal((await schedule(id, ['instagram'])).status, 200);
+  assert.equal((await removeCopy(params)).status, 409);
+  assert.equal((await saveCopy(params)).status, 409);
+  assert.equal(destroyed.length, 1, 'only the refused file was cleaned up');
+
+  for (let round = 0; round < 8; round += 1) {
+    const race = await tallPhoto();
+    await saveCopy(race.params);
+    const [removed, scheduled] = await Promise.all([removeCopy(race.params), schedule(race.id, ['instagram'])]);
+    assert.deepEqual([removed.status, scheduled.status], removed.status === 200 ? [200, 400] : [409, 200], `round ${round}`);
+  }
+});
+
+test('a copy belongs to one workspace, post and picture', async () => {
+  const { params } = await tallPhoto();
+  const otherPost = await draft('Other');
+  const before = uploads;
+  assert.equal((await saveCopy(params, undefined, stranger)).status, 404);
+  assert.equal((await saveCopy({ ...params, contentId: otherPost })).status, 404);
+  assert.equal(uploads, before);
+  await saveCopy(params);
+  assert.equal((await removeCopy(params, stranger)).status, 404);
+  assert.equal((await removeCopy({ ...params, contentId: otherPost })).status, 404);
+  assert.equal(destroyed.length, 0);
 });

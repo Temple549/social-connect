@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
 - Date: 2026-12-23
-- Status: **R0 to R4 complete, including R2.2. R5: item 2 complete (2026-12-24). The other R5 items and R6 are NOT approved; each needs owner approval first.**
+- Status: **R0 to R4 complete, including R2.2. R5: items 2 and 6 complete (2026-12-24). The other R5 items and R6 are NOT approved; each needs owner approval first.**
 - Finding IDs refer to [DISCOVERY_REPORT.md](DISCOVERY_REPORT.md).
 
 ## Principles
@@ -73,7 +73,7 @@ Added by the owner on 2026-12-23. It covered C3, C4, C5, H3, H4, M5 and most of 
 
 ## R3 — Reliable publishing (Gates E, F)
 
-**Built in R2.2 and R3.** See [R3_REPORT.md](R3_REPORT.md). Confirmed live with one Facebook post; Instagram is untested live.
+**Built in R2.2 and R3.** See [R3_REPORT.md](R3_REPORT.md). Confirmed live with one Facebook text post, and one image on Facebook and Instagram.
 
 | Task | Fixes |
 |---|---|
@@ -99,7 +99,7 @@ Added by the owner on 2026-12-23. It covered C3, C4, C5, H3, H4, M5 and most of 
 
 **Exit:** each displayed number maps to a documented Meta field.
 
-**Result:** met. Facebook reading confirmed live; replies, Instagram and ads only simulated. See [R4_REPORT.md](R4_REPORT.md).
+**Result:** met. Facebook reading and Instagram insights confirmed live; replies, Instagram comments and ads only simulated. See [R4_REPORT.md](R4_REPORT.md).
 
 ## R5 — Missing V1 features
 
@@ -110,6 +110,7 @@ Each needs an approved spec first; the calendar also needs the reference-product
 3. In-app notifications for published, failed and expiring connections
 4. Workspace and profile settings
 5. A dashboard home showing real activity
+6. Fit an image for Instagram (added by the owner, 2026-12-24): **done**, see [R5.2_REPORT.md](R5.2_REPORT.md)
 
 Out of scope: other networks, team roles, direct messages, AI content, billing, ad creation. Facebook video stays deferred under the existing decision.
 

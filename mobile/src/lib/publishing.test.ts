@@ -1,18 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { actionsFor, cropForInstagram, permissionBlocker } from './publishing.ts';
-
-test('a crop is centred, inside the photo, and a shape Instagram accepts', () => {
-  for (const [width, height] of [[3024, 4032], [1080, 1920], [4000, 1000], [1537, 2049]]) {
-    const crop = cropForInstagram({ width, height });
-    const ratio = crop.width / crop.height;
-    assert.ok(ratio >= 0.8 && ratio <= 1.92, `${width}x${height} became ${ratio}`);
-    assert.ok(crop.originX * 2 + crop.width <= width && crop.originY * 2 + crop.height <= height);
-  }
-  assert.deepEqual(cropForInstagram({ width: 1080, height: 1080 }), {
-    originX: 0, originY: 0, width: 1080, height: 1080,
-  });
-});
+import { actionsFor, permissionBlocker } from './publishing.ts';
 
 test('only a permission known to be missing blocks publishing', () => {
   const capabilities = { publish: true, comments: true, insights: true };

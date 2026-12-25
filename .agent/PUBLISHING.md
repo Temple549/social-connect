@@ -63,6 +63,8 @@ either sent or cancelled, never both.
 it, scheduling enforces it inside its transaction, and the worker applies it once more before sending. Only certain
 problems stop a post; doubtful ones are warnings.
 
+**Instagram copy.** If an image has one, Instagram is checked against it and is sent it. Facebook always gets the original.
+
 **Locks.** Only drafts and failed posts can be changed. From scheduling on, caption and media are locked, so what was
 checked is what is sent. Changing media writes to the post in the same transaction, so it cannot slip in while the post
 is being scheduled.

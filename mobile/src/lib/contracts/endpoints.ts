@@ -10,7 +10,7 @@ import * as jobs from './jobs';
 import * as publishing from './publishing';
 
 export interface EndpointContract {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** Path below /api/v1, with :parameters. */
   path: string;
   tag: string;
@@ -34,6 +34,8 @@ const jobParams = z.object({ jobId: z.string() });
 const message = dataOf(messageSchema);
 
 /** Every API endpoint. Routes, clients, tests and API docs are all derived from or checked against this. */
+const mediaParams = z.object({ contentId: idSchema, mediaId: idSchema });
+
 export const endpoints = {
   // Authentication
   register: { method: 'POST', path: '/auth/register', tag: 'Authentication', summary: 'Create a user and their workspace', access: 'public', status: 201, body: auth.registerSchema, response: dataOf(auth.authResultSchema) },
@@ -69,7 +71,9 @@ export const endpoints = {
   resolvePublication: { method: 'POST', path: '/publications/:id/resolve', tag: 'Publishing', summary: 'Say whether a post that needs review was published', access: 'workspace', status: 200, params: z.object({ id: idSchema }), body: publishing.resolvePublicationSchema, response: dataOf(publishing.publicationSchema) },
   uploadMedia: { method: 'POST', path: '/content/:id/media', tag: 'Publishing', summary: 'Upload an image or video, at most 10 MB', access: 'workspace', status: 201, params: contentParams, upload: true, response: dataOf(publishing.mediaSchema) },
   listMedia: { method: 'GET', path: '/content/:id/media', tag: 'Publishing', summary: 'List media attached to content', access: 'workspace', status: 200, params: contentParams, response: dataOf(z.array(publishing.mediaSchema)) },
-  deleteMedia: { method: 'DELETE', path: '/content/:contentId/media/:mediaId', tag: 'Publishing', summary: 'Delete media', access: 'workspace', status: 200, params: z.object({ contentId: idSchema, mediaId: idSchema }), response: message },
+  deleteMedia: { method: 'DELETE', path: '/content/:contentId/media/:mediaId', tag: 'Publishing', summary: 'Delete media', access: 'workspace', status: 200, params: mediaParams, response: message },
+  saveInstagramCopy: { method: 'PUT', path: '/content/:contentId/media/:mediaId/instagram', tag: 'Publishing', summary: 'Add or replace the JPEG copy of an image that fits Instagram', access: 'workspace', status: 200, params: mediaParams, upload: true, response: dataOf(publishing.mediaSchema) },
+  removeInstagramCopy: { method: 'DELETE', path: '/content/:contentId/media/:mediaId/instagram', tag: 'Publishing', summary: 'Remove the Instagram copy, so the original is used again', access: 'workspace', status: 200, params: mediaParams, response: dataOf(publishing.mediaSchema) },
 
   // Comments
   listComments: { method: 'GET', path: '/content/:id/comments', tag: 'Comments', summary: 'Fetch the latest comments from the platform', access: 'workspace', status: 200, params: contentParams, query: comments.listCommentsQuerySchema, response: pageOf(comments.commentSchema) },

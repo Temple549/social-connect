@@ -76,6 +76,14 @@ export function toMedia(media: MediaResult): Media {
     ...media,
     width: media.width ?? null,
     height: media.height ?? null,
+    instagram: media.instagram
+      ? {
+          url: media.instagram.url,
+          width: media.instagram.width,
+          height: media.instagram.height,
+          size: media.instagram.size,
+        }
+      : null,
     id: media.id.toString(),
     workspace: media.workspace.toString(),
     content: media.content.toString(),

@@ -193,3 +193,9 @@ for Instagram; the user is asked for a JPEG. Converting was offered and not chos
 
 ### Scheduled posts are locked (2026-12-24, R5.1, owner approved)
 Text and media can change only after the schedule is cancelled, so what was checked is what is sent.
+
+### Images are fitted in the browser, as a copy (2026-12-24, R5.2, owner approved)
+The user crops, or adds white borders, and sees exactly what is sent. The original is kept and used
+for Facebook. Cloudinary transformations were not used because they are untested here and could
+differ from the preview. The copy is a JPEG, so a PNG can reach Instagram when the user asks for it;
+nothing is converted without asking.

@@ -48,24 +48,27 @@ export const listMedia = async (id: string) =>
   (await request(endpoints.listMedia, { params: { id } })).data;
 export const deleteMedia = (contentId: string, mediaId: string) =>
   request(endpoints.deleteMedia, { params: { contentId, mediaId } });
+const jpegForm = (uri: string) => async () => {
+  const form = new FormData();
+  if (Device.OS === 'web') {
+    form.append('file', await (await fetch(uri)).blob(), 'photo.jpg');
+  } else {
+    // React Native streams the file from disk when given this shape.
+    form.append('file', { uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+  }
+  return form;
+};
 /** `uri` must point at a JPEG; see `lib/photo.ts`. */
 export const uploadPhoto = async (
   id: string,
   uri: string,
   onProgress: (fraction: number) => void
-) => {
-  const createForm = async () => {
-    const form = new FormData();
-    if (Device.OS === 'web') {
-      form.append('file', await (await fetch(uri)).blob(), 'photo.jpg');
-    } else {
-      // React Native streams the file from disk when given this shape.
-      form.append('file', { uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
-    }
-    return form;
-  };
-  return (await upload(endpoints.uploadMedia, { id }, createForm, onProgress)).data;
-};
+) => (await upload(endpoints.uploadMedia, { id }, jpegForm(uri), onProgress)).data;
+/** Add or replace the JPEG that Instagram gets instead of the original. */
+export const saveInstagramCopy = async (contentId: string, mediaId: string, uri: string) =>
+  (await upload(endpoints.saveInstagramCopy, { contentId, mediaId }, jpegForm(uri))).data;
+export const removeInstagramCopy = async (contentId: string, mediaId: string) =>
+  (await request(endpoints.removeInstagramCopy, { params: { contentId, mediaId } })).data;
 
 // Comments
 export const listComments = (id: string, query: { platform: Platform; page: number }) =>
