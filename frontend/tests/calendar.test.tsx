@@ -89,8 +89,10 @@ describe('The calendar', () => {
     await show([]);
     expect(screen.getByRole('heading', { name: 'December 2026' })).toBeTruthy();
     expect(screen.getByText(/Nothing is scheduled this month/)).toBeTruthy();
+    const address = vi.spyOn(window.history, 'replaceState');
     await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
-    expect(router.replace).toHaveBeenLastCalledWith('/dashboard/calendar?month=2027-01', { scroll: false });
+    expect(address).toHaveBeenCalledExactlyOnceWith(null, '', '/dashboard/calendar?month=2027-01');
+    expect(router.replace, 'which would need the web server').not.toHaveBeenCalled();
     cleanup();
     search = 'month=2027-99';
     await show([]);
