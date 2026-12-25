@@ -8,6 +8,15 @@ Fields:
 - lastName
 - status: active | suspended
 
+## Session
+One login in one browser.
+- user -> User
+- tokenHash: unique; the browser holds the secret itself
+- passwordMark: fingerprint of the password hash; a new password no longer matches it
+- isKept: "Keep me signed in"
+- endsAt: the latest it can last
+- expiresAt: when it ends unless used before; MongoDB removes it then (TTL index)
+
 ## Workspace
 Fields:
 - name

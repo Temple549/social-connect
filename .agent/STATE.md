@@ -3,9 +3,9 @@
 Updated: 2026-12-25
 
 ## Current phase
-REA milestone R5: R5.1 (checks and preview), R5.2 (fit an image for Instagram) and R5.3 (content
-calendar) are complete, on `feat/r5.3-calendar`. **Waiting for the owner to choose and approve the next
-item.** See rea/R5.1_REPORT.md, rea/R5.2_REPORT.md and rea/R5.3_REPORT.md. R0 to R4 are complete.
+REA milestone R5: R5.1 (checks and preview), R5.2 (fit an image for Instagram), R5.3 (content
+calendar) and R5.4 (staying signed in) are complete, on `feat/r5.4-sessions`. **Waiting for the owner to
+choose and approve the next item.** See rea/R5.1_REPORT.md to rea/R5.4_REPORT.md. R0 to R4 are complete.
 
 Checked with real accounts, 2026-12-23 to 25: connecting a Facebook Page and an Instagram account;
 publishing one Facebook text post and one image to both platforms; Cloudinary upload and deletion;

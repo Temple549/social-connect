@@ -11,6 +11,16 @@ Base path: `/api/v1`. Shared rules:
 - Dates are ISO 8601 UTC strings; missing values are `null`.
 - `id` is our ID. Meta's IDs have other names and are not accepted in its place.
 
+## Signing in
+Signing in and registering answer with an access token (`expiresIn` seconds, 10 minutes) and set the login
+cookie `sc_session`: `HttpOnly`, `SameSite=Strict`, only for `/api/v1/auth`, and `Secure` in production.
+`POST /auth/renew` exchanges the cookie for a new access token: 401 means that the login has ended, 403 that
+the account or workspace is suspended. Anything else says nothing about the login, so clients must not sign
+the user out. `POST /auth/logout` ends the login on the server.
+
+Every protected route checks the access token before anything else. So a request refused with 401 has done
+nothing, and clients may repeat it with a new token. A test holds every route to this order.
+
 ## Publishing rules
 `PATCH /content/:id/schedule` takes `scheduledAt` (`"now"` or a future time) and one
 target per platform. `"now"` uses the server's clock. The time is required so that
