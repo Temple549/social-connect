@@ -15,10 +15,10 @@ import { PublishModal } from '@/components/features/PublishModal';
 import { PublicationStatus } from '@/components/features/PublicationStatus';
 import { Comments } from '@/components/features/Comments';
 import { ContentInsights } from '@/components/features/ContentInsights';
+import { useTimeZone } from '@/lib/hooks/useTimeZone';
 
 // Content pages require authentication and cannot be statically generated
 export const dynamic = 'force-dynamic';
-import { format } from 'date-fns';
 
 export default function ContentDetailPage() {
   const router = useRouter();
@@ -30,6 +30,7 @@ export default function ContentDetailPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const { name: zoneName, format } = useTimeZone();
 
   const { data: content, isLoading, error } = useQuery({
     queryKey: ['content', contentId],
@@ -196,14 +197,14 @@ export default function ContentDetailPage() {
               <div>
                 <dt className="text-sm font-medium text-gray-500">Created</dt>
                 <dd className="mt-1 text-sm text-gray-900">
-                  {format(new Date(content.createdAt), 'MMM d, yyyy h:mm a')}
+                  {format(content.createdAt)}
                 </dd>
               </div>
               {content.scheduledAt && (
                 <div>
                   <dt className="text-sm font-medium text-gray-500">Scheduled For</dt>
                   <dd className="mt-1 text-sm text-gray-900">
-                    {format(new Date(content.scheduledAt), 'MMM d, yyyy h:mm a')}
+                    {format(content.scheduledAt)} ({zoneName})
                   </dd>
                 </div>
               )}

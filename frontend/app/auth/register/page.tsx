@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { APIError, endpoints, request } from '@/lib/api/client';
 import { saveSession } from '@/lib/auth/session';
+import { deviceZone } from '@/lib/time-zone';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -72,7 +73,9 @@ export default function RegisterPage() {
     setIsSubmitting(true);
 
     try {
-      const { data: result } = await request(endpoints.register, { body: formData });
+      const { data: result } = await request(endpoints.register, {
+        body: { ...formData, timeZone: deviceZone() },
+      });
 
       // Save session
       saveSession(result);

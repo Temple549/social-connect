@@ -7,6 +7,7 @@ import type { User, Workspace } from '@/types/api';
 const LINKS = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/dashboard/content', label: 'Content' },
+  { href: '/dashboard/calendar', label: 'Calendar' },
   { href: '/dashboard/accounts', label: 'Accounts' },
   { href: '/dashboard/comments', label: 'Comments' },
   { href: '/dashboard/analytics', label: 'Analytics' },

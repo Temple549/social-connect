@@ -1,6 +1,8 @@
 import type { ContentStatus, PublicationStatus } from '../../contracts';
 import { ConflictError } from '../../errors';
 
+export { contentStatusFrom } from '../../contracts';
+
 /**
  * Every allowed change of a publication's status. Anything not listed is refused.
  * `published` has no way out. `needs_review` leaves only when the outcome is known.
@@ -29,21 +31,6 @@ export function sourcesOf(
     }
   }
   return [...allowed];
-}
-
-/** First match wins: what still needs attention outranks what is finished. */
-const CONTENT_PRIORITY: ReadonlyArray<readonly [PublicationStatus, ContentStatus]> = [
-  ['publishing', 'publishing'],
-  ['needs_review', 'needs_review'],
-  ['queued', 'queued'],
-  ['pending', 'scheduled'],
-  ['failed', 'failed'],
-  ['published', 'published'],
-];
-
-/** A post's status follows from its publications; with none it is a draft. */
-export function contentStatusFrom(statuses: readonly PublicationStatus[]): ContentStatus {
-  return CONTENT_PRIORITY.find(([status]) => statuses.includes(status))?.[1] ?? 'draft';
 }
 
 const LOCKED: Partial<Record<ContentStatus, string>> = {

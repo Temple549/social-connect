@@ -2,6 +2,7 @@ import { z } from 'zod';
 import * as accounts from './accounts';
 import * as analytics from './analytics';
 import * as auth from './auth';
+import * as calendar from './calendar';
 import * as comments from './comments';
 import { dataOf, idSchema, messageSchema, pageOf } from './common';
 import * as jobs from './jobs';
@@ -44,6 +45,10 @@ export const endpoints = {
   resendVerification: { method: 'POST', path: '/auth/resend-verification', tag: 'Authentication', summary: 'Send another verification email', access: 'user', status: 200, response: message },
   checkToken: { method: 'GET', path: '/auth/protected', tag: 'Authentication', summary: 'Return the signed-in user ID', access: 'user', status: 200, response: dataOf(z.object({ userId: idSchema })) },
 
+  // Workspace
+  getWorkspace: { method: 'GET', path: '/workspace', tag: 'Workspace', summary: 'Get the signed-in user\'s workspace', access: 'workspace', status: 200, response: dataOf(auth.workspaceSchema) },
+  updateWorkspace: { method: 'PATCH', path: '/workspace', tag: 'Workspace', summary: 'Choose the time zone; scheduled posts keep their real moment', access: 'workspace', status: 200, body: auth.updateWorkspaceSchema, response: dataOf(auth.workspaceSchema) },
+
   // Accounts
   listSocialAccounts: { method: 'GET', path: '/social-accounts/meta', tag: 'Accounts', summary: 'List connected Facebook and Instagram accounts', access: 'workspace', status: 200, response: dataOf(z.array(accounts.socialAccountSchema)) },
   connectMeta: { method: 'GET', path: '/social-accounts/meta/connect', tag: 'Accounts', summary: 'Get the Meta authorization URL for publishing accounts', access: 'workspace', status: 200, query: accounts.connectMetaQuerySchema, response: dataOf(accounts.authorizationUrlSchema) },
@@ -63,7 +68,9 @@ export const endpoints = {
   getContent: { method: 'GET', path: '/content/:id', tag: 'Publishing', summary: 'Get one content item', access: 'workspace', status: 200, params: contentParams, response: dataOf(publishing.contentSchema) },
   updateContent: { method: 'PATCH', path: '/content/:id', tag: 'Publishing', summary: 'Edit a caption', access: 'workspace', status: 200, params: contentParams, body: publishing.updateContentSchema, response: dataOf(publishing.contentSchema) },
   scheduleContent: { method: 'PATCH', path: '/content/:id/schedule', tag: 'Publishing', summary: 'Publish a post now or at a future time; also changes the time of a scheduled post or retries a failed one', access: 'workspace', status: 200, params: contentParams, body: publishing.scheduleContentSchema, response: dataOf(publishing.contentSchema) },
+  moveContent: { method: 'PATCH', path: '/content/:id/time', tag: 'Publishing', summary: 'Move a waiting post to another time, keeping its accounts; refused if it changed meanwhile', access: 'workspace', status: 200, params: contentParams, body: calendar.moveContentSchema, response: dataOf(publishing.contentSchema) },
   unscheduleContent: { method: 'POST', path: '/content/:id/unschedule', tag: 'Publishing', summary: 'Cancel what has not been sent yet; a post that went nowhere becomes a draft', access: 'workspace', status: 200, params: contentParams, response: dataOf(publishing.contentSchema) },
+  getCalendar: { method: 'GET', path: '/calendar', tag: 'Publishing', summary: 'Posts due in a range of at most 45 days', access: 'workspace', status: 200, query: calendar.calendarQuerySchema, response: dataOf(calendar.calendarSchema) },
   deleteContent: { method: 'DELETE', path: '/content/:id', tag: 'Publishing', summary: 'Delete a post that has not been published, with its media', access: 'workspace', status: 200, params: contentParams, response: message },
   listPublications: { method: 'GET', path: '/content/:contentId/publications', tag: 'Publishing', summary: 'Get the publishing outcome for each platform', access: 'workspace', status: 200, params: z.object({ contentId: idSchema }), response: dataOf(z.array(publishing.publicationSchema)) },
   resolvePublication: { method: 'POST', path: '/publications/:id/resolve', tag: 'Publishing', summary: 'Say whether a post that needs review was published', access: 'workspace', status: 200, params: z.object({ id: idSchema }), body: publishing.resolvePublicationSchema, response: dataOf(publishing.publicationSchema) },

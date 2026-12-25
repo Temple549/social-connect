@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { format, subDays } from 'date-fns';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { MetricGrid, Stat } from '@/components/metric-grid';
@@ -9,12 +8,15 @@ import { QueryView, ScreenScroll, TabScreen, usePullToRefresh } from '@/componen
 import { Badge, Button, Card, Chips, EmptyState, Icon, Notice, SectionHeader, Txt } from '@/components/ui';
 import { getCampaignInsights, syncCampaigns } from '@/lib/api';
 import type { AdAccount, Campaign, Platform } from '@/lib/contracts';
+import { dayIn } from '@/lib/contracts/zoned-time';
 import { formatMoney, formatNumber } from '@/lib/format';
 import { adAccounts, campaignsFor, contentWith, metricsSummary } from '@/lib/queries';
 import { space, useTheme } from '@/lib/theme';
+import { useTimeZone } from '@/lib/use-time-zone';
 import { useMetaConnect } from '@/lib/use-meta-connect';
 
 const RECENT_POSTS = 10;
+const MONTH_MS = 30 * 24 * 60 * 60_000;
 
 export default function Insights() {
   const [tab, setTab] = useState<'posts' | 'ads'>('posts');
@@ -146,6 +148,7 @@ function AdAccountCampaigns({ account }: { account: AdAccount }) {
 }
 
 function CampaignCard({ campaign }: { campaign: Campaign }) {
+  const { format } = useTimeZone();
   const t = useTheme();
   const [open, setOpen] = useState(false);
   const active = campaign.status.toUpperCase() === 'ACTIVE';
@@ -163,8 +166,8 @@ function CampaignCard({ campaign }: { campaign: Campaign }) {
           </Txt>
           {campaign.startTime ? (
             <Txt variant="caption" color={t.muted}>
-              From {format(new Date(campaign.startTime), 'd MMM yyyy')}
-              {campaign.endTime ? ` to ${format(new Date(campaign.endTime), 'd MMM yyyy')}` : ''}
+              From {format(campaign.startTime, 'date')}
+              {campaign.endTime ? ` to ${format(campaign.endTime, 'date')}` : ''}
             </Txt>
           ) : null}
         </View>
@@ -178,9 +181,10 @@ function CampaignCard({ campaign }: { campaign: Campaign }) {
 
 function CampaignResults({ id }: { id: string }) {
   const t = useTheme();
-  const today = new Date();
-  const start = format(subDays(today, 30), 'yyyy-MM-dd');
-  const stop = format(today, 'yyyy-MM-dd');
+  const { zone } = useTimeZone();
+  const [now] = useState(() => Date.now());
+  const start = dayIn(zone, new Date(now - MONTH_MS));
+  const stop = dayIn(zone, new Date(now));
   const query = useQuery({
     queryKey: ['campaign-insights', id, start, stop],
     queryFn: () => getCampaignInsights(id, start, stop),

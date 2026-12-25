@@ -4,7 +4,7 @@ import mongoose, { Types } from 'mongoose';
 import { User } from '../models/User';
 import { Workspace } from '../models/Workspace';
 import env from '../config/env';
-import type { LoginInput, RegisterInput } from '../contracts';
+import { isTimeZone, type LoginInput, type RegisterInput } from '../contracts';
 import {
   ConflictError,
   AuthenticationError,
@@ -27,6 +27,7 @@ export interface AuthResult {
     id: Types.ObjectId;
     name: string;
     status: 'active' | 'suspended';
+    timeZone: string | null;
   };
 }
 
@@ -70,6 +71,7 @@ export async function register(input: RegisterInput): Promise<AuthResult> {
     const [workspace] = await Workspace.create([{
       name: input.workspaceName.trim(),
       owner: user._id,
+      timeZone: isTimeZone(input.timeZone) ? input.timeZone : undefined,
     }], { session });
 
     return { user, workspace };
@@ -99,6 +101,7 @@ export async function register(input: RegisterInput): Promise<AuthResult> {
       id: workspace._id,
       name: workspace.name,
       status: workspace.status,
+      timeZone: workspace.timeZone ?? null,
     },
   };
 }
@@ -167,6 +170,7 @@ export async function login(input: LoginInput): Promise<AuthResult> {
       id: workspace._id,
       name: workspace.name,
       status: workspace.status,
+      timeZone: workspace.timeZone ?? null,
     },
   };
 }

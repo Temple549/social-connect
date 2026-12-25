@@ -27,6 +27,14 @@ fixed, `warning` need not be. The rules are `checkPost` in the contract.
 in the browser; `DELETE` removes it. Instagram is sent the copy, Facebook the original. The
 server measures the file itself and answers 400 if it does not fit.
 
+`PATCH /content/:id/time` moves a waiting post and keeps its accounts. `expectedAt` is the time the
+user was looking at. It answers 409, and changes nothing, unless the post still waits for exactly that
+time and no part of it has started. So a page left open cannot revive a cancelled post, which
+`/schedule` would do because it also accepts drafts.
+
+`GET /calendar?from=&to=` lists the posts due in at most 45 days, at most 500. `complete` is false if
+some are missing. A post holds only the publications that are due in the range.
+
 Captions and media can be changed only while a post is a draft or failed; otherwise 409.
 
 The same endpoint moves a scheduled post and retries a failed one. It answers 409 for a
@@ -43,6 +51,11 @@ final. States, retries and error codes: [PUBLISHING.md](PUBLISHING.md).
 
 `GET /health` is outside `/api/v1` and has its own format: `{ status, mongodb, redis }`.
 It answers 503 without MongoDB, and 200 with `degraded` without Redis.
+
+## Workspace
+`GET` and `PATCH /workspace` read and set `timeZone`, an official name such as `Africa/Lagos`; fixed
+offsets are refused. It is `null` until chosen. The API itself always uses UTC. Clients show and read
+clock times with `contracts/time-zone.ts`, which also finds times that a clock change skips or repeats.
 
 ## Comments
 The first page is read from Meta and stored; later pages come from MongoDB. Each comment

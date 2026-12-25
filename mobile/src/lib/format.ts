@@ -1,24 +1,24 @@
-import { format, isToday, isTomorrow, isYesterday } from 'date-fns';
 import type { Content, Platform } from './contracts';
+import { dayAfter, dayIn, formatInZone } from './contracts/zoned-time';
 
 export const platformName: Record<Platform, string> = {
   facebook: 'Facebook',
   instagram: 'Instagram',
 };
 
-export function formatWhen(value: string | Date): string {
-  const date = new Date(value);
-  const time = format(date, 'p');
-  if (isToday(date)) return `Today, ${time}`;
-  if (isTomorrow(date)) return `Tomorrow, ${time}`;
-  if (isYesterday(date)) return `Yesterday, ${time}`;
-  return `${format(date, 'd MMM yyyy')}, ${time}`;
-}
-
-export function describeWhen(content: Content): string {
-  return content.scheduledAt && content.status !== 'draft'
-    ? formatWhen(content.scheduledAt)
-    : `Created ${formatWhen(content.createdAt).replace(/^[TY]/, (letter) => letter.toLowerCase())}`;
+/** For example "Today, 3:21 PM" or "Jan 12, 2027, 9:00 AM", in the given zone. */
+export function whenIn(zone: string, value: string | Date, now = new Date()): string {
+  const day = dayIn(zone, value);
+  const today = dayIn(zone, now);
+  const name =
+    day === today
+      ? 'Today'
+      : day === dayAfter(today)
+        ? 'Tomorrow'
+        : dayAfter(day) === today
+          ? 'Yesterday'
+          : null;
+  return name ? `${name}, ${formatInZone(zone, value, 'time')}` : formatInZone(zone, value, 'dateTime');
 }
 
 export function captionPreview(content: Content): string {

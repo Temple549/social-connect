@@ -1,21 +1,24 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { Modal } from '@/components/ui/Modal';
 import { getMetaAccounts } from '@/lib/api/social-accounts';
 import { APIError } from '@/lib/api/client';
 import { getContent, getContentPublications, scheduleContent, ScheduleTarget } from '@/lib/api/content';
 import { listMedia } from '@/lib/api/media';
 import { checkPost, isPublishable, type PostIssue } from '@/lib/contracts';
+import { useTimeZone } from '@/lib/hooks/useTimeZone';
 import { PLATFORM_ICONS, PLATFORM_NAMES } from '@/lib/platforms';
+import { chooseTime, suggestedFields, type ClockFields } from '@/lib/time-zone';
 import { getToken } from '@/lib/auth/session';
 import type { SocialAccount } from '@/types/api';
 import { PostIssues } from './PostIssues';
 import { PostPreview } from './PostPreview';
-import { format } from 'date-fns';
+import { TimeFields } from './TimeFields';
 
 interface PublishModalProps {
   contentId: string;
@@ -38,8 +41,10 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
   const [mode, setMode] = useState<PublishMode>('now');
   /** The account chosen for each platform. A post goes to at most one account per platform. */
   const [selected, setSelected] = useState<Partial<Record<SocialAccount['platform'], string>>>({});
-  const [scheduledDate, setScheduledDate] = useState('');
-  const [scheduledTime, setScheduledTime] = useState('');
+  const { zone, name: zoneName } = useTimeZone();
+  const [edited, setEdited] = useState<ClockFields | null>(null);
+  const fields = edited ?? suggestedFields(zone);
+  const chosenTime = chooseTime(zone, fields);
   const [error, setError] = useState<string | null>(null);
   /** Reasons from the server, if it judged the post differently from this window. */
   const [refused, setRefused] = useState<PostIssue[]>([]);
@@ -88,13 +93,6 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
     },
   });
 
-  // Set default date/time to now
-  useEffect(() => {
-    const now = new Date();
-    setScheduledDate(format(now, 'yyyy-MM-dd'));
-    setScheduledTime(format(now, 'HH:mm'));
-  }, []);
-
   const connectedAccounts = accounts.filter((acc) => acc.status === 'connected');
   const offered = connectedAccounts.filter((acc) => !published.has(acc.platform));
 
@@ -122,48 +120,28 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
       return;
     }
 
-    let scheduledAt: string;
-
     if (mode === 'now') {
       // The server decides the time, so a slow request or wrong clock cannot make it "past"
-      scheduledAt = 'now';
-    } else {
-      // Use the selected date and time
-      if (!scheduledDate || !scheduledTime) {
-        setError('Please select a date and time');
-        return;
-      }
-
-      const dateTime = new Date(`${scheduledDate}T${scheduledTime}`);
-      
-      if (dateTime <= new Date()) {
-        setError('Scheduled time must be in the future');
-        return;
-      }
-
-      scheduledAt = dateTime.toISOString();
+      publishMutation.mutate({ scheduledAt: 'now', targets });
+    } else if ('moment' in chosenTime) {
+      publishMutation.mutate({ scheduledAt: chosenTime.moment.toISOString(), targets });
     }
-
-    publishMutation.mutate({ scheduledAt, targets });
   };
 
   if (accountsLoading || publicationsLoading || content.isLoading || media.isLoading) {
     return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-        <div className="bg-white rounded-lg max-w-md w-full p-6">
-          <div className="flex justify-center py-8">
-            <LoadingSpinner />
-          </div>
+      <Modal isOpen onClose={onClose} title="Publish Content">
+        <div className="flex justify-center py-8">
+          <LoadingSpinner />
         </div>
-      </div>
+      </Modal>
     );
   }
 
   if (!hasConnectedAccounts) {
     return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-        <div className="bg-white rounded-lg max-w-md w-full p-6">
-          <h3 className="text-lg font-medium text-gray-900 mb-4">No Connected Accounts</h3>
+      <Modal isOpen onClose={onClose} title="No Connected Accounts">
+        <div>
           <p className="text-sm text-gray-600 mb-6">
             {published.size > 0
               ? 'This post is already published to your connected accounts. Connect another account to publish it there.'
@@ -181,15 +159,13 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
             </Button>
           </div>
         </div>
-      </div>
+      </Modal>
     );
   }
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-lg max-w-md w-full p-6 max-h-[90vh] overflow-y-auto">
-        <h3 className="text-lg font-medium text-gray-900 mb-4">Publish Content</h3>
-
+    <Modal isOpen onClose={onClose} title="Publish Content">
+      <div>
         {/* Mode Selection */}
         <div className="mb-6">
           <label className="block text-sm font-medium text-gray-700 mb-3">
@@ -197,6 +173,8 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
           </label>
           <div className="grid grid-cols-2 gap-3">
             <button
+              type="button"
+              aria-pressed={mode === 'now'}
               onClick={() => setMode('now')}
               className={`p-3 rounded-lg border-2 text-sm font-medium transition-colors ${
                 mode === 'now'
@@ -207,6 +185,8 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
               Publish Now
             </button>
             <button
+              type="button"
+              aria-pressed={mode === 'schedule'}
               onClick={() => setMode('schedule')}
               className={`p-3 rounded-lg border-2 text-sm font-medium transition-colors ${
                 mode === 'schedule'
@@ -219,27 +199,15 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
           </div>
         </div>
 
-        {/* Schedule Date/Time */}
         {mode === 'schedule' && (
           <div className="mb-6">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Schedule for
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                type="date"
-                value={scheduledDate}
-                onChange={(e) => setScheduledDate(e.target.value)}
-                min={format(new Date(), 'yyyy-MM-dd')}
-                className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-              <input
-                type="time"
-                value={scheduledTime}
-                onChange={(e) => setScheduledTime(e.target.value)}
-                className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
+            <TimeFields
+              zone={zone}
+              zoneName={zoneName}
+              value={fields}
+              onChange={setEdited}
+              chosen={chosenTime}
+            />
           </div>
         )}
 
@@ -322,13 +290,13 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
           <Button
             onClick={handlePublish}
             isLoading={publishMutation.isPending}
-            disabled={publishMutation.isPending || !fits}
+            disabled={publishMutation.isPending || !fits || (mode === 'schedule' && 'problem' in chosenTime)}
             className="flex-1"
           >
             {mode === 'now' ? 'Publish Now' : 'Schedule'}
           </Button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

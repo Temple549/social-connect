@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idSchema } from './common';
+import { isTimeZone } from './time-zone';
 
 const emailSchema = z
   .string({ message: 'Email is required.' })
@@ -32,6 +33,8 @@ export const registerSchema = z.object({
     .trim()
     .min(1, { message: 'Workspace name is required.' })
     .max(100, { message: 'Workspace name must not exceed 100 characters.' }),
+  /** The browser's zone. One the server does not know is ignored, so it never blocks signing up. */
+  timeZone: z.string().max(100).optional(),
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
@@ -73,8 +76,18 @@ export const workspaceSchema = z.object({
   id: idSchema,
   name: z.string(),
   status: z.enum(['active', 'suspended']),
+  /** The zone all times are shown and chosen in, such as "Africa/Lagos"; null until chosen. */
+  timeZone: z.string().nullable(),
 });
 export type Workspace = z.infer<typeof workspaceSchema>;
+
+export const updateWorkspaceSchema = z.object({
+  timeZone: z
+    .string({ message: 'A time zone is required.' })
+    .max(100, { message: 'This time zone is not known.' })
+    .refine(isTimeZone, { message: 'This time zone is not known.' }),
+});
+export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceSchema>;
 
 export const authResultSchema = z.object({
   accessToken: z.string(),

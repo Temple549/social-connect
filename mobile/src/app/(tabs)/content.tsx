@@ -1,13 +1,13 @@
-import { useInfiniteQuery, useQueries } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 import { Calendar } from '@/components/calendar';
 import { PostCard } from '@/components/post-card';
-import { QueryView, ScreenScroll, TabScreen, usePullToRefresh } from '@/components/screen';
-import { Button, Chips, EmptyState, IconButton, Notice } from '@/components/ui';
+import { QueryView, TabScreen, usePullToRefresh } from '@/components/screen';
+import { Button, Chips, EmptyState, IconButton } from '@/components/ui';
 import type { ContentStatus } from '@/lib/contracts';
-import { contentPages, contentWith } from '@/lib/queries';
+import { contentPages } from '@/lib/queries';
 import { space, useTheme } from '@/lib/theme';
 
 type Filter = 'all' | ContentStatus;
@@ -34,7 +34,7 @@ export default function ContentScreen() {
         />
       }
     >
-      {view === 'list' ? <PostList /> : <PostCalendar />}
+      {view === 'list' ? <PostList /> : <Calendar />}
     </TabScreen>
   );
 }
@@ -80,30 +80,5 @@ function PostList() {
         )}
       </QueryView>
     </>
-  );
-}
-
-function PostCalendar() {
-  const results = useQueries({
-    queries: [
-      contentWith('scheduled'),
-      contentWith('published'),
-      contentWith('failed'),
-      contentWith('needs_review'),
-    ],
-  });
-  const refreshControl = usePullToRefresh(() => Promise.all(results.map((item) => item.refetch())));
-  const isPartial = results.some(({ data }) => data && data.pagination.totalPages > 1);
-
-  return (
-    <ScreenScroll refreshControl={refreshControl}>
-      {results.some((result) => result.isError) ? (
-        <Notice tone="warning" text="Some posts couldn't be loaded. Pull down to try again." />
-      ) : null}
-      {isPartial ? (
-        <Notice tone="neutral" text="Showing your latest 100 posts of each kind." />
-      ) : null}
-      <Calendar items={results.flatMap(({ data }) => data?.data ?? [])} />
-    </ScreenScroll>
   );
 }

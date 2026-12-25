@@ -5,6 +5,7 @@ import {
   MAX_PAGE_SIZE,
   type ContentStatus,
   type LoginInput,
+  type MoveContentInput,
   type Platform,
   type RegisterInput,
   type ScheduleContentInput,
@@ -21,6 +22,11 @@ export const logout = (refreshToken: string) =>
 export const forgotPassword = async (email: string) =>
   (await request(endpoints.forgotPassword, { body: { email } })).data.message;
 
+// Workspace
+export const getWorkspace = async () => (await request(endpoints.getWorkspace)).data;
+export const updateWorkspace = async (timeZone: string) =>
+  (await request(endpoints.updateWorkspace, { body: { timeZone } })).data;
+
 // Posts
 export const listContent = (
   query: { status?: ContentStatus; page?: number; limit?: number } = {}
@@ -34,6 +40,15 @@ export const updateContent = async (id: string, caption: string) =>
 /** `scheduledAt: 'now'` publishes as soon as possible, using the server's clock. */
 export const scheduleContent = async (id: string, body: ScheduleContentInput) =>
   (await request(endpoints.scheduleContent, { params: { id }, body })).data;
+/** Move a waiting post, keeping its accounts. Refused unless it still waits for `expectedAt`. */
+export const moveContent = async (id: string, body: MoveContentInput) =>
+  (await request(endpoints.moveContent, { params: { id }, body })).data;
+export const getCalendar = async (from: Date, to: Date) =>
+  (
+    await request(endpoints.getCalendar, {
+      query: { from: from.toISOString(), to: to.toISOString() },
+    })
+  ).data;
 export const unscheduleContent = async (id: string) =>
   (await request(endpoints.unscheduleContent, { params: { id } })).data;
 export const deleteContent = (id: string) => request(endpoints.deleteContent, { params: { id } });

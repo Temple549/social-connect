@@ -13,6 +13,7 @@ Fields:
 - name
 - owner -> User
 - status: active | suspended
+- timeZone: an official name such as Africa/Lagos; absent until chosen
 
 V1 assumes one workspace per user. Consider enforcing unique owner at the database layer when appropriate.
 
@@ -97,6 +98,7 @@ Indexes:
 - content
 - workspace + status
 - unique workspace + content + platform
+- workspace + dueAt (calendar)
 - status + dueAt; status + leaseExpiresAt (recovery)
 - platform + platformPostId
 

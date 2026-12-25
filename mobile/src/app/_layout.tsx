@@ -60,6 +60,8 @@ function Navigator() {
           }}
         />
         <Stack.Screen name="fit/[id]" options={{ presentation: 'modal', headerShown: false }} />
+        <Stack.Screen name="move/[id]" options={{ title: 'Change time' }} />
+        <Stack.Screen name="time-zone" options={{ title: 'Time zone' }} />
         <Stack.Screen name="profile" options={{ title: 'Profile' }} />
         <Stack.Screen name="auth/callback" options={{ title: 'Choose accounts' }} />
       </Stack.Protected>

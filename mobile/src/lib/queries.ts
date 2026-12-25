@@ -1,9 +1,11 @@
 import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 import * as api from './api';
 import { MAX_PAGE_SIZE, type Content, type ContentStatus, type Platform, type Publication } from './contracts';
+import { dayAfter, startOfDay } from './contracts/zoned-time';
 
 const POLL_MS = 10_000;
-const HOUR_MS = 60 * 60_000;
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
 /** The link to a new post is saved shortly after the post itself. */
 const LINK_WAIT_MS = 60_000;
 
@@ -56,6 +58,21 @@ export const publicationsFor = (id: string) =>
     refetchInterval: ({ state }) => (state.data?.some(isExpectingNews) ? POLL_MS : false),
   });
 
+export const workspace = queryOptions({
+  queryKey: ['workspace'],
+  queryFn: api.getWorkspace,
+  staleTime: 5 * 60_000,
+});
+
+/** Posts due on these days, which are days in `zone`. */
+export const calendarOf = (zone: string, days: string[]) =>
+  queryOptions({
+    queryKey: ['calendar', zone, days[0]],
+    queryFn: () =>
+      api.getCalendar(startOfDay(zone, days[0]), startOfDay(zone, dayAfter(days[days.length - 1]))),
+    refetchInterval: MINUTE_MS,
+  });
+
 export const mediaFor = (id: string) =>
   queryOptions({
     queryKey: ['media', id],
@@ -97,6 +114,7 @@ export const campaignsFor = (adAccountId: string) =>
 export function invalidateContent(client: QueryClient, id: string) {
   return Promise.all([
     client.invalidateQueries({ queryKey: ['content'] }),
+    client.invalidateQueries({ queryKey: ['calendar'] }),
     client.invalidateQueries({ queryKey: ['media', id] }),
     client.invalidateQueries({ queryKey: ['publications', id] }),
   ]);

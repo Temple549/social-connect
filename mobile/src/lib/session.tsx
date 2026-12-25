@@ -24,6 +24,8 @@ interface SessionValue {
   signIn: (input: LoginInput) => Promise<void>;
   signUp: (input: RegisterInput) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Remember a changed workspace, for the next start and while offline. */
+  saveWorkspace: (workspace: Workspace) => Promise<void>;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -102,6 +104,12 @@ export function SessionProvider({ children }: PropsWithChildren) {
         const result = await api.register(input);
         setNeedsOnboarding(true);
         await start(result);
+      },
+      saveWorkspace: async (workspace) => {
+        if (!profile) return;
+        const next = { ...profile, workspace };
+        setProfile(next);
+        await writeItem(PROFILE_KEY, JSON.stringify(next));
       },
       signOut: async () => {
         const refreshToken = getTokens()?.refreshToken;

@@ -1,4 +1,4 @@
-import type { Content, Pagination, Publication, ScheduleTarget } from '@/types/api';
+import type { Calendar, Content, Pagination, Publication, ScheduleTarget } from '@/types/api';
 import { getToken } from '../auth/session';
 import { endpoints, request } from './client';
 
@@ -36,6 +36,23 @@ export async function scheduleContent(
   token: string
 ): Promise<Content> {
   return (await request(endpoints.scheduleContent, { token, params: { id }, body })).data;
+}
+
+/**
+ * Move a waiting post, keeping its accounts. `expectedAt` is the time that was on screen; if the
+ * post changed since, nothing happens and this fails with 409.
+ */
+export async function moveContent(
+  id: string,
+  body: { scheduledAt: string; expectedAt: string }
+): Promise<Content> {
+  return (await request(endpoints.moveContent, { token: requireToken(), params: { id }, body })).data;
+}
+
+/** Posts due from `from` up to, but not including, `to`. */
+export async function getCalendar(from: Date, to: Date): Promise<Calendar> {
+  const query = { from: from.toISOString(), to: to.toISOString() };
+  return (await request(endpoints.getCalendar, { token: requireToken(), query })).data;
 }
 
 /** Cancel what has not been sent. The post becomes a draft unless part of it is already out. */

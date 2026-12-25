@@ -1,17 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { format } from 'date-fns';
 import type { PropsWithChildren } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { TimeZoneNote } from '@/components/time-zone-note';
 import { MissingPermissions } from '@/components/missing-permissions';
 import { QueryView, ScreenScroll, usePullToRefresh } from '@/components/screen';
 import { Badge, Button, Card, Icon, Notice, SectionHeader, Txt, type IconName } from '@/components/ui';
 import { disconnectAccount, disconnectAdAccount, verifyAccount } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
 import type { SocialAccount } from '@/lib/contracts';
-import { formatWhen, platformName } from '@/lib/format';
+import { platformName } from '@/lib/format';
 import { accounts, adAccounts, invalidateAccounts } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { space, useTheme } from '@/lib/theme';
+import { useTimeZone } from '@/lib/use-time-zone';
 import { useMetaConnect } from '@/lib/use-meta-connect';
 
 type AccountAction = { kind: 'verify' | 'disconnect' | 'disconnect-ads'; id: string };
@@ -57,6 +58,7 @@ export default function Profile() {
         <Txt color={t.muted}>{user.email}</Txt>
         <Txt color={t.muted}>{workspace.name}</Txt>
       </Card>
+      <TimeZoneNote />
 
       {error ? <Notice tone="danger" text={error.message} /> : null}
 
@@ -175,6 +177,7 @@ export default function Profile() {
 const CAPABILITIES = { publish: 'Publish', comments: 'Comments', insights: 'Insights' } as const;
 
 function SocialDetails({ account }: { account: SocialAccount }) {
+  const { format, when } = useTimeZone();
   const t = useTheme();
   if (account.status !== 'connected') {
     return (
@@ -210,12 +213,12 @@ function SocialDetails({ account }: { account: SocialAccount }) {
       ) : null}
       {dataAccessExpiresAt ? (
         <Txt variant="caption" color={t.muted}>
-          {`Reconnect by ${format(new Date(dataAccessExpiresAt), 'd MMM yyyy')} to keep data access.`}
+          {`Reconnect by ${format(dataAccessExpiresAt, 'date')} to keep data access.`}
         </Txt>
       ) : null}
       {lastCheckedAt ? (
         <Txt variant="caption" color={t.muted}>
-          {`Last checked: ${formatWhen(lastCheckedAt)}`}
+          {`Last checked: ${when(lastCheckedAt)}`}
         </Txt>
       ) : null}
     </>

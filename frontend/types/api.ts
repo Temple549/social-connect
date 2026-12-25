@@ -2,6 +2,8 @@
 export type {
   AdAccount,
   AuthResult,
+  Calendar,
+  CalendarPost,
   Campaign,
   CampaignInsights,
   Comment,

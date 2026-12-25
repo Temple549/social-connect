@@ -1,9 +1,9 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { format } from 'date-fns';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
+import { useTimeZone } from '@/lib/hooks/useTimeZone';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { PLATFORM_ICONS, PLATFORM_NAMES } from '@/lib/platforms';
 import { getMetricsSummary } from '@/lib/api/analytics';
@@ -12,6 +12,7 @@ import { MetricGrid } from './MetricGrid';
 
 export function AnalyticsOverview() {
   const token = getToken();
+  const { format } = useTimeZone();
   const { data: totals, isLoading, error, refetch } = useQuery({
     queryKey: ['metrics-summary'],
     queryFn: () => getMetricsSummary(token!),
@@ -50,7 +51,7 @@ export function AnalyticsOverview() {
               {PLATFORM_ICONS[platform]} {PLATFORM_NAMES[platform]}
             </h2>
             <p className="mb-4 mt-1 text-sm text-gray-500">
-              Total of {posts} {posts === 1 ? 'post' : 'posts'} · updated {format(new Date(measuredAt), 'MMM d, h a')}
+              Total of {posts} {posts === 1 ? 'post' : 'posts'} · updated {format(measuredAt, 'shortDateTime')}
             </p>
             <MetricGrid platform={platform} readings={own} />
           </section>

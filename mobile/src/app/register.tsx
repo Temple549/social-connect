@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { FormScreen } from '@/components/form-screen';
 import { Button, Field, Notice, Txt } from '@/components/ui';
 import { registerSchema, type RegisterInput } from '@/lib/contracts';
+import { deviceZone } from '@/lib/contracts/zoned-time';
 import { useSession } from '@/lib/session';
 
 const EMPTY: RegisterInput = {
@@ -36,7 +37,7 @@ export default function Register() {
   const submit = () => {
     setSubmitted(true);
     if (Object.keys(validate(values)).length === 0) {
-      mutation.mutate(values);
+      mutation.mutate({ ...values, timeZone: deviceZone() });
     }
   };
 

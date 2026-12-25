@@ -100,9 +100,12 @@ Show:
 
 ## Calendar/scheduling
 
-Show scheduled Content in a calendar/list view.
+Show scheduled Content in a calendar/list view: a month grid, or a list of days on narrow screens.
 
-Use local display timezone while respecting backend stored timestamps.
+Show and choose times in the workspace's time zone, and name it wherever a time is chosen
+(DECISIONS.md, 2026-12-25). Stored timestamps are UTC.
+
+Everything that can be dragged can also be done with a button.
 
 Scheduling UI must not allow obviously invalid past times before submission.
 

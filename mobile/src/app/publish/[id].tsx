@@ -1,13 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { addHours, setMinutes, startOfMinute } from 'date-fns';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { DateTimeField } from '@/components/date-time-field';
 import { InstagramCopy } from '@/components/instagram-copy';
 import { PostIssues } from '@/components/post-issues';
 import { PostPreview } from '@/components/post-preview';
 import { QueryView } from '@/components/screen';
+import { TimeFields } from '@/components/time-fields';
 import { Button, Chips, EmptyState, Icon, Notice, Txt } from '@/components/ui';
 import { scheduleContent } from '@/lib/api';
 import { ApiError } from '@/lib/client';
@@ -22,6 +21,12 @@ import {
   type ScheduleContentInput,
   type SocialAccount,
 } from '@/lib/contracts';
+import {
+  chooseTime,
+  fieldsAt,
+  suggestedFields,
+  type ClockFields,
+} from '@/lib/contracts/zoned-time';
 import { platformName } from '@/lib/format';
 import { actionsFor, permissionBlocker } from '@/lib/publishing';
 import {
@@ -32,6 +37,7 @@ import {
   publicationsFor,
 } from '@/lib/queries';
 import { radius, space, useTheme } from '@/lib/theme';
+import { useTimeZone } from '@/lib/use-time-zone';
 
 export default function Publish() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -98,11 +104,13 @@ function PublishForm({
   const isRescheduling = post.status === 'scheduled';
 
   const [when, setWhen] = useState<'now' | 'later'>(isRescheduling ? 'later' : 'now');
-  const [date, setDate] = useState(() =>
-    isRescheduling && post.scheduledAt
-      ? new Date(post.scheduledAt)
-      : setMinutes(startOfMinute(addHours(new Date(), 1)), 0),
+  const { zone, name: zoneName } = useTimeZone();
+  const [edited, setEdited] = useState<ClockFields | null>(null);
+  const [suggested] = useState(() =>
+    isRescheduling && post.scheduledAt ? new Date(post.scheduledAt) : null,
   );
+  const fields = edited ?? (suggested ? fieldsAt(zone, suggested) : suggestedFields(zone));
+  const time = chooseTime(zone, fields);
   // A post goes to at most one account per platform.
   const [chosen, setChosen] = useState(() => currentTargets(post, earlier, offered));
   const [problem, setProblem] = useState<string | null>(null);
@@ -157,11 +165,9 @@ function PublishForm({
   const submit = () => {
     const targets = selection.map(({ id, platform }) => ({ platform, socialAccountId: id }));
     if (targets.length === 0) return setProblem('Choose at least one account.');
-    if (when === 'later' && date <= new Date()) {
-      return setProblem('Choose a time in the future.');
-    }
     setProblem(null);
-    publish.mutate({ scheduledAt: when === 'now' ? 'now' : date.toISOString(), targets });
+    if (when === 'now') publish.mutate({ scheduledAt: 'now', targets });
+    else if ('moment' in time) publish.mutate({ scheduledAt: time.moment.toISOString(), targets });
   };
 
   // With reasons, each is shown beside its account instead.
@@ -235,7 +241,9 @@ function PublishForm({
         value={when}
         onChange={setWhen}
       />
-      {when === 'later' ? <DateTimeField value={date} onChange={setDate} /> : null}
+      {when === 'later' ? (
+        <TimeFields zoneName={zoneName} value={fields} onChange={setEdited} chosen={time} />
+      ) : null}
 
       {error ? <Notice tone="danger" text={error} /> : null}
       {fits ? null : (
@@ -254,9 +262,9 @@ function PublishForm({
         />
       )}
       <Button
-        title={when === 'now' ? 'Publish now' : isRescheduling ? 'Save new time' : 'Schedule post'}
+        title={when === 'now' ? 'Publish now' : isRescheduling ? 'Save' : 'Schedule post'}
         loading={publish.isPending}
-        disabled={!fits}
+        disabled={!fits || (when === 'later' && 'problem' in time)}
         onPress={submit}
       />
       <Button

@@ -29,9 +29,10 @@ import {
   type Content,
   type Platform,
 } from '@/lib/contracts';
-import { captionPreview, describeWhen, formatWhen, platformName } from '@/lib/format';
+import { captionPreview, platformName } from '@/lib/format';
 import { commentsFor, contentDetail, contentWith } from '@/lib/queries';
 import { space, useTheme } from '@/lib/theme';
+import { useTimeZone } from '@/lib/use-time-zone';
 import { usePublishedPlatforms } from '@/lib/use-published-platforms';
 
 export default function Inbox() {
@@ -68,6 +69,7 @@ export default function Inbox() {
 function PostComments({ post, posts }: { post: Content; posts: Content[] }) {
   const t = useTheme();
   const client = useQueryClient();
+  const { describe } = useTimeZone();
   const [picking, setPicking] = useState(false);
   const { query, platforms, selected, select } = usePublishedPlatforms(post.id);
   const refreshControl = usePullToRefresh(() =>
@@ -94,7 +96,7 @@ function PostComments({ post, posts }: { post: Content; posts: Content[] }) {
               {captionPreview(post)}
             </Txt>
             <Txt variant="caption" color={t.muted}>
-              {describeWhen(post)}
+              {describe(post)}
             </Txt>
           </View>
           <Icon name="chevron-down" color={t.muted} />
@@ -181,6 +183,7 @@ function CommentList({ contentId, platform }: { contentId: string; platform: Pla
 }
 
 function CommentText({ comment }: { comment: CommentReply }) {
+  const { when } = useTimeZone();
   const t = useTheme();
   return (
     <>
@@ -188,7 +191,7 @@ function CommentText({ comment }: { comment: CommentReply }) {
         <Txt variant="label">{comment.authorName ?? 'Name not shared'}</Txt>
         {comment.postedAt ? (
           <Txt variant="caption" color={t.muted}>
-            {formatWhen(comment.postedAt)}
+            {when(comment.postedAt)}
           </Txt>
         ) : null}
       </View>

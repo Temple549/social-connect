@@ -12,6 +12,7 @@ import type {
   MetricTotal,
   Publication,
   SocialAccount,
+  Workspace,
 } from '../contracts';
 import type { IComment } from '../models/Comment';
 import type { IContent } from '../models/Content';
@@ -22,11 +23,21 @@ import type { MediaResult } from '../services/media.service';
 import type { MetricTotal as SummarizedMetric } from '../services/analytics.service';
 import type { CommentWithReplies } from '../services/comment.service';
 import type { AdAccountConnectionStatus, MetaConnectionStatus } from '../services/meta.service';
+import type { StoredWorkspace } from '../services/workspace.service';
 
 type Stored<T> = T & { _id: Types.ObjectId };
 type StoredWithDates<T> = Stored<T> & { createdAt: Date; updatedAt: Date };
 
 const date = (value?: Date | null): string | null => value?.toISOString() ?? null;
+
+export function toWorkspace(workspace: StoredWorkspace): Workspace {
+  return {
+    id: workspace._id.toString(),
+    name: workspace.name,
+    status: workspace.status,
+    timeZone: workspace.timeZone ?? null,
+  };
+}
 
 export function toContent(content: IContent): Content {
   return {

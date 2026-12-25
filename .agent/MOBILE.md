@@ -14,8 +14,10 @@ backend and web branches: only finished, working steps are brought over. Setup i
 | R4 | Comment threads, times and paging, Meta's current metrics, missing numbers shown as missing, ad spend in its own currency |
 | R5.1 | "Ready to publish?" for each platform while writing, reasons and a preview before publishing |
 | R5.2 | "Fit for Instagram": shape, position or white borders; Instagram gets the copy, Facebook the original |
+| R5.3 | Month calendar from the server, "Change time" that refuses outdated moves, one time zone per workspace for every time shown or chosen |
 
-Followed up to `feat/r5.2-instagram-fit` at `638d50f`. R5.3 (calendar) is still being built there.
+Followed up to `feat/r5.3-calendar` at `0f88b8d`. R5.4 (staying signed in) is being built there. **It will
+overlap with this app's own renewable sessions; compare the two before merging it.**
 
 ## What the app adds to the backend
 
@@ -37,6 +39,9 @@ Shared files touched: `app.ts` (mounts the folder), `auth.service.ts` (exports a
 ## Decisions
 
 - One photo per post, converted to JPEG: Facebook accepts at most one image, Instagram exactly one JPEG.
+- Time zone, calendar and fitting rules are generated copies of the web app's pure files, so both agree.
+  The system date pickers only know the phone's zone, so they are used for plain clock numbers, which
+  are then read in the workspace's zone. Phones cannot list time zones; `src/lib/zones.ts` holds the names.
 - The fitting maths is a generated copy of the web app's `lib/image/instagram-fit.ts`. Making the file
   differs: a phone crops the original pixels, but cannot add borders, so "Show the whole photo" (and any
   PNG) saves a capture of the preview, at most 1,080 pixels wide.
@@ -47,5 +52,7 @@ Shared files touched: `app.ts` (mounts the folder), `auth.service.ts` (exports a
 
 - Never run on a physical device or simulator, or against the real Meta. Check cropping, borders and the
   camera there first: the preview used for testing draws copies the way a browser does.
+- Check times on a real phone, above all around midnight: phones use a different engine for time zones than
+  the browser used for testing.
 - App stores require account deletion in the app; the backend does not offer it.
 - The app identifiers and icon are placeholders.

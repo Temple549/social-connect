@@ -3,9 +3,10 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import type { Content, ContentStatus } from '@/lib/contracts';
-import { captionPreview, describeWhen, thumbnailUrl } from '@/lib/format';
+import { captionPreview, thumbnailUrl } from '@/lib/format';
 import { mediaFor } from '@/lib/queries';
 import { radius, space, useTheme } from '@/lib/theme';
+import { useTimeZone } from '@/lib/use-time-zone';
 import { Badge, Card, Icon, Txt, type Tone } from './ui';
 
 const STATUS: Record<ContentStatus, { text: string; tone: Tone }> = {
@@ -54,7 +55,7 @@ export function PostThumbnail({ contentId }: { contentId: string }) {
 export function PostCard({ content }: { content: Content }) {
   const t = useTheme();
   const caption = captionPreview(content);
-  const when = describeWhen(content);
+  const when = useTimeZone().describe(content);
   return (
     <Card
       label={`${caption}. ${statusOf(content.status).text}. ${when}`}

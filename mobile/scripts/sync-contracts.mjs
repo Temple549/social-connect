@@ -22,12 +22,19 @@ wanted.set(
   header + read(join(backend, 'mobile', 'contract.ts')).replace("from '../contracts'", "from './index'")
 );
 
-// How a picture is fitted must not differ between the web app and this one.
-wanted.set(
-  'instagram-fit.ts',
-  webHeader +
-    read(join(app, '..', 'frontend', 'lib', 'image', 'instagram-fit.ts')).replace("from '@/lib/contracts'", "from './index'")
-);
+// Pure rules that must not differ between the web app and this one.
+const shared = {
+  'instagram-fit.ts': ['image', 'instagram-fit.ts'],
+  'zoned-time.ts': ['time-zone.ts'],
+  'calendar-entries.ts': ['calendar.ts'],
+};
+for (const [name, path] of Object.entries(shared)) {
+  const text = read(join(app, '..', 'frontend', 'lib', ...path))
+    .replace(/from '@\/(lib\/contracts|types\/api)'/g, "from './index'")
+    .replace("from './time-zone'", "from './zoned-time'");
+  if (text.includes("'@/")) throw new Error(`${name} now imports something the app does not have.`);
+  wanted.set(name, webHeader + text);
+}
 
 mkdirSync(target, { recursive: true });
 const present = list(target);

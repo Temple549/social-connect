@@ -30,6 +30,21 @@ export const publicationStatusSchema = z.enum([
 ]);
 export type PublicationStatus = z.infer<typeof publicationStatusSchema>;
 
+/** First match wins: what still needs attention outranks what is finished. */
+const CONTENT_PRIORITY: ReadonlyArray<readonly [PublicationStatus, ContentStatus]> = [
+  ['publishing', 'publishing'],
+  ['needs_review', 'needs_review'],
+  ['queued', 'queued'],
+  ['pending', 'scheduled'],
+  ['failed', 'failed'],
+  ['published', 'published'],
+];
+
+/** A post's status follows from its publications; with none it is a draft. */
+export function contentStatusFrom(statuses: readonly PublicationStatus[]): ContentStatus {
+  return CONTENT_PRIORITY.find(([status]) => statuses.includes(status))?.[1] ?? 'draft';
+}
+
 export const contentSchema = z.object({
   id: idSchema,
   workspace: idSchema,

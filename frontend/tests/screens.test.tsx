@@ -107,7 +107,7 @@ describe('Publishing', () => {
     expect(await screen.findByText('Post on page 1')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText('Post on page 2')).toBeTruthy();
-    expect(sent).toHaveLength(2);
+    expect(sent.filter(({ name }) => name === 'listContent')).toHaveLength(2);
   });
 });
 

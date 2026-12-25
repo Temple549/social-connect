@@ -52,6 +52,10 @@ also names the status it expects, so a stale process cannot overwrite a newer on
 queued, scheduled, failed, published. With none, it is a draft. One platform published and the other
 failed therefore shows as Failed, with the result per platform on the post's page.
 
+**Moving** (`PATCH /content/:id/time`) gives the waiting publications a new operation at another time, through the same
+transaction as scheduling. It is refused unless the post still waits for the time the user saw and no part of it is
+`queued` or `publishing`. Rescheduling (`/schedule`) can also change accounts, and drops platforms that are left out.
+
 **Cancelling** (`POST /content/:id/unschedule`) removes the publications that are `pending` or `queued`. If none
 remain, the post is a draft again. A worker claiming one at the same moment conflicts with the transaction, so it is
 either sent or cancelled, never both.

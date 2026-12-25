@@ -11,8 +11,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Pager } from '@/components/ui/Pager';
 import { usePublishedPlatforms } from '@/lib/hooks/usePublishedPlatforms';
 import { PLATFORM_NAMES } from '@/lib/platforms';
+import { useTimeZone } from '@/lib/hooks/useTimeZone';
 import { PlatformTabs } from './PlatformTabs';
-import { format } from 'date-fns';
 
 interface CommentsProps {
   contentId: string;
@@ -27,6 +27,7 @@ function CommentText({ message }: { message: string }) {
 }
 
 export function Comments({ contentId }: CommentsProps) {
+  const { format } = useTimeZone();
   const publications = usePublishedPlatforms(contentId);
   const selectedPlatform = publications.selected;
   const [page, setPage] = useState(1);
@@ -141,7 +142,7 @@ export function Comments({ contentId }: CommentsProps) {
                     </p>
                     {comment.postedAt && (
                       <p className="text-xs text-gray-500">
-                        {format(new Date(comment.postedAt), 'MMM d, yyyy h:mm a')}
+                        {format(comment.postedAt)}
                       </p>
                     )}
                   </div>
@@ -156,7 +157,7 @@ export function Comments({ contentId }: CommentsProps) {
                       <li key={reply.id}>
                         <p className="text-xs text-gray-500">
                           <span className="font-medium text-gray-900">{reply.authorName ?? 'Name not shared'}</span>
-                          {reply.postedAt && ` · ${format(new Date(reply.postedAt), 'MMM d, h:mm a')}`}
+                          {reply.postedAt && ` · ${format(reply.postedAt, 'shortDateTime')}`}
                         </p>
                         <CommentText message={reply.message} />
                       </li>

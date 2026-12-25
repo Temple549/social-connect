@@ -10,7 +10,7 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Pager } from '@/components/ui/Pager';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
-import { format } from 'date-fns';
+import { useTimeZone } from '@/lib/hooks/useTimeZone';
 
 // Content pages require authentication and cannot be statically generated
 export const dynamic = 'force-dynamic';
@@ -24,6 +24,7 @@ export default function ContentListPage() {
     placeholderData: keepPreviousData,
   });
   const content = data?.data;
+  const { format } = useTimeZone();
 
   const handleCreate = () => {
     router.push('/dashboard/content/new');
@@ -83,13 +84,13 @@ export default function ContentListPage() {
                     </p>
                     <div className="mt-2 flex items-center text-sm text-gray-500">
                       <span>
-                        Created {format(new Date(item.createdAt), 'MMM d, yyyy')}
+                        Created {format(item.createdAt, 'date')}
                       </span>
                       {item.scheduledAt && (
                         <>
                           <span className="mx-2">•</span>
                           <span>
-                            Scheduled for {format(new Date(item.scheduledAt), 'MMM d, yyyy h:mm a')}
+                            Scheduled for {format(item.scheduledAt)}
                           </span>
                         </>
                       )}

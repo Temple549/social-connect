@@ -14,7 +14,7 @@ import { Badge, Button, Card, Icon, Notice, SectionHeader, Txt, type Tone } from
 import { deleteContent, resolvePublication, unscheduleContent } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
 import type { Content, Platform, Publication } from '@/lib/contracts';
-import { describeWhen, formatWhen, platformName } from '@/lib/format';
+import { platformName } from '@/lib/format';
 import { actionsFor } from '@/lib/publishing';
 import {
   contentDetail,
@@ -24,6 +24,7 @@ import {
   publicationsFor,
 } from '@/lib/queries';
 import { radius, space, useTheme } from '@/lib/theme';
+import { useTimeZone } from '@/lib/use-time-zone';
 import { usePublishedPlatforms } from '@/lib/use-published-platforms';
 
 export default function Post() {
@@ -40,6 +41,7 @@ export default function Post() {
 
 function Details({ post }: { post: Content }) {
   const t = useTheme();
+  const { describe } = useTimeZone();
   const client = useQueryClient();
   const media = useQuery(mediaFor(post.id));
   const { platforms, selected, select } = usePublishedPlatforms(post.id);
@@ -56,7 +58,7 @@ function Details({ post }: { post: Content }) {
       <View style={styles.row}>
         <StatusBadge status={post.status} />
         <Txt variant="caption" color={t.muted}>
-          {describeWhen(post)}
+          {describe(post)}
         </Txt>
       </View>
 
@@ -133,13 +135,26 @@ function Actions({ post }: { post: Content }) {
   return (
     <View style={{ gap: space.md }}>
       {error ? <Notice tone="danger" text={error.message} /> : null}
+      {post.status === 'scheduled' && post.scheduledAt ? (
+        <Button
+          title="Change time"
+          icon="time-outline"
+          onPress={() =>
+            router.push({
+              pathname: '/move/[id]',
+              params: { id: post.id, from: post.scheduledAt ?? '' },
+            })
+          }
+        />
+      ) : null}
       {canSchedule ? (
         <Button
           title={
             { draft: 'Publish or schedule', failed: 'Try again' }[post.status as string] ??
-            'Change time or accounts'
+            'Change accounts'
           }
           icon="paper-plane-outline"
+          variant={post.status === 'scheduled' ? 'secondary' : 'primary'}
           onPress={() => router.push(`/publish/${post.id}`)}
         />
       ) : null}
@@ -226,12 +241,13 @@ function Outcome({
   onResolve: (outcome: 'published' | 'not_published') => void;
 }) {
   const t = useTheme();
+  const { when } = useTimeZone();
   const { platform, status, publishedAt, nextAttemptAt, error, platformUrl } = publication;
   const { text, tone } = OUTCOME[status] ?? { text: status, tone: 'neutral' };
   const details = [
-    status === 'published' && publishedAt ? formatWhen(publishedAt) : null,
+    status === 'published' && publishedAt ? when(publishedAt) : null,
     error?.message,
-    nextAttemptAt ? `Next try ${formatWhen(nextAttemptAt)}` : null,
+    nextAttemptAt ? `Next try ${when(nextAttemptAt)}` : null,
   ].filter(Boolean);
 
   return (
