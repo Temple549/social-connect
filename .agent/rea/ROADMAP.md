@@ -108,7 +108,7 @@ Each needs an approved spec first; the calendar also needs the reference-product
 1. Content calendar with explicit timezone and daylight-saving handling: **done**, see [R5.3_REPORT.md](R5.3_REPORT.md)
 2. Per-platform validation and preview before scheduling — **done**, see [R5.1_REPORT.md](R5.1_REPORT.md)
 3. In-app notifications for published, failed and expiring connections: **done**, see [R5.5_REPORT.md](R5.5_REPORT.md). Emails were put off by the owner
-4. Workspace and profile settings
+4. Workspace and profile settings: **planned, not approved yet**, see [R5.9_SPEC.md](R5.9_SPEC.md)
 5. A dashboard home showing real activity: **done**, see [R5.8_REPORT.md](R5.8_REPORT.md)
 6. Fit an image for Instagram (added by the owner, 2026-12-24): **done**, see [R5.2_REPORT.md](R5.2_REPORT.md)
 7. Staying signed in (carried over from R1): **done**, see [R5.4_REPORT.md](R5.4_REPORT.md)
