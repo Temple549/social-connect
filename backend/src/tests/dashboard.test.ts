@@ -279,7 +279,7 @@ test('a post deleted at that moment is left out', async () => {
   assert.deepEqual((await home()).comingUp.map(({ caption }) => caption), ['Stays']);
 });
 
-test('38,000 comments do not slow the page down', async () => {
+test('38,000 comments are not all searched for answers', async () => {
   const workspace = new Types.ObjectId(owner.workspaceId);
   const posts: Array<{ content: Types.ObjectId; publication: Types.ObjectId }> = [];
   for (let n = 0; n < 30; n += 1) {
@@ -298,8 +298,14 @@ test('38,000 comments do not slow the page down', async () => {
   }).flat();
   await Comment.collection.insertMany(comments);
   assert.deepEqual(await open(), ['m9', 'm19', 'm29', 'm39']);
-  const started = performance.now();
+
+  // Not measured in seconds, which depend on the computer: the database reads each comment once,
+  // and looks for answers only until there are enough open ones
+  const database = mongoose.connection.db!;
+  await database.command({ profile: 2 });
   await home();
-  const took = performance.now() - started;
-  assert.ok(took < 1_000, `took ${Math.round(took)} ms`);
+  await database.command({ profile: 0 });
+  const reads = await database.collection('system.profile').find({ ns: `${database.databaseName}.comments`, op: 'command' }).toArray();
+  assert.equal(reads.length, 1);
+  assert.ok(reads[0].docsExamined < comments.length + 100, `read ${reads[0].docsExamined}`);
 });
