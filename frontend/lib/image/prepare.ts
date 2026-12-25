@@ -6,17 +6,20 @@ const LONGEST_SIDE = 4096;
 
 const EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif' } as const;
 type Publishable = keyof typeof EXTENSIONS;
-type Kind = Publishable | 'heic' | 'video' | 'other';
+type Kind = Publishable | 'heic' | 'video' | 'webm' | 'other';
+
+/** How MP4 and MOV files can begin. Most begin with `ftyp`. */
+const VIDEO_BOXES = new Set(['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip']);
 
 /** What a file really is, from its first bytes. Names and types are often wrong for saved web pictures. */
-async function kindOf(file: File): Promise<Kind> {
+export async function kindOf(file: File): Promise<Kind> {
   const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
   const text = String.fromCharCode(...bytes);
   if (text.startsWith('\xff\xd8\xff')) return 'image/jpeg';
   if (text.startsWith('\x89PNG')) return 'image/png';
   if (text.startsWith('GIF8')) return 'image/gif';
-  if (text.startsWith('\x1a\x45\xdf\xa3')) return 'video';
-  if (text.slice(4, 8) === 'ftyp') {
+  if (text.startsWith('\x1a\x45\xdf\xa3')) return 'webm';
+  if (VIDEO_BOXES.has(text.slice(4, 8))) {
     const brand = text.slice(8, 12);
     if (/^(hei|hev|mif1|msf1)/.test(brand)) return 'heic';
     return /^avi[fs]/.test(brand) ? 'other' : 'video';
@@ -55,7 +58,6 @@ export interface PreparedImage {
 /** Make a chosen file ready to publish, or fail with a reason for the user. */
 export async function prepareImage(file: File): Promise<PreparedImage> {
   const kind = await kindOf(file);
-  if (kind === 'video') throw new Error('Videos cannot be published yet. Please choose an image.');
   const isTooLarge = file.size > MAX_FILE_SIZE;
   if (kind === 'image/gif' && isTooLarge) {
     // As a JPEG it would no longer move

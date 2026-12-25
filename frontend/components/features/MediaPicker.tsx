@@ -3,20 +3,22 @@
 import clsx from 'clsx';
 import Image from 'next/image';
 import { useEffect, useId, useState, type DragEvent, type ReactNode } from 'react';
+import { Button } from '@/components/ui/Button';
+import { isVideoFile } from '@/lib/api/media';
 
-/** What browsers can open. Formats that cannot be published are converted by prepareImage. */
-const OFFERED = 'image/jpeg,image/png,image/gif,image/webp,image/avif,image/bmp';
+/** What can be made ready to publish; see prepareFile. */
+const OFFERED = 'image/jpeg,image/png,image/gif,image/webp,image/avif,image/bmp,video/mp4,video/quicktime,.mp4,.mov';
 
-interface ImagePickerProps {
-  /** Receives the file as it was chosen; see prepareImage. */
+interface MediaPickerProps {
+  /** Receives the file as it was chosen; see prepareFile. */
   onChoose: (file: File) => void;
   /** Why the last file could not be used. */
   problem?: string;
   label?: string;
 }
 
-/** A button that opens the device's pictures. A picture can also be dropped on it. */
-export function ImagePicker({ onChoose, problem, label = 'Add image' }: ImagePickerProps) {
+/** A button that opens the device's pictures and videos. A file can also be dropped on it. */
+export function MediaPicker({ onChoose, problem, label = 'Add image or video' }: MediaPickerProps) {
   const id = useId();
   const [tooMany, setTooMany] = useState(false);
   const [isOver, setIsOver] = useState(false);
@@ -27,7 +29,7 @@ export function ImagePicker({ onChoose, problem, label = 'Add image' }: ImagePic
     if (files.length === 1) onChoose(files[0]);
   };
 
-  const message = tooMany ? 'Please choose one image. A post can have only one.' : problem;
+  const message = tooMany ? 'Please choose one file. A post can have only one.' : problem;
 
   return (
     <div>
@@ -54,7 +56,7 @@ export function ImagePicker({ onChoose, problem, label = 'Add image' }: ImagePic
           accept={OFFERED}
           onChange={(event) => {
             choose(event.target.files);
-            // So that the same picture can be chosen again
+            // So that the same file can be chosen again
             event.target.value = '';
           }}
           aria-describedby={`${id}-hint`}
@@ -67,8 +69,8 @@ export function ImagePicker({ onChoose, problem, label = 'Add image' }: ImagePic
           {label}
         </label>
         <p id={`${id}-hint`} className="text-xs text-gray-600">
-          Or drop a picture here. JPEG works on Facebook and Instagram; PNG and GIF on Facebook only. Other pictures become a
-          JPEG.
+          Or drop a file here. JPEG works on Facebook and Instagram; PNG and GIF on Facebook only. Other pictures become a
+          JPEG. Videos: MP4 or MOV, up to 100 MB.
         </p>
       </div>
       {message && (
@@ -80,8 +82,34 @@ export function ImagePicker({ onChoose, problem, label = 'Add image' }: ImagePic
   );
 }
 
-/** The picture that was chosen, before it is on the server. */
-export function ChosenImage({ file, children }: { file: File; children?: ReactNode }) {
+/**
+ * A video to watch before publishing. Not every browser can show every video, which says nothing
+ * about Facebook and Instagram.
+ */
+export function VideoView({ src, label, className }: { src: string; label: string; className?: string }) {
+  const [cannotShow, setCannotShow] = useState(false);
+  if (cannotShow) {
+    return (
+      <p className="p-4 text-center text-sm text-gray-600">
+        This browser cannot show this video. It can be published all the same.
+      </p>
+    );
+  }
+  return (
+    <video
+      src={src}
+      aria-label={label}
+      controls
+      playsInline
+      preload="metadata"
+      onError={() => setCannotShow(true)}
+      className={className}
+    />
+  );
+}
+
+/** The picture or video that was chosen, before it is on the server. */
+export function ChosenFile({ file, children }: { file: File; children?: ReactNode }) {
   const [url, setUrl] = useState<string>();
   useEffect(() => {
     const address = URL.createObjectURL(file);
@@ -91,7 +119,10 @@ export function ChosenImage({ file, children }: { file: File; children?: ReactNo
 
   return (
     <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-      {url && (
+      {url && isVideoFile(file) && (
+        <VideoView src={url} label="The chosen video" className="mx-auto max-h-80 max-w-full rounded" />
+      )}
+      {url && !isVideoFile(file) && (
         <Image
           src={url}
           alt="The chosen image"
@@ -108,16 +139,33 @@ export function ChosenImage({ file, children }: { file: File; children?: ReactNo
   );
 }
 
-export function UploadProgress({ percent }: { percent: number }) {
+interface UploadProgressProps {
+  file: File;
+  percent: number;
+  /** For videos, which can take long. */
+  onStop?: () => void;
+}
+
+export function UploadProgress({ file, percent, onStop }: UploadProgressProps) {
+  const isVideo = isVideoFile(file);
+  const text = `Uploading the ${isVideo ? 'video' : 'image'}`;
+
+  // Closing the page would end the upload
+  useEffect(() => {
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, []);
+
   return (
     <div className="space-y-2">
       <p className="flex justify-between text-sm text-gray-700">
-        <span>Uploading the image…</span>
+        <span>{isVideo && percent === 100 ? 'Checking the video…' : `${text}…`}</span>
         <span aria-hidden>{percent}%</span>
       </p>
       <div
         role="progressbar"
-        aria-label="Uploading the image"
+        aria-label={text}
         aria-valuenow={percent}
         aria-valuemin={0}
         aria-valuemax={100}
@@ -125,6 +173,16 @@ export function UploadProgress({ percent }: { percent: number }) {
       >
         <div className="h-2 rounded-full bg-blue-600 transition-all duration-300" style={{ width: `${percent}%` }} />
       </div>
+      {isVideo && percent < 100 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-gray-600">Keep this page open. After a break it goes on where it stopped.</p>
+          {onStop && (
+            <Button type="button" variant="secondary" size="sm" onClick={onStop}>
+              Stop
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

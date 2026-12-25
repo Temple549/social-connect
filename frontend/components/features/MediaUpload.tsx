@@ -1,27 +1,36 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
-import { addImage, listMedia, uploadKey } from '@/lib/api/media';
-import { prepareImage } from '@/lib/image/prepare';
-import { ChosenImage, ImagePicker, UploadProgress } from './ImagePicker';
+import { addMedia, isVideoFile, listMedia, uploadKey } from '@/lib/api/media';
+import { prepareFile } from '@/lib/media/prepare';
+import { ChosenFile, MediaPicker, UploadProgress } from './MediaPicker';
 
-/** Adds the image of an existing post. It uploads as soon as it is chosen, so it cannot be forgotten. */
+/** Adds the picture or video of an existing post. It uploads as soon as it is chosen, so it cannot be forgotten. */
 export function MediaUpload({ contentId }: { contentId: string }) {
   const queryClient = useQueryClient();
   const [percent, setPercent] = useState(0);
+  /** The file as it is sent. Trying again with the same one goes on where a video stopped. */
+  const [ready, setReady] = useState<File | null>(null);
+  const stop = useRef<AbortController | null>(null);
   const media = useQuery({ queryKey: ['media', contentId], queryFn: () => listMedia(contentId) });
 
   const upload = useMutation({
     mutationKey: uploadKey(contentId),
     mutationFn: async ({ file, again }: { file: File; again: boolean }) => {
       setPercent(0);
-      const ready = await prepareImage(file);
-      return addImage(contentId, ready.file, { again, onProgress: setPercent });
+      stop.current = new AbortController();
+      let prepared = again ? ready : null;
+      if (!prepared) {
+        setReady(null);
+        prepared = (await prepareFile(file)).file;
+        setReady(prepared);
+      }
+      return addMedia(contentId, prepared, { again, onProgress: setPercent, signal: stop.current.signal });
     },
-    // Waiting for it means that the picture is in its place when the progress goes
+    // Waiting for it means that the file is in its place when the progress goes
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['media', contentId] }),
@@ -33,8 +42,12 @@ export function MediaUpload({ contentId }: { contentId: string }) {
   if (upload.isPending && file) {
     return (
       <div className="space-y-3">
-        <ChosenImage file={file} />
-        <UploadProgress percent={percent} />
+        <ChosenFile file={ready ?? file} />
+        {ready ? (
+          <UploadProgress file={ready} percent={percent} onStop={() => stop.current?.abort()} />
+        ) : (
+          <p role="status" className="text-sm text-gray-600">Preparing the file…</p>
+        )}
       </div>
     );
   }
@@ -42,7 +55,7 @@ export function MediaUpload({ contentId }: { contentId: string }) {
     return (
       <div role="alert">
         <ErrorMessage
-          title="The image was not uploaded"
+          title={`The ${isVideoFile(ready ?? file) ? 'video' : 'image'} was not uploaded`}
           message={upload.error.message}
           onRetry={() => upload.mutate({ file, again: true })}
           action={
@@ -54,7 +67,7 @@ export function MediaUpload({ contentId }: { contentId: string }) {
       </div>
     );
   }
-  // A post has one image. The button returns when it is removed
+  // A post has one picture or video. The button returns when it is removed
   if (!media.data || media.data.length > 0) return null;
-  return <ImagePicker onChoose={(chosen) => upload.mutate({ file: chosen, again: false })} />;
+  return <MediaPicker onChoose={(chosen) => upload.mutate({ file: chosen, again: false })} />;
 }

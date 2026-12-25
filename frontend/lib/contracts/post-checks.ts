@@ -109,7 +109,9 @@ const countOf = (text: string, pattern: RegExp) => text.match(pattern)?.length ?
 
 type Add = (severity: PostIssue['severity'], code: PostIssue['code'], message: string) => void;
 
-const minutes = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+/** For example "1:05". */
+export const clockLength = (seconds: number): string =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 function checkVideo(platform: Platform, { mimeType, width, height, video }: CheckedPost['media'][number], add: Add): void {
   const name = NAMES[platform];
@@ -125,7 +127,7 @@ function checkVideo(platform: Platform, { mimeType, width, height, video }: Chec
   if (video.duration < min) {
     add('stop', 'VIDEO_TOO_SHORT', `${name} videos must last at least ${min} ${min === 1 ? 'second' : 'seconds'}. This one lasts ${video.duration.toFixed(1)}.`);
   } else if (video.duration > max) {
-    add('stop', 'VIDEO_TOO_LONG', `${name} videos can last at most ${max / 60} minutes. This one lasts ${minutes(video.duration)}.`);
+    add('stop', 'VIDEO_TOO_LONG', `${name} videos can last at most ${max / 60} minutes. This one lasts ${clockLength(video.duration)}.`);
   }
   if (platform === 'facebook') {
     if (video.duration > VIDEO_LIMITS.facebook.doubtfulAbove && video.duration <= max) {

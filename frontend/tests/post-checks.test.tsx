@@ -20,7 +20,7 @@ const post = (changes: Partial<Content> = {}): Content => ({
 });
 const image = (changes: Partial<Media> = {}): Media => ({
   id: ID.other, workspace: ID.workspace, content: ID.content, uploadedBy: ID.user, type: 'image', url: 'https://res.cloudinary.com/x/a.jpg',
-  publicId: 'a', fileName: 'bread.jpg', mimeType: 'image/jpeg', size: 1_000, width: 1080, height: 1080, instagram: null, ...dates, ...changes,
+  publicId: 'a', fileName: 'bread.jpg', mimeType: 'image/jpeg', size: 1_000, width: 1080, height: 1080, instagram: null, video: null, ...dates, ...changes,
 });
 const account = (platform: SocialAccount['platform']): SocialAccount => ({
   id: ID[platform], platform, platformAccountId: 'm', accountName: `My ${platform}`, pageId: 'p', status: 'connected',
@@ -148,7 +148,7 @@ describe('The post page', () => {
       renderScreen(<ContentDetailPage />);
       expect(await screen.findByText('bread.jpg')).toBeTruthy();
       expect(!!screen.queryByRole('button', { name: 'Remove' }), status).toBe(removable);
-      expect(screen.queryByLabelText('Add image'), 'a post has one image').toBeNull();
+      expect(screen.queryByLabelText('Add image or video'), 'a post has one file').toBeNull();
       cleanup();
     }
   });

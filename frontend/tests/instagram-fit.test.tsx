@@ -14,7 +14,7 @@ vi.mock('@/lib/image/picture', () => picture);
 
 const media = (changes: Partial<Media> = {}): Media => ({
   id: ID.other, workspace: ID.workspace, content: ID.content, uploadedBy: ID.user, type: 'image', url: 'https://res.cloudinary.com/x/a.jpg',
-  publicId: 'a', fileName: 'a.jpg', mimeType: 'image/jpeg', size: 1_000, width: 3000, height: 4000, instagram: null, ...dates, ...changes,
+  publicId: 'a', fileName: 'a.jpg', mimeType: 'image/jpeg', size: 1_000, width: 3000, height: 4000, instagram: null, video: null, ...dates, ...changes,
 });
 const copy = { url: 'https://res.cloudinary.com/x/copy.jpg', width: 1440, height: 1800, size: 500 };
 const lastPlan = (): FitPlan => picture.drawFit.mock.calls.at(-1)![2];
