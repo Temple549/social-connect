@@ -86,6 +86,9 @@ is being scheduled.
 Taking a publication is one atomic MongoDB update, so only one worker can win. Just before sending,
 the worker must still hold an unexpired lease; otherwise it stops.
 
+**Several servers** can share one database and one Redis; every post is still sent once. They must run the same
+version: an older one ignores what it does not know. It would send a Reel (`asReel`) as a normal video.
+
 ## After a crash or an unclear answer
 
 A recovery pass runs at startup and every 30 seconds.
