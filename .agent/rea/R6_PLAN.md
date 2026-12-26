@@ -1,7 +1,7 @@
 # R6 — Plan for the launch
 
 - Date: 2026-12-26
-- Status: **Part 1 is done ([R6.1_REPORT.md](R6.1_REPORT.md)). Parts 2 to 6 wait for the owner's approval, one by one. Nothing is bought or online.**
+- Status: **Parts 1 and 2 are done ([R6.1_REPORT.md](R6.1_REPORT.md), [R6.2_REPORT.md](R6.2_REPORT.md)). Parts 3 to 6 wait for the owner's approval, one by one. Nothing is bought or online.**
 - Prices and rules were read on 2026-12-26; sources at the end.
 
 ## Goal
@@ -60,11 +60,11 @@ Each part gets its own specification, tests and approval.
 Join the branches, push the newest work, run the automatic checks for the first time, bring `main` up to date.
 
 **The mobile app's branch `claude/mobile-app-expansion-42659a` is part of it** (owner, 2026-12-26). The online server must
-contain `backend/src/mobile/`, or nobody can sign in to the app. To check when joining:
+contain `backend/src/mobile/`, or nobody can sign in to the app. Checked when joining:
 
 - `/api/v1/mobile/...` answers on the finished image, and `mobile.test` runs with all other tests.
-- `mobile.routes.ts` changes from `authRateLimiter` to `signInRateLimiters` for signing in and `newAccountRateLimiter`
-  for new accounts. Until then new accounts from the app are not limited. Then the old name is removed.
+- `mobile.routes.ts` uses `signInRateLimiters` for signing in and `newAccountRateLimiter` for new accounts. The old
+  name `authRateLimiter` is gone.
 
 The repository is public today; making it private is the owner's decision.
 

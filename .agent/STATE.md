@@ -9,8 +9,8 @@ calendar), R5.4 (staying signed in), R5.5 (notifications), R5.6 (image and capti
 (dashboard home), R5.9 (settings) and R5.10 (dark mode) are complete. R5.11 (videos) is
 complete: the owner published a real video to both accounts on 2026-12-26. R5.12 (Reels on Facebook) is
 complete too, on `feat/r5.12-reels`; the owner published a real Reel the same day. R6, the launch, is planned in
-rea/R6_PLAN.md. Its part 1 (ready for a public server) is complete, on `feat/r6.1-public-server`; part 2 waits for the
-owner's approval and must include the mobile app's branch.
+rea/R6_PLAN.md. Part 1 (ready for a public server) and part 2 (one version with the mobile app, on GitHub) are
+complete. **`main` is the current version; new work starts from it.** Part 3 waits for the owner's approval.
 See rea/R5.1_REPORT.md to rea/R5.5_REPORT.md, rea/R5.6_SPEC.md, rea/R5.8_REPORT.md and rea/R5.9_REPORT.md. R0 to R4 are complete.
 
 Emails need a domain verified at Resend by the owner; until then they reach only the Resend account's own address.

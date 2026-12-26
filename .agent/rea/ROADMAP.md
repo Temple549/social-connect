@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
 - Date: 2026-12-23
-- Status: **R0 to R4 complete, including R2.2. R5 complete (2026-12-26). R6 part 1 complete (2026-12-26). R6 part 2 is NOT approved; it needs owner approval first.**
+- Status: **R0 to R4 complete, including R2.2. R5 complete (2026-12-26). R6 parts 1 and 2 complete (2026-12-26). R6 part 3 is NOT approved; it needs owner approval first.**
 - Finding IDs refer to [DISCOVERY_REPORT.md](DISCOVERY_REPORT.md).
 
 ## Principles
@@ -121,7 +121,7 @@ Out of scope: other networks, team roles, direct messages, AI content, billing, 
 
 ## R6 — Hardening and release (Gate H)
 
-**Planned in [R6_PLAN.md](R6_PLAN.md), in six parts. Part 1 is done, see [R6.1_REPORT.md](R6.1_REPORT.md). Every other part needs the owner's approval.**
+**Planned in [R6_PLAN.md](R6_PLAN.md), in six parts. Parts 1 and 2 are done, see [R6.1_REPORT.md](R6.1_REPORT.md) and [R6.2_REPORT.md](R6.2_REPORT.md). Every other part needs the owner's approval.**
 
 | Task | Fixes |
 |---|---|

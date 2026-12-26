@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-26 - REA R6.2: One version, on GitHub
+- Website, server and mobile app are one version, and `main` is up to date.
+- Website and app share the limits for signing in and new accounts.
+- GitHub checks every pull request: server, website, mobile app and both finished images.
+- Details: rea/R6.2_REPORT.md
+
 ## 2026-12-26 - New start page
 - The look of the mobile app, a post to try, and only what the app really does. Invented numbers and the ads section are gone.
 - The waves flow, the window to try plays by itself, and the parts below move when they come into view.
