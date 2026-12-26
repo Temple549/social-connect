@@ -18,6 +18,7 @@ import { getToken } from '@/lib/auth/session';
 import type { SocialAccount } from '@/types/api';
 import { PostIssues } from './PostIssues';
 import { PostPreview } from './PostPreview';
+import { ReelChoice } from './ReelChoice';
 import { TimeFields } from './TimeFields';
 
 interface PublishModalProps {
@@ -41,6 +42,8 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
   const [mode, setMode] = useState<PublishMode>('now');
   /** The account chosen for each platform. A post goes to at most one account per platform. */
   const [selected, setSelected] = useState<Partial<Record<SocialAccount['platform'], string>>>({});
+  /** Null until the user chooses; then an earlier choice for this post no longer counts. */
+  const [reelChoice, setReelChoice] = useState<boolean | null>(null);
   const { zone, name: zoneName } = useTimeZone();
   const [edited, setEdited] = useState<ClockFields | null>(null);
   const fields = edited ?? suggestedFields(zone);
@@ -66,6 +69,10 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
   const content = useQuery({ queryKey: ['content', contentId], queryFn: () => getContent(contentId) });
   const media = useQuery({ queryKey: ['media', contentId], queryFn: () => listMedia(contentId) });
   const post = content.data && media.data ? { caption: content.data.caption, media: media.data } : undefined;
+
+  const hasVideo = post?.media.some(({ type }) => type === 'video') ?? false;
+  const asReel =
+    hasVideo && (reelChoice ?? publications.find(({ platform }) => platform === 'facebook')?.asReel ?? false);
 
   const published = new Set(
     publications.filter(({ status }) => status === 'published').map(({ platform }) => platform)
@@ -99,7 +106,7 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
   const hasConnectedAccounts = offered.length > 0;
 
   const issuesFor = (platform: SocialAccount['platform']): PostIssue[] => {
-    const own = post ? checkPost(platform, post) : [];
+    const own = post ? checkPost(platform, post, asReel) : [];
     const known = new Set(own.map(({ code }) => code));
     return [...own, ...refused.filter((issue) => issue.platform === platform && !known.has(issue.code))];
   };
@@ -113,7 +120,11 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
   };
 
   const handlePublish = () => {
-    const targets: ScheduleTarget[] = chosen.map(({ id, platform }) => ({ platform, socialAccountId: id }));
+    const targets: ScheduleTarget[] = chosen.map(({ id, platform }) => ({
+      platform,
+      socialAccountId: id,
+      ...(platform === 'facebook' && asReel ? { asReel } : {}),
+    }));
 
     if (targets.length === 0) {
       setError('Please select at least one account to publish to');
@@ -245,8 +256,18 @@ export function PublishModal({ contentId, onClose, onSuccess }: PublishModalProp
                   </label>
                   {isChosen && post && (
                     <div className="space-y-3 border-t border-gray-100 p-3">
+                      {account.platform === 'facebook' && hasVideo && (
+                        <ReelChoice
+                          asReel={asReel}
+                          onChange={(value) => {
+                            setReelChoice(value);
+                            setError(null);
+                            setRefused([]);
+                          }}
+                        />
+                      )}
                       <PostIssues issues={issuesFor(account.platform)} />
-                      <PostPreview account={account} {...post} />
+                      <PostPreview account={account} asReel={asReel} {...post} />
                     </div>
                   )}
                 </div>

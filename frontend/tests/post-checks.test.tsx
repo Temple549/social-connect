@@ -28,7 +28,7 @@ const account = (platform: SocialAccount['platform']): SocialAccount => ({
 });
 const publication = (platform: SocialAccount['platform'], status: Publication['status']): Publication => ({
   id: platform === 'facebook' ? ID.publication : ID.user, workspace: ID.workspace, content: ID.content, socialAccount: ID[platform], platform, status, attempts: 1,
-  platformPostId: null, platformUrl: null, publishedAt: null, lastAttemptAt: null, nextAttemptAt: null, error: null, ...dates,
+  platformPostId: null, asReel: false, platformUrl: null, publishedAt: null, lastAttemptAt: null, nextAttemptAt: null, error: null, ...dates,
 });
 
 function openWindow(content: Content, media: Media[]) {

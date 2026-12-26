@@ -27,7 +27,7 @@ const post = (status: Content['status']): Content => ({
 });
 const publication = (changes: Partial<Publication>): Publication => ({
   id: ID.publication, workspace: ID.workspace, content: ID.content, socialAccount: ID.facebook, platform: 'facebook',
-  status: 'pending', attempts: 1, platformPostId: null, platformUrl: null, publishedAt: null, lastAttemptAt: null, nextAttemptAt: null, error: null, ...dates, ...changes,
+  status: 'pending', attempts: 1, platformPostId: null, asReel: false, platformUrl: null, publishedAt: null, lastAttemptAt: null, nextAttemptAt: null, error: null, ...dates, ...changes,
 });
 const account = (platform: 'facebook' | 'instagram'): SocialAccount => ({
   id: ID[platform], platform, platformAccountId: 'm', accountName: `My ${platform}`, pageId: 'p', status: 'connected',

@@ -7,10 +7,12 @@ interface PostPreviewProps {
   account: Pick<SocialAccount, 'platform' | 'accountName'>;
   caption: string | null;
   media: Media[];
+  /** Whether a video goes to Facebook as a Reel. */
+  asReel?: boolean;
 }
 
 /** Roughly how a post will look. Nothing is imitated that the platforms do not document. */
-export function PostPreview({ account, caption, media }: PostPreviewProps) {
+export function PostPreview({ account, caption, media, asReel = false }: PostPreviewProps) {
   const [only] = media.length === 1 ? media : [];
   const original = only?.type === 'image' ? only : undefined;
   const video = only?.type === 'video' ? only : undefined;
@@ -36,6 +38,7 @@ export function PostPreview({ account, caption, media }: PostPreviewProps) {
       {account.platform === 'instagram' && text}
       <figcaption className="border-t border-gray-100 px-3 py-2 text-xs text-gray-500">
         {video && account.platform === 'instagram' && 'Instagram shows videos as Reels. '}
+        {video && account.platform === 'facebook' && asReel && 'Facebook shows it as a Reel. '}
         Approximate. {PLATFORM_NAMES[account.platform]} may show it slightly differently.
       </figcaption>
     </figure>

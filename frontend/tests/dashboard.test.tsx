@@ -212,7 +212,7 @@ describe('When something cannot be loaded', () => {
 describe('The page of a post', () => {
   const publication = (platform: 'facebook' | 'instagram', status: Publication['status']): Publication => ({
     id: platform === 'facebook' ? ID.publication : ID.other, workspace: ID.workspace, content: ID.content, socialAccount: ID[platform], platform, status, attempts: 1,
-    platformPostId: status === 'published' ? '1' : null, platformUrl: null, publishedAt: status === 'published' ? DATE : null, lastAttemptAt: DATE, nextAttemptAt: null, error: null, ...dates,
+    platformPostId: status === 'published' ? '1' : null, asReel: false, platformUrl: null, publishedAt: status === 'published' ? DATE : null, lastAttemptAt: DATE, nextAttemptAt: null, error: null, ...dates,
   });
   const comment = (platform: 'facebook' | 'instagram'): Comment => ({
     id: ID.user, workspace: ID.workspace, content: ID.content, publication: ID.publication, socialAccount: ID[platform], platform, platformCommentId: '1', parentComment: null,

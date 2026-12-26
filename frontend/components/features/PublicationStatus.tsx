@@ -119,7 +119,10 @@ export function PublicationStatus({ contentId }: PublicationStatusProps) {
               <div className="flex items-start gap-3">
                 <span className={`text-xl ${platform.color}`}>{platform.icon}</span>
                 <div>
-                  <p className="text-sm font-medium text-gray-900">{platform.name}</p>
+                  <p className="text-sm font-medium text-gray-900">
+                    {platform.name}
+                    {publication.asReel && ' Reel'}
+                  </p>
                   <div className="flex items-center gap-2 mt-1">
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium ${status.color}`}

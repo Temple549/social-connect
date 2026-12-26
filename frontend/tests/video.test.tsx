@@ -298,7 +298,7 @@ describe('The page of a post with a video', () => {
 
   it('says that Facebook is preparing it', async () => {
     const publication: Publication = {
-      id: ID.publication, workspace: ID.workspace, content: ID.content, socialAccount: ID.facebook, platform: 'facebook', status: 'publishing', attempts: 1, platformPostId: null, platformUrl: null,
+      id: ID.publication, workspace: ID.workspace, content: ID.content, socialAccount: ID.facebook, platform: 'facebook', asReel: false, status: 'publishing', attempts: 1, platformPostId: null, platformUrl: null,
       publishedAt: null, lastAttemptAt: DATE, nextAttemptAt: null, error: { code: 'VIDEO_PROCESSING', message: 'Facebook is preparing the video. This can take some minutes.' }, ...dates,
     };
     stubApi({ getWorkspace: { data: authResult().workspace }, listPublications: { data: [publication] } });
