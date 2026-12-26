@@ -3,6 +3,12 @@
 This guide covers deploying Social Connect in various environments.
 
 
+> **Since R6.1**
+> - `docker-compose.yml` runs everything behind an https proxy. Only the proxy is reachable from outside. Set `WEBSITE_HOST` and `API_HOST`, both on one main domain.
+> - The server does not start in production with missing or sample settings; it lists what is wrong.
+> - New settings: `ALERT_EMAIL`, `TRUSTED_PROXIES` (set by `docker-compose.yml`). `MONGODB_DB_NAME` is gone: name the database in `MONGODB_URI`.
+> - Parts of this guide below are older. It is rewritten in part 4 of the launch; see `.agent/rea/R6_PLAN.md`.
+>
 > **Since R2.2**
 > - `RESEND_API_KEY` and `MAIL_FROM` are required.
 > - `NEXT_PUBLIC_API_URL` is built into the frontend image. Set it in `.env` before building, and rebuild to change it.
@@ -56,9 +62,9 @@ docker-compose logs -f
 
 ### 3. Access
 
-- **Frontend:** http://localhost:3000
-- **Backend API:** http://localhost:5000
-- **API Docs:** http://localhost:5000/api-docs
+- **Website:** https://WEBSITE_HOST
+- **API:** https://API_HOST
+- **API docs:** only when developing, at http://localhost:5000/api-docs
 
 ### 4. Stop Services
 

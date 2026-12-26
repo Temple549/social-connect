@@ -45,3 +45,10 @@
 ## External providers
 - Treat provider responses as untrusted.
 - Never expose raw provider secrets/errors to clients.
+
+## Public server
+- With `NODE_ENV=production` the server checks its settings first (`config/production-settings.ts`) and names what is wrong, never a value.
+- `TRUSTED_PROXIES` must be the real number of proxies. Too high lets visitors invent their address and escape the limits; too low makes all visitors one.
+- Limits: `middleware/rate-limit.middleware.ts`. Every limit needs its own name. Emails are stored as a hash.
+- `/api-docs` exists only outside production.
+- Reports by email hold no addresses, tokens or IDs. What is logged with `log.error` can end up there, so its message must not contain such things.

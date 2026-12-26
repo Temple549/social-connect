@@ -271,3 +271,15 @@ Picture and sound stay byte for byte the same.
 A normal video stays the default, because it fits every shape and length. In June 2025 Meta announced that all videos on
 Facebook will become Reels; its developer pages do not say whether that includes videos sent by apps. If the real test
 shows that it does, the choice can be removed again.
+
+### Limits per address and email (2026-12-26, R6.1)
+Mobile networks put thousands of people behind one address. Five wrong passwords therefore block one account from one
+address, and only fifty block the address.
+
+### Problems are reported by our own emails, without an outside service (2026-12-26, R6.1)
+It needs no further account and sends no data elsewhere. It cannot report that the whole server is gone; a watcher from
+outside does that in part 4.
+
+### https belongs to the system (2026-12-26, R6.1)
+`docker-compose.yml` includes the proxy, because the app refuses to be public without https. Developing still works
+without it.

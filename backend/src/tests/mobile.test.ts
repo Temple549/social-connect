@@ -184,6 +184,16 @@ test('signing out other devices ends only those of the same user', async () => {
   assert.equal((await call('mobileAccount', { body: { loginToken: phone.loginToken } })).status, 401);
 });
 
+test('guessing the password of one person stops after five tries, and nobody else is locked out', async () => {
+  const [victim, neighbour] = [await signUp(), await signUp()];
+  const signIn = (email: string, password: string) => call('mobileLogin', { body: { email, password } });
+  for (let n = 0; n < 5; n += 1) {
+    assert.equal((await signIn(victim.email, `Wrong${n}`)).status, 401);
+  }
+  assert.equal((await signIn(victim.email, 'Password123')).status, 429);
+  assert.equal((await signIn(neighbour.email, 'Password123')).status, 200);
+});
+
 test('the server says which apps are too old, and never the one it is released with', async () => {
   const { status, body } = await call('mobileApp');
   assert.equal(status, 200);

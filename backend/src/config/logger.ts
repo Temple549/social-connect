@@ -98,12 +98,23 @@ function sanitizeMetadata(meta: Record<string, unknown>): Record<string, unknown
 	return sanitized;
 }
 
+type ErrorListener = (message: string, meta?: Record<string, unknown>) => void;
+const errorListeners = new Set<ErrorListener>();
+
+/** Hear about every error that is logged, without its sensitive fields. Returns how to stop. */
+export function onLoggedError(listener: ErrorListener): () => void {
+	errorListeners.add(listener);
+	return () => errorListeners.delete(listener);
+}
+
 /**
  * Logger wrapper with automatic metadata sanitization
  */
 export const log = {
 	error(message: string, meta?: Record<string, unknown>) {
-		logger.error(message, meta ? sanitizeMetadata(meta) : undefined);
+		const safe = meta ? sanitizeMetadata(meta) : undefined;
+		logger.error(message, safe);
+		for (const listener of errorListeners) listener(message, safe);
 	},
 
 	warn(message: string, meta?: Record<string, unknown>) {

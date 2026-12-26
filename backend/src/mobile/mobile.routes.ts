@@ -4,10 +4,11 @@ import type { ChangePasswordInput, LoginInput, RegisterInput } from '../contract
 import { AuthenticationError } from '../errors';
 import { authenticate } from '../middleware/auth.middleware';
 import {
-  authRateLimiter,
+  newAccountRateLimiter,
   oauthRateLimiter,
   passwordChangeRateLimiter,
   renewRateLimiter,
+  signInRateLimiters,
 } from '../middleware/rate-limit.middleware';
 import { queryOf, validateRequest } from '../middleware/validation.middleware';
 import { requireWorkspace } from '../middleware/workspace.middleware';
@@ -59,7 +60,7 @@ mobileRouter.get('/app', (_req, res) => {
 
 mobileRouter.post(
   '/auth/register',
-  authRateLimiter,
+  newAccountRateLimiter,
   validateRequest(mobileEndpoints.mobileRegister),
   handle(async (req, res) => {
     const session = await signInApp(await register(req.body as RegisterInput));
@@ -69,7 +70,7 @@ mobileRouter.post(
 
 mobileRouter.post(
   '/auth/login',
-  authRateLimiter,
+  signInRateLimiters,
   validateRequest(mobileEndpoints.mobileLogin),
   handle(async (req, res) => {
     const session = await signInApp(await login(req.body as LoginInput));

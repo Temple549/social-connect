@@ -25,8 +25,9 @@ backend and web branches: only finished, working steps are brought over. Setup i
 | R5.10 | Appearance in Settings: same as this phone, light or dark. Kept on the phone (`lib/appearance.ts`); also turns the system's date pickers, keyboards and alerts |
 | R5.11 | Film or choose a video. Checked on the phone, sent to Cloudinary in parts (`lib/video/`), goes on after a break. An uploaded video loads only after a tap, to save data and Cloudinary credits |
 | R5.12 | "Video" or "Reel" for Facebook when publishing. Rescheduling keeps the last choice, and the post says "Facebook Reel" |
+| R6.1 | The limits against guessing passwords count per person and address, also for signing in from the app; new accounts from the app are limited like those from the website. Crashes of the app itself are not reported yet: R6.1 reports only the server's errors |
 
-Followed up to `feat/r5.12-reels` at `c259868`. The owner published a video and a Reel for real from the website on 2026-12-26. The owner went through the app on a phone the same day ([MOBILE_PHONE_CHECK.md](MOBILE_PHONE_CHECK.md)).
+Followed up to `feat/r6.1-public-server` at `6d134ee`. The owner published a video and a Reel for real from the website on 2026-12-26. The owner went through the app on a phone the same day ([MOBILE_PHONE_CHECK.md](MOBILE_PHONE_CHECK.md)).
 
 ## What the app adds to the backend
 
@@ -52,7 +53,7 @@ responses are unchanged.
   of the person who started.
 
 Shared files touched: `app.ts` (mounts the folder),
-`meta.service.ts` and `meta-callback.controller.ts` (the optional marker), `package.json` (one test).
+`meta.service.ts` and `meta-callback.controller.ts` (the optional marker).
 
 ## Decisions
 

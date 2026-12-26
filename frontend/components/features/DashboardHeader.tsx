@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Logo } from '@/components/ui/Logo';
 import type { User, Workspace } from '@/types/api';
 import { NotificationBell } from './NotificationBell';
 import { ThemeButton } from './ThemeChoice';
@@ -37,6 +38,8 @@ export function DashboardHeader({ user, workspace, onLogout }: DashboardHeaderPr
     <header className="bg-white shadow-sm border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center">
         <p className="flex h-14 flex-shrink-0 items-center text-xl font-bold text-gray-900 xl:h-16">
+          {/* On a phone there is room for the name only */}
+          <Logo className="mr-2 hidden h-7 w-7 sm:block" />
           Social Connect
         </p>
 

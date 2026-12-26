@@ -1,56 +1,61 @@
+import type { Server } from 'node:http';
 import app from './app';
 import database from './config/database';
 import env from './config/env';
 import { log } from './config/logger';
 import { PasswordResetToken } from './models/PasswordResetToken';
-import { initializeWorkers, shutdownWorkers } from './queues/init-workers';
-import { startAccountChecks, stopAccountChecks } from './services/account-check.service';
-import { startEngagementSync, stopEngagementSync } from './services/engagement-sync.service';
-import { startUploadCleaning, stopUploadCleaning } from './services/video-upload.service';
-import { startPublicationRecovery, stopPublicationRecovery } from './services/publication-recovery.service';
+import { initializeWorkers } from './queues/init-workers';
+import { startAccountChecks } from './services/account-check.service';
+import { startEngagementSync } from './services/engagement-sync.service';
+import { reportBeforeEnding, startErrorReports } from './services/error-report.service';
+import { startPublicationRecovery } from './services/publication-recovery.service';
+import { startUploadCleaning } from './services/video-upload.service';
+import { shutDown } from './shutdown';
 
 const WORKER_RETRY_MS = 30_000;
 
+let server: Server | undefined;
+let isEnding = false;
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** Nothing can go on after this. The web host starts the server again. */
+async function endWith(message: string, error: unknown): Promise<void> {
+  log.error(message, { error: messageOf(error), stack: error instanceof Error ? error.stack : undefined });
+  if (isEnding) return;
+  isEnding = true;
+  await reportBeforeEnding();
+  process.exit(1);
+}
+
 /** Start the queue workers, trying again until Redis is reachable. */
 const startWorkers = async (): Promise<void> => {
+  if (isEnding) return;
   try {
     await initializeWorkers();
   } catch (error) {
-    log.warn('Background workers could not start. Trying again shortly.', {
-      error: error instanceof Error ? error.message : String(error),
-    });
+    log.warn('Background workers could not start. Trying again shortly.', { error: messageOf(error) });
     setTimeout(() => void startWorkers(), WORKER_RETRY_MS).unref();
   }
 };
 
 const startServer = async (): Promise<void> => {
+  startErrorReports();
   try {
-    // Connect to the database (required)
     await database();
-    log.info('Connected to MongoDB successfully');
-    
     await PasswordResetToken.createIndexes();
-    log.info('Password reset indexes initialized');
-    
   } catch (error) {
-    log.error("Failed to initialize the database", { 
-      error: error instanceof Error ? error.message : String(error) 
-    });
-    process.exit(1); // Exit the process with an error code
+    await endWith('The database could not be prepared', error);
+    return;
   }
 
-
-  app.listen(env.PORT, (error?: Error) => {
+  server = app.listen(env.PORT, (error?: Error) => {
     if (error) {
       // Otherwise this process would publish in the background without serving the API.
-      log.error('The API could not start', { port: env.PORT, error: error.message });
-      process.exit(1);
+      void endWith(`The API could not start on port ${env.PORT}`, error);
+      return;
     }
-    log.info(`Social Connect API running on port ${env.PORT}`, {
-      nodeEnv: env.NODE_ENV,
-      apiVersion: env.API_VERSION,
-      apiDocsUrl: `http://localhost:${env.PORT}/api-docs`,
-    });
+    log.info(`Social Connect API running on port ${env.PORT}`, { nodeEnv: env.NODE_ENV, apiVersion: env.API_VERSION });
 
     // None of these needs Redis to be up yet: workers start once it answers, and until then
     // recovery keeps track of what is due.
@@ -62,35 +67,15 @@ const startServer = async (): Promise<void> => {
   });
 };
 
-// Graceful shutdown handlers
-const gracefulShutdown = async (signal: string): Promise<void> => {
-  log.info(`${signal} signal received: closing server gracefully`);
-  
-  try {
-    stopPublicationRecovery();
-    stopEngagementSync();
-    stopAccountChecks();
-    stopUploadCleaning();
-    // Try to shutdown workers gracefully (may not be initialized if Redis wasn't available)
-    try {
-      await shutdownWorkers();
-    } catch (shutdownError) {
-      log.warn('Error during worker shutdown (may not have been initialized)', {
-        error: shutdownError instanceof Error ? shutdownError.message : String(shutdownError),
-      });
-    }
-    
-    log.info('Server shutdown complete');
-    process.exit(0);
-  } catch (error) {
-    log.error('Error during shutdown', {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    process.exit(1);
-  }
-};
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(signal, () => {
+    if (isEnding) return;
+    isEnding = true;
+    log.info(`${signal} received: finishing what is running`);
+    void shutDown(server).then((isFinished) => process.exit(isFinished ? 0 : 1));
+  });
+}
+process.on('uncaughtException', (error) => void endWith('The server stopped after an unexpected error', error));
+process.on('unhandledRejection', (error) => void endWith('The server stopped after an unexpected error', error));
 
-process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
-process.on('SIGINT', () => gracefulShutdown('SIGINT'));
-
-startServer();
+void startServer();

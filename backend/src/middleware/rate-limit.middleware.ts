@@ -1,138 +1,187 @@
+import { createHash } from 'node:crypto';
 import { NextFunction, Request, Response } from 'express';
+import { log } from '../config/logger';
+import { rateLimitConfig } from '../config/rate-limits';
+import { getRedisClient, isRedisConnected } from '../config/redis';
 import { RateLimitError } from '../errors';
+import { visitorOf } from '../utils/client-address';
+import { within } from '../utils/within';
 
-interface RateLimitStore {
-  [key: string]: {
-    count: number;
-    resetAt: number;
-  };
+const MINUTE = 60_000;
+
+interface Attempts {
+  count: number;
+  /** Until the count starts again. */
+  waitMs: number;
 }
 
-const store: RateLimitStore = {};
-let nextLimiterId = 0;
+/** Both steps in one, so a count can never stay without an end. */
+const COUNT = `
+local count = redis.call('INCR', KEYS[1])
+if count == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
+return {count, redis.call('PTTL', KEYS[1])}`;
+/** A count that ended meanwhile must not come back, below zero and without an end. */
+const GIVE_BACK = `
+if tonumber(redis.call('GET', KEYS[1]) or '0') > 0 then redis.call('DECR', KEYS[1]) end
+return 1`;
 
-// Clean up expired entries every 5 minutes
-const cleanupTimer = setInterval(() => {
+/** Used while Redis is away: nobody is locked out, and nothing is unlimited. */
+const memory = new Map<string, { count: number; endsAt: number }>();
+setInterval(() => {
+  for (const [key, { endsAt }] of memory) if (endsAt <= Date.now()) memory.delete(key);
+}, 5 * MINUTE).unref();
+
+function countInMemory(key: string, windowMs: number): Attempts {
   const now = Date.now();
-  Object.keys(store).forEach(key => {
-    if (store[key].resetAt < now) {
-      delete store[key];
+  const known = memory.get(key);
+  const entry = known && known.endsAt > now ? known : { count: 0, endsAt: now + windowMs };
+  entry.count += 1;
+  memory.set(key, entry);
+  return { count: entry.count, waitMs: entry.endsAt - now };
+}
+
+async function inRedis(script: string, key: string, ...values: number[]): Promise<unknown> {
+  const redis = await getRedisClient();
+  return within(rateLimitConfig.redisTimeoutMs, redis.eval(script, 1, key, ...values), 'Redis');
+}
+
+/** Counts one attempt, and returns how to take it back. */
+async function countAttempt(key: string, windowMs: number): Promise<Attempts & { giveBack: () => void }> {
+  if (isRedisConnected()) {
+    try {
+      const [count, waitMs] = (await inRedis(COUNT, key, windowMs)) as [number, number];
+      const giveBack = () => void inRedis(GIVE_BACK, key).catch(() => undefined);
+      return { count, waitMs, giveBack };
+    } catch (error) {
+      log.warn('Attempts are counted in memory, because Redis did not answer', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
     }
-  });
-}, 5 * 60 * 1000);
-cleanupTimer.unref?.();
+  }
+  const giveBack = () => {
+    const entry = memory.get(key);
+    if (entry && entry.count > 0) entry.count -= 1;
+  };
+  return { ...countInMemory(key, windowMs), giveBack };
+}
 
 export interface RateLimitOptions {
+  /** Part of the key, so every limit needs its own. */
+  name: string;
   windowMs: number;
   max: number;
-  message?: string;
-  skipSuccessfulRequests?: boolean;
+  message: string;
+  /** Count only requests that fail. */
+  onlyFailures?: boolean;
+  /**
+   * Count per visitor and email address. Many people share one address, above all in mobile
+   * networks; a mistake of one must not lock out the others.
+   */
+  perEmail?: boolean;
 }
 
-/**
- * Simple in-memory rate limiter.
- * For production, consider using Redis-backed rate limiting.
- */
-export function createRateLimiter(options: RateLimitOptions) {
-  const { windowMs, max, message = 'Too many requests, please try again later.', skipSuccessfulRequests = false } = options;
-  const limiterId = nextLimiterId++;
+/** Signed-in people are counted by who they are, everybody else by address. */
+function whoAsks(req: Request, perEmail: boolean): string {
+  if (req.userId) return `user:${req.userId}`;
+  const visitor = visitorOf(req.ip ?? req.socket.remoteAddress);
+  const email: unknown = perEmail ? (req.body as { email?: unknown } | undefined)?.email : undefined;
+  if (typeof email !== 'string') return visitor;
+  return `${visitor}:${createHash('sha256').update(email.trim().toLowerCase()).digest('hex').slice(0, 32)}`;
+}
 
-  return (req: Request, res: Response, next: NextFunction): void => {
-    // Count per signed-in user where known: people behind one proxy share an IP address
-    const client = req.userId || req.ip || req.socket.remoteAddress || 'unknown';
-    const key = `${limiterId}:${client}`;
-    const now = Date.now();
-    
-    // Initialize or get existing rate limit data
-    if (!store[key] || store[key].resetAt < now) {
-      store[key] = {
-        count: 0,
-        resetAt: now + windowMs,
-      };
-    }
-
-    // Increment request count
-    store[key].count++;
-
-    // Check if limit exceeded
-    if (store[key].count > max) {
-      const retryAfter = Math.ceil((store[key].resetAt - now) / 1000);
-      next(new RateLimitError(message, retryAfter));
+/** Attempts are kept in Redis, so all servers share them and a restart forgets nothing. */
+export function createRateLimiter({ name, windowMs, max, message, onlyFailures = false, perEmail = false }: RateLimitOptions) {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const key = `${rateLimitConfig.prefix}:${name}:${whoAsks(req, perEmail)}`;
+    const { count, waitMs, giveBack } = await countAttempt(key, windowMs);
+    if (count > max) {
+      next(new RateLimitError(message, Math.max(1, Math.ceil(waitMs / 1000))));
       return;
     }
-
-    // Add rate limit headers
     res.set('X-RateLimit-Limit', String(max));
-    res.set('X-RateLimit-Remaining', String(Math.max(0, max - store[key].count)));
-    res.set('X-RateLimit-Reset', new Date(store[key].resetAt).toISOString());
-
-    // If configured to skip successful requests, decrement on success
-    if (skipSuccessfulRequests) {
-      const originalSend = res.send;
-      res.send = function (body: unknown) {
-        if (res.statusCode < 400) {
-          store[key].count = Math.max(0, store[key].count - 1);
-        }
-        return originalSend.call(this, body);
-      };
+    res.set('X-RateLimit-Remaining', String(max - count));
+    res.set('X-RateLimit-Reset', new Date(Date.now() + waitMs).toISOString());
+    if (onlyFailures) {
+      res.once('finish', () => {
+        if (res.statusCode < 400) giveBack();
+      });
     }
-
     next();
   };
 }
 
-// Authentication rate limiter: 5 attempts per 15 minutes
-export const authRateLimiter = createRateLimiter({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5,
-  message: 'Too many authentication attempts. Please try again after 15 minutes.',
-  skipSuccessfulRequests: true,
+const TOO_MANY_SIGN_INS = 'Too many authentication attempts. Please try again after 15 minutes.';
+
+/** Wrong passwords for one account, and for all accounts together. */
+export const signInRateLimiters = [
+  createRateLimiter({ name: 'sign-in', windowMs: 15 * MINUTE, max: 5, message: TOO_MANY_SIGN_INS, onlyFailures: true, perEmail: true }),
+  createRateLimiter({ name: 'sign-in-all', windowMs: 15 * MINUTE, max: 50, message: TOO_MANY_SIGN_INS, onlyFailures: true }),
+];
+
+/**
+ * The name the mobile app's routes use. When its branch is joined (R6 part 2), they change to
+ * `signInRateLimiters` and `newAccountRateLimiter`, and this goes.
+ */
+export const authRateLimiter = signInRateLimiters;
+
+/** Every new account sends an email. */
+export const newAccountRateLimiter = createRateLimiter({
+  name: 'new-account',
+  windowMs: 60 * MINUTE,
+  max: rateLimitConfig.newAccountsPerHour,
+  message: 'Too many new accounts from this address. Please try again in an hour.',
 });
 
-// Counts refused renewals only. The login is not guessable; this limits pointless work.
+// The login is not guessable; this limits pointless work.
 export const renewRateLimiter = createRateLimiter({
-  windowMs: 15 * 60 * 1000,
+  name: 'renew',
+  windowMs: 15 * MINUTE,
   max: 100,
   message: 'Too many requests. Please try again later.',
-  skipSuccessfulRequests: true,
+  onlyFailures: true,
 });
 
-// Counts wrong passwords only. Used after `authenticate`, so it counts per user
+// Used after `authenticate`, so it counts per user
 export const passwordChangeRateLimiter = createRateLimiter({
-  windowMs: 15 * 60 * 1000,
+  name: 'password-change',
+  windowMs: 15 * MINUTE,
   max: 5,
   message: 'Too many attempts. Please try again after 15 minutes.',
-  skipSuccessfulRequests: true,
+  onlyFailures: true,
 });
 
 export const verificationEmailRateLimiter = createRateLimiter({
-  windowMs: 15 * 60 * 1000,
+  name: 'verification-email',
+  windowMs: 15 * MINUTE,
   max: 3,
   message: 'Too many emails were requested. Please try again after 15 minutes.',
 });
 
-export const passwordResetRequestRateLimiter = createRateLimiter({
-  windowMs: 15 * 60 * 1000,
-  max: 5,
-  message: 'Too many password reset requests. Please try again later.',
-});
+const TOO_MANY_RESETS = 'Too many password reset requests. Please try again later.';
+
+export const passwordResetRequestRateLimiters = [
+  createRateLimiter({ name: 'reset-request', windowMs: 15 * MINUTE, max: 5, message: TOO_MANY_RESETS, perEmail: true }),
+  createRateLimiter({ name: 'reset-request-all', windowMs: 15 * MINUTE, max: 30, message: TOO_MANY_RESETS }),
+];
 
 export const passwordResetSubmitRateLimiter = createRateLimiter({
-  windowMs: 15 * 60 * 1000,
+  name: 'reset-submit',
+  windowMs: 15 * MINUTE,
   max: 5,
   message: 'Too many password reset attempts. Please try again later.',
 });
 
-// OAuth rate limiter: 30 requests per 15 minutes. One connection uses up to five.
+// One connection uses up to five.
 export const oauthRateLimiter = createRateLimiter({
-  windowMs: 15 * 60 * 1000, // 15 minutes
+  name: 'connect-account',
+  windowMs: 15 * MINUTE,
   max: 30,
   message: 'Too many OAuth requests. Please try again later.',
 });
 
-// Upload rate limiter: 20 uploads per 10 minutes
 export const uploadRateLimiter = createRateLimiter({
-  windowMs: 10 * 60 * 1000, // 10 minutes
+  name: 'upload',
+  windowMs: 10 * MINUTE,
   max: 20,
   message: 'Too many upload requests. Please try again later.',
 });

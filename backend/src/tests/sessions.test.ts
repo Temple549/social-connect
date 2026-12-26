@@ -19,6 +19,7 @@ import { closeAllQueues } from '../queues/queue-factory';
 import { login as checkPassword } from '../services/auth.service';
 import { startSession } from '../services/session.service';
 import { createContractClient, type CallResult } from './support/contract-client';
+import { PRODUCTION_SETTINGS } from './support/production-settings';
 import { connectTestDatabase } from './support/test-environment';
 
 const DAY = 86_400_000;
@@ -250,7 +251,7 @@ test('every protected route checks the token before anything else, so repeating 
 test('in production the cookie travels over https only', () => {
   const module = path.join(__dirname, '../utils/session-cookie.js');
   const script = `require(${JSON.stringify(module)}).setSessionCookie({ cookie: (_name, _value, options) => console.log('secure=' + options.secure) }, { token: 't', isKept: false, endsAt: new Date() })`;
-  const run = (NODE_ENV: string) => execFileSync(process.execPath, ['-e', script], { env: { ...process.env, NODE_ENV } }).toString();
+  const run = (NODE_ENV: string) => execFileSync(process.execPath, ['-e', script], { env: { ...process.env, ...PRODUCTION_SETTINGS, NODE_ENV } }).toString();
   assert.match(run('production'), /secure=true/);
   assert.match(run('development'), /secure=false/);
 });
