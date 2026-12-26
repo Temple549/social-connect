@@ -34,6 +34,8 @@ export interface MetaOAuthState {
   nonce: string;
   expiresAt: number;
   purpose: MetaOAuthPurpose;
+  /** Set when the mobile app started the connection, so the result returns there. */
+  client?: 'mobile';
 }
 
 export interface MetaUserToken {
@@ -144,7 +146,8 @@ function hashState(state: string): string {
 export async function createMetaOAuthState(
   userId: string,
   workspaceId: string,
-  purpose: MetaOAuthPurpose = 'social'
+  purpose: MetaOAuthPurpose = 'social',
+  client?: 'mobile'
 ): Promise<string> {
   if (!Types.ObjectId.isValid(userId) || !Types.ObjectId.isValid(workspaceId)) {
     throw createServiceError('Invalid OAuth state ownership context.', 400);
@@ -156,6 +159,7 @@ export async function createMetaOAuthState(
     nonce: randomBytes(32).toString('base64url'),
     expiresAt: Math.floor(Date.now() / 1000) + META_STATE_TTL_SECONDS,
     purpose,
+    ...(client ? { client } : {}),
   };
   const payload = Buffer.from(JSON.stringify(state), 'utf8').toString('base64url');
   const signedState = `${payload}.${signStatePayload(payload)}`;
@@ -169,6 +173,16 @@ export async function createMetaOAuthState(
   });
 
   return signedState;
+}
+
+/** Whether a state came from the mobile app. Only says where to send the browser. */
+export function isMobileOAuthState(state: string | undefined): boolean {
+  try {
+    const payload = Buffer.from(state?.split('.')[0] ?? '', 'base64url').toString('utf8');
+    return (JSON.parse(payload) as Partial<MetaOAuthState>).client === 'mobile';
+  } catch {
+    return false;
+  }
 }
 
 /**

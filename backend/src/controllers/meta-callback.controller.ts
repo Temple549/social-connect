@@ -13,6 +13,7 @@ import {
   getInstagramAccountFromPage,
   getManagedPages,
   inspectToken,
+  isMobileOAuthState,
   PendingMetaPage,
   verifyMetaOAuthState,
 } from '../services/meta.service';
@@ -38,11 +39,13 @@ export function metaRedirectController(req: Request, res: Response, next: NextFu
     result.set('error', error === 'access_denied' ? 'denied' : 'failed');
   }
 
-  const target = new URL('/auth/callback', env.FRONTEND_URL);
-  target.hash = result.toString();
+  // The app reads a query; the web page reads a fragment, which no server ever sees.
+  const target = isMobileOAuthState(state)
+    ? `socialconnect://auth/callback?${result}`
+    : new URL(`/auth/callback#${result}`, env.FRONTEND_URL).toString();
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Referrer-Policy', 'no-referrer');
-  res.redirect(endpoints.metaCallback.status, target.toString());
+  res.redirect(endpoints.metaCallback.status, target);
 }
 
 async function discoverPages(userAccessToken: string): Promise<PendingMetaPage[]> {

@@ -8,6 +8,7 @@ import { AuthorizationError, NotFoundError } from './errors';
 import { errorHandler } from './middleware/error-handler.middleware';
 import { requestLogger } from './middleware/request-logger.middleware';
 import { securityHeaders } from './middleware/security.middleware';
+import mobileRouter from './mobile/mobile.routes';
 import analyticsRouter from './routes/analytics.routes';
 import authRouter from './routes/auth.routes';
 import calendarRouter from './routes/calendar.routes';
@@ -97,6 +98,7 @@ if (env.NODE_ENV !== 'production') {
 for (const [path, router] of apiRouters) {
   app.use(`/api/${env.API_VERSION}${path}`, router);
 }
+app.use(`/api/${env.API_VERSION}/mobile`, mobileRouter);
 
 // Unknown routes use the same error format as everything else
 app.use((_req: Request, _res: Response, next) => next(new NotFoundError('This endpoint does not exist.')));
