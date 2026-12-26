@@ -11,20 +11,30 @@ import {
   noHooks,
   PublishHooks,
   PublishInput,
+  PublishResult,
   readPosts,
   ReconcileInput,
   ReconcileResult,
 } from './publishing/provider';
+import { CONTAINER_PROBLEMS } from './publishing/classify-error';
 import { PublishError, unclearOutcome } from './publishing/publish-error';
 
 /** Meta asks for few checks. If the image is not ready by then, a later attempt continues. */
 const CONTAINER_CHECKS = 2;
 
-export interface InstagramPublishResult {
-  platformPostId: string;
-}
-
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Why a container failed. Instagram puts the number of the error into its `status`. */
+async function containerProblem(containerId: string, accessToken: string): Promise<number | undefined> {
+  const { status } = await graphRequest({
+    stage: 'prepare',
+    method: 'GET',
+    path: `/${containerId}?fields=status`,
+    accessToken,
+  }).catch(() => ({ status: undefined }));
+  const found = /\b2207\d{3}\b/.exec(String(status ?? ''));
+  return found ? Number(found[0]) : undefined;
+}
 
 async function containerStatus(containerId: string, accessToken: string): Promise<string> {
   const body = await graphRequest({
@@ -88,10 +98,12 @@ export async function replyToInstagramComment(
 export async function publishInstagramContent(
   input: PublishInput,
   hooks: PublishHooks = noHooks
-): Promise<InstagramPublishResult> {
+): Promise<PublishResult> {
   const { text, media, account } = await loadPost(input, 'instagram');
   const accessToken = await accessTokenFor(input.socialAccountId, input.workspaceId);
   const accountPath = `/${account.platformAccountId}`;
+  const [file] = media;
+  const isVideo = file.type === 'video';
 
   // Continue with the container of an earlier attempt, unless it can no longer be used.
   let containerId = hooks.containerId;
@@ -107,7 +119,10 @@ export async function publishInstagramContent(
       method: 'POST',
       path: `${accountPath}/media`,
       accessToken,
-      fields: { image_url: media[0].instagram?.url ?? media[0].url, caption: text },
+      fields: isVideo
+        ? // Instagram publishes every video as a Reel. This one also appears among the posts
+          { media_type: 'REELS', video_url: file.url, caption: text, share_to_feed: 'true' }
+        : { image_url: file.instagram?.url ?? file.url, caption: text },
     });
     if (typeof container.id !== 'string' || !container.id) {
       throw new PublishError('retry', 'META_UNAVAILABLE', 'Instagram returned an unreadable response.');
@@ -123,11 +138,23 @@ export async function publishInstagramContent(
     status = await containerStatus(containerId, accessToken);
   }
   if (status === 'ERROR' || status === 'EXPIRED') {
+    const problem = isVideo ? await containerProblem(containerId, accessToken) : undefined;
     await hooks.saveContainer(null);
+    if (isVideo && (status === 'EXPIRED' || CONTAINER_PROBLEMS.passing.has(problem!))) {
+      throw new PublishError('retry', 'MEDIA_PROCESSING', 'Instagram could not prepare the video this time.');
+    }
+    if (isVideo) {
+      throw new PublishError(
+        'rejected',
+        'MEDIA_REJECTED',
+        CONTAINER_PROBLEMS.lasting.get(problem!) ??
+          'Instagram could not prepare this video. Export it as an MP4 with H.264, or use another one.'
+      );
+    }
     throw new PublishError('rejected', 'MEDIA_REJECTED', 'Instagram could not process the image. Try another image.');
   }
   if (status !== 'FINISHED') {
-    throw new PublishError('retry', 'MEDIA_PROCESSING', 'Instagram is still processing the image.');
+    throw new PublishError('retry', 'MEDIA_PROCESSING', `Instagram is still ${isVideo ? 'preparing the video' : 'processing the image'}.`);
   }
 
   await hooks.beforeSubmit(text);

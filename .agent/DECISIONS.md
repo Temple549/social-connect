@@ -50,7 +50,7 @@ Facebook posts use the Page feed/media endpoints, while Instagram uses container
 creation, status polling, and media publication. Publication records remain
 independent per platform.
 
-### Facebook V1 publishing defers video
+### Facebook V1 publishing defers video (superseded on 2026-12-25 by R5.11)
 Facebook V1 supports caption-only Page posts and one-image Page posts. Video is
 deferred because Meta's resumable upload flow requires a retained user access
 token that is not part of the current SocialAccount credential model.
@@ -254,3 +254,15 @@ stolen copy ends too. If the answer is lost, this browser has to sign in again, 
 ### Colours of both modes are in one file (2026-12-25, R5.10)
 Pages keep the normal Tailwind classes. `frontend/theme/colors.ts` gives each class a light and a dark value, by what
 it colours. Do not write `dark:` classes in pages: they are easy to forget. A class missing in that file fails a test.
+
+### Videos go straight from the browser to Cloudinary (2026-12-25, R5.11, owner approved)
+They would fill the memory of the server. The server signs one upload, and afterwards reads size, length and formats from
+the file itself with a small reader that the browser uses too (`contracts/mp4.ts`). Cloudinary's documents do not say which
+facts about a video its API returns, so the app does not depend on them.
+
+### A video on Facebook is a normal Page video, sent by its address (2026-12-25, R5.11, owner approved)
+It needs no key of the user and fits every length and shape. Reels on Facebook can be added later.
+
+### The index of a video is moved to the front in the browser (2026-12-25, R5.11)
+Instagram's documents ask for it, and phones write it at the end. Converting at Cloudinary would cost credits and time.
+Picture and sound stay byte for byte the same.

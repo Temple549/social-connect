@@ -9,9 +9,9 @@ export function PostIssues({ issues }: { issues: PostIssue[] }) {
   if (issues.length === 0) return null;
   return (
     <View style={{ gap: 4 }}>
-      {issues.map(({ code, severity, message }) => (
+      {issues.map(({ platform, code, severity, message }) => (
         <Txt
-          key={code}
+          key={`${platform}-${code}`}
           variant="caption"
           color={severity === 'stop' ? t.danger : t.warning}
           style={{ fontSize: 14 }}

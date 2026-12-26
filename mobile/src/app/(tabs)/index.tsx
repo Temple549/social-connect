@@ -280,7 +280,7 @@ function FirstSteps({ isConnected, data }: { isConnected: boolean; data: Dashboa
     },
     {
       text: 'Create a post',
-      detail: 'A photo, a caption, or both.',
+      detail: 'A photo or video, a caption, or both.',
       href: '/compose',
       isDone: data.hasPosts,
     },

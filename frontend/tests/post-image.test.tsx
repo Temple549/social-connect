@@ -28,7 +28,7 @@ const draft = (caption: string | null = 'Fresh bread'): Content => ({
 });
 const image: Media = {
   id: ID.other, workspace: ID.workspace, content: ID.content, uploadedBy: ID.user, type: 'image', url: 'https://res.cloudinary.com/x/bread.jpg',
-  publicId: 'p', fileName: 'bread.jpg', mimeType: 'image/jpeg', size: 1000, width: 1080, height: 1080, instagram: null, ...dates,
+  publicId: 'p', fileName: 'bread.jpg', mimeType: 'image/jpeg', size: 1000, width: 1080, height: 1080, instagram: null, video: null, ...dates,
 };
 const stored = { status: 201, body: { data: image } };
 const failed = { status: 502, body: { error: { code: 'EXTERNAL_SERVICE_ERROR', message: 'The picture service did not answer.' } } };
@@ -39,7 +39,7 @@ const START = {
 /** A file with a name and type that may be wrong, and the first bytes of what it really is. */
 const file = (name = 'bread.jpg', type = 'image/jpeg', really: keyof typeof START = 'jpeg') =>
   new File([new Uint8Array(START[really])], name, { type });
-const pick = (...files: File[]) => fireEvent.change(screen.getByLabelText('Add image'), { target: { files } });
+const pick = (...files: File[]) => fireEvent.change(screen.getByLabelText('Add image or video'), { target: { files } });
 const write = (text: string) => userEvent.type(screen.getByLabelText('Caption'), text);
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const names = (sent: ReturnType<typeof stubApi>) => sent.map(({ name }) => name).filter((name) => name !== 'getWorkspace');
@@ -66,7 +66,7 @@ describe('Creating a post', () => {
     renderScreen(<NewContentPage />);
     const save = screen.getByRole('button', { name: 'Save and continue' }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    expect(screen.getByText(/Add an image or write a caption/)).toBeTruthy();
+    expect(screen.getByText(/Add an image or a video, or write a caption/)).toBeTruthy();
     await write('Only text');
     expect(save.disabled).toBe(false);
     await userEvent.clear(screen.getByLabelText('Caption'));
@@ -127,7 +127,7 @@ describe('Creating a post', () => {
     renderScreen(<NewContentPage />);
     picture.loadPicture.mockRejectedValue(new Error('cannot decode'));
     for (const [chosen, reason] of [
-      [[file('a.jpg', 'image/jpeg', 'mp4')], /Videos cannot be published yet/],
+      [[file('a.jpg', 'image/jpeg', 'mp4')], /could not be read as a video/],
       [[file('a.jpg', 'image/jpeg', 'text')], /could not be opened as a picture.*JPEG, PNG or GIF/],
       [[file('photo.jpg', 'image/jpeg', 'heic')], /iPhone photo \(HEIC\).*Save it as JPEG/],
       [[file('a.jpg'), file('b.jpg')], /A post can have only one/],
@@ -141,7 +141,7 @@ describe('Creating a post', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     await press('Remove image');
     expect(screen.queryByText('bread.jpg')).toBeNull();
-    fireEvent.drop(screen.getByText(/drop a picture here/), { dataTransfer: { files: [file('dropped.png', 'image/png', 'png')] } });
+    fireEvent.drop(screen.getByText(/drop a file here/), { dataTransfer: { files: [file('dropped.png', 'image/png', 'png')] } });
     expect(await screen.findByText('dropped.png')).toBeTruthy();
   });
 });
@@ -188,7 +188,7 @@ describe('A picture that is not what its name says', () => {
     stubApi({ getContent: { data: draft() }, listMedia: () => ({ data: media }), listPublications: { data: [] } });
     const uploads = stubUploads(() => { media = [image]; return stored; });
     renderScreen(<ContentDetailPage />);
-    await screen.findByLabelText('Add image');
+    await screen.findByLabelText('Add image or video');
     pick(file('praise.jpg', 'image/jpeg', 'webp'));
     expect(await screen.findByText('bread.jpg')).toBeTruthy();
     expect(uploads).toEqual(['praise.jpg']);
@@ -201,7 +201,7 @@ describe('A picture that is not what its name says', () => {
     renderScreen(<NewContentPage />);
     await write('Text');
     pick(file('a.webp', 'image/webp', 'webp'));
-    expect(await screen.findByText('Preparing the image…')).toBeTruthy();
+    expect(await screen.findByText('Preparing the file…')).toBeTruthy();
     const save = screen.getByRole('button', { name: 'Save and continue' }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     finish();
@@ -220,7 +220,7 @@ describe('The image on the page of a post', () => {
     open(() => media);
     const uploads = stubUploads(() => new Promise((resolve) => { arrive = () => { media = [image]; resolve(stored); }; }));
     renderScreen(<ContentDetailPage />);
-    await screen.findByLabelText('Add image');
+    await screen.findByLabelText('Add image or video');
     const schedule = () => screen.getByRole('button', { name: 'Publish or schedule' }) as HTMLButtonElement;
     expect(schedule().disabled).toBe(false);
     pick(file());
@@ -231,7 +231,7 @@ describe('The image on the page of a post', () => {
     await waitFor(() => expect(schedule().disabled).toBe(false));
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(await screen.findByText('bread.jpg')).toBeTruthy();
-    expect(screen.queryByLabelText('Add image'), 'a post has one image').toBeNull();
+    expect(screen.queryByLabelText('Add image or video'), 'a post has one file').toBeNull();
   });
 
   it('that failed is not forgotten: try again, or choose another', async () => {
@@ -243,7 +243,7 @@ describe('The image on the page of a post', () => {
       return stored;
     });
     renderScreen(<ContentDetailPage />);
-    await screen.findByLabelText('Add image');
+    await screen.findByLabelText('Add image or video');
     pick(file('first.jpg'));
     expect((await screen.findByRole('alert')).textContent).toMatch(/The image was not uploaded/);
     await press('Try Again');

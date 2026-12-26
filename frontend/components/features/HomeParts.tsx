@@ -200,7 +200,7 @@ export function FirstSteps({ isConnected, dashboard }: { isConnected: boolean; d
   const next = planned ?? drafts[0];
   const steps = [
     { text: 'Connect an account', detail: 'A Facebook Page or an Instagram account.', href: '/dashboard/accounts', isDone: isConnected },
-    { text: 'Create a post', detail: 'A picture, a caption, or both.', href: '/dashboard/content/new', isDone: hasPosts },
+    { text: 'Create a post', detail: 'A picture or video, a caption, or both.', href: '/dashboard/content/new', isDone: hasPosts },
     {
       text: 'Publish it',
       detail: planned ? 'It is planned, and goes out at its time.' : 'Now, or at a time you choose.',

@@ -4,9 +4,11 @@ import { validateRequest } from '../middleware/validation.middleware';
 import {
 	createMediaController,
 	deleteMediaController,
+	finishVideoUploadController,
 	getMediaController,
 	removeInstagramCopyController,
 	saveInstagramCopyController,
+	startVideoUploadController,
 } from '../controllers/media.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { uploadRateLimiter } from '../middleware/rate-limit.middleware';
@@ -37,6 +39,22 @@ mediaRouter.post(
   uploadRateLimiter,
   uploadSingleMedia,
   createMediaController
+);
+
+mediaRouter.post(
+  '/:id/media/video',
+  authenticate,
+  requireWorkspace,
+  validateRequest(endpoints.startVideoUpload),
+  uploadRateLimiter,
+  startVideoUploadController
+);
+mediaRouter.post(
+  '/:id/media/video/:uploadId/done',
+  authenticate,
+  requireWorkspace,
+  validateRequest(endpoints.finishVideoUpload),
+  finishVideoUploadController
 );
 
 mediaRouter.put(

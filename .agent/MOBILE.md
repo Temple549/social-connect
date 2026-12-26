@@ -21,8 +21,9 @@ backend and web branches: only finished, working steps are brought over. Setup i
 | R5.8 | Home reads `GET /dashboard`: what needs you, coming up, latest posts with their numbers, comments to answer (opens that comment's post and platform in the inbox), drafts, and first steps for a new user |
 | R5.9 | Settings screen (from Profile): name, workspace name, time zone, email state, password, other devices |
 | R5.10 | Appearance in Settings: same as this phone, light or dark. Kept on the phone (`lib/appearance.ts`); also turns the system's date pickers, keyboards and alerts |
+| R5.11 | Film or choose a video. Checked on the phone, sent to Cloudinary in parts (`lib/video/`), goes on after a break. An uploaded video loads only after a tap, to save data and Cloudinary credits |
 
-Followed up to `feat/r5.10-dark-mode` at `907135d`. R5.11 (videos) is planned there and waits for the owner's approval.
+Followed up to `feat/r5.11-videos` at `4dabccb`. Its real test with Cloudinary, Facebook and Instagram waits for the owner. The app's reading of video files (`lib/video/file.ts`) has not run on a phone yet; the web preview uses `file.web.ts`.
 
 ## What the app adds to the backend
 

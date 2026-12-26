@@ -6,6 +6,7 @@ import { PasswordResetToken } from './models/PasswordResetToken';
 import { initializeWorkers, shutdownWorkers } from './queues/init-workers';
 import { startAccountChecks, stopAccountChecks } from './services/account-check.service';
 import { startEngagementSync, stopEngagementSync } from './services/engagement-sync.service';
+import { startUploadCleaning, stopUploadCleaning } from './services/video-upload.service';
 import { startPublicationRecovery, stopPublicationRecovery } from './services/publication-recovery.service';
 
 const WORKER_RETRY_MS = 30_000;
@@ -57,6 +58,7 @@ const startServer = async (): Promise<void> => {
     startPublicationRecovery();
     startEngagementSync();
     startAccountChecks();
+    startUploadCleaning();
   });
 };
 
@@ -68,6 +70,7 @@ const gracefulShutdown = async (signal: string): Promise<void> => {
     stopPublicationRecovery();
     stopEngagementSync();
     stopAccountChecks();
+    stopUploadCleaning();
     // Try to shutdown workers gracefully (may not be initialized if Redis wasn't available)
     try {
       await shutdownWorkers();

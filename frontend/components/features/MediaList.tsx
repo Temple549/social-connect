@@ -8,6 +8,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Button } from '@/components/ui/Button';
 import { useState } from 'react';
 import Image from 'next/image';
+import { clockLength } from '@/lib/contracts';
+import { VideoView } from './MediaPicker';
 
 interface MediaListProps {
   contentId: string;
@@ -64,8 +66,8 @@ export function MediaList({ contentId, editable }: MediaListProps) {
   if (!media || media.length === 0) {
     return (
       <EmptyState
-        title="No image"
-        description={editable ? 'Instagram needs an image. On Facebook it is optional.' : 'This post has text only.'}
+        title="No image or video"
+        description={editable ? 'Instagram needs one. On Facebook it is optional.' : 'This post has text only.'}
       />
     );
   }
@@ -93,11 +95,7 @@ export function MediaList({ contentId, editable }: MediaListProps) {
                 />
               </div>
             ) : (
-              <video
-                src={item.url}
-                className="w-full aspect-square object-cover"
-                controls
-              />
+              <VideoView src={item.url} label={item.fileName} className="aspect-square w-full bg-black object-contain" />
             )}
             
             <div className="flex items-center justify-between gap-2 p-2 bg-white">
@@ -106,6 +104,7 @@ export function MediaList({ contentId, editable }: MediaListProps) {
                 <p className="text-xs text-gray-500">
                   {(item.size / 1024 / 1024).toFixed(2)} MB
                   {item.width && item.height ? ` · ${item.width} × ${item.height}` : ''}
+                  {item.video ? ` · ${clockLength(item.video.duration)}` : ''}
                 </p>
               </div>
               {editable && (

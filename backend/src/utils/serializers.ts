@@ -107,6 +107,14 @@ export function toMedia(media: MediaResult): Media {
           size: media.instagram.size,
         }
       : null,
+    video: media.video
+      ? {
+          duration: media.video.duration,
+          videoCodec: media.video.videoCodec,
+          audioCodec: media.video.audioCodec ?? null,
+          frameRate: media.video.frameRate ?? null,
+        }
+      : null,
     id: media.id.toString(),
     workspace: media.workspace.toString(),
     content: media.content.toString(),

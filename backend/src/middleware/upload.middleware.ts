@@ -3,16 +3,13 @@ import { ValidationError } from '../errors';
 
 // Align with Instagram and Facebook image limits
 // Instagram: 8MB for images, Facebook: similar
-// Using 10MB as a reasonable max for both images and short videos
+// Videos do not come here: browsers send them straight to Cloudinary
 const MAX_MEDIA_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const ALLOWED_MEDIA_TYPES = new Set([
   'image/jpeg',
   'image/png',
   'image/webp',
   'image/gif',
-  'video/mp4',
-  'video/webm',
-  'video/quicktime',
 ]);
 
 const upload = multer({
@@ -25,7 +22,7 @@ const upload = multer({
   },
   fileFilter: (_req, file, callback) => {
     if (!ALLOWED_MEDIA_TYPES.has(file.mimetype)) {
-      callback(new ValidationError('Only supported image and video files are allowed.'));
+      callback(new ValidationError('Only supported image files are allowed.'));
       return;
     }
 

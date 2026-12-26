@@ -10,6 +10,7 @@ import { PlatformChips } from '@/components/platform-chips';
 import { StatusBadge } from '@/components/post-card';
 import { PostReadiness } from '@/components/post-readiness';
 import { QueryView, ScreenScroll, usePullToRefresh } from '@/components/screen';
+import { VideoPlayer } from '@/components/video-player';
 import { Badge, Button, Card, Icon, Notice, SectionHeader, Txt, type Tone } from '@/components/ui';
 import { deleteContent, resolvePublication, unscheduleContent } from '@/lib/api';
 import { confirm } from '@/lib/confirm';
@@ -72,12 +73,12 @@ function Details({ post }: { post: Content }) {
             accessibilityLabel="Photo for this post"
           />
         ) : (
-          <Card key={item.id} style={styles.row}>
-            <Icon name="videocam-outline" color={t.muted} />
-            <Txt style={{ flex: 1 }} numberOfLines={1}>
-              {item.fileName}
-            </Txt>
-          </Card>
+          <VideoPlayer
+            key={item.id}
+            uri={item.url}
+            label="Video for this post"
+            style={{ aspectRatio: 1 }}
+          />
         )
       )}
 
@@ -183,7 +184,7 @@ function Actions({ post }: { post: Content }) {
           onPress={() =>
             confirm(
               'Delete this post?',
-              "The post and its photo will be deleted. This can't be undone.",
+              "The post and its photo or video will be deleted. This can't be undone.",
               'Delete',
               () => remove.mutate()
             )
@@ -247,7 +248,9 @@ function Outcome({
   const details = [
     status === 'published' && publishedAt ? when(publishedAt) : null,
     error?.message,
-    nextAttemptAt ? `Next try ${when(nextAttemptAt)}` : null,
+    nextAttemptAt
+      ? `${status === 'publishing' ? 'Next check' : 'Next try'} ${when(nextAttemptAt)}`
+      : null,
   ].filter(Boolean);
 
   return (

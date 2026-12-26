@@ -10,6 +10,7 @@ import {
   type Platform,
   type RegisterInput,
   type ScheduleContentInput,
+  type StartVideoUploadInput,
   type UpdateAccountInput,
   type UpdateWorkspaceInput,
 } from './contracts';
@@ -94,12 +95,17 @@ const jpegForm = (uri: string) => async () => {
   }
   return form;
 };
-/** `uri` must point at a JPEG; see `lib/photo.ts`. */
+/** `uri` must point at a JPEG; see `lib/pick.ts`. */
 export const uploadPhoto = async (
   id: string,
   uri: string,
   onProgress: (fraction: number) => void
 ) => (await upload(endpoints.uploadMedia, { id }, jpegForm(uri), onProgress)).data;
+/** Videos take another way than photos; see `lib/video/upload.ts`. */
+export const startVideoUpload = async (id: string, body: StartVideoUploadInput) =>
+  (await request(endpoints.startVideoUpload, { params: { id }, body })).data;
+export const finishVideoUpload = async (id: string, uploadId: string) =>
+  (await request(endpoints.finishVideoUpload, { params: { id, uploadId } })).data;
 /** Add or replace the JPEG that Instagram gets instead of the original. */
 export const saveInstagramCopy = async (contentId: string, mediaId: string, uri: string) =>
   (await upload(endpoints.saveInstagramCopy, { contentId, mediaId }, jpegForm(uri))).data;

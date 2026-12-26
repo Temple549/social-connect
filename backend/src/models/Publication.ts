@@ -31,7 +31,10 @@ export interface IPublication {
   submittedAt?: Date;
   /** The text that was sent, used to recognise the post later. */
   submittedText?: string;
-  /** Instagram's container, which can report whether it was published. */
+  /**
+   * What the platform is preparing and can be asked about: Instagram's container, or on Facebook
+   * the ID of a video that was accepted.
+   */
   providerContainerId?: string;
   reconcileAttempts?: number;
 

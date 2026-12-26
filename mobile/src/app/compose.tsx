@@ -14,13 +14,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FitButton } from '@/components/instagram-copy';
 import { PostReadiness } from '@/components/post-readiness';
 import { QueryView } from '@/components/screen';
+import { VideoPlayer } from '@/components/video-player';
 import { Button, Icon, IconButton, Notice, Txt } from '@/components/ui';
 import * as api from '@/lib/api';
 import { confirm } from '@/lib/confirm';
 import { MAX_CAPTION_LENGTH, type CheckedPost, type Media } from '@/lib/contracts';
-import { pickPhoto, type Photo } from '@/lib/photo';
+import { pickMedia, type Photo } from '@/lib/pick';
 import { contentDetail, invalidateContent, mediaFor } from '@/lib/queries';
 import { radius, space, useTheme } from '@/lib/theme';
+import type { Video } from '@/lib/video/prepare';
+import { uploadVideo } from '@/lib/video/upload';
+
+/** A photo's size in bytes is only known after upload, but these are far below any limit. */
+const checkedMedia = (picked: Photo | Video): CheckedPost['media'][number] =>
+  picked.type === 'video' ? picked : { ...picked, mimeType: 'image/jpeg', size: 0 };
 
 /** Creates a post, or edits a draft when opened with `?id=`. */
 export default function Compose() {
@@ -54,24 +61,22 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
   const [startCaption] = useState(initial.caption);
   const [startMedia] = useState(initial.media);
   const [caption, setCaption] = useState(startCaption);
-  const [photo, setPhoto] = useState<Photo | null>(null);
-  const [removedPhoto, setRemovedPhoto] = useState(false);
+  const [picked, setPicked] = useState<Photo | Video | null>(null);
+  const [isRemoved, setIsRemoved] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [saved, setSaved] = useState(false);
   // What the server already has, so retrying after a failure resumes instead of duplicating.
-  const server = useRef({ id: initial.id, photoUri: '', photoId: '' });
+  const server = useRef({ id: initial.id, uri: '', mediaId: '' });
+  const stop = useRef<AbortController | null>(null);
 
-  const savedPhoto = removedPhoto ? undefined : startMedia[0];
-  const preview = photo?.uri ?? savedPhoto?.url ?? null;
-  const dirty = !saved && (caption !== startCaption || photo !== null || removedPhoto);
+  const kept = isRemoved ? undefined : startMedia[0];
+  const preview = picked?.uri ?? kept?.url ?? null;
+  const isVideo = (picked ?? kept)?.type === 'video';
+  const noun = isVideo ? 'video' : 'photo';
+  const dirty = !saved && (caption !== startCaption || picked !== null || isRemoved);
   const isEmpty = !caption.trim() && !preview;
 
-  // The size in bytes is only known after upload, but these photos are far below any limit.
-  const media: CheckedPost['media'] = photo
-    ? [{ type: 'image', mimeType: 'image/jpeg', size: 0, width: photo.width, height: photo.height }]
-    : removedPhoto
-      ? []
-      : startMedia;
+  const media = picked ? [checkedMedia(picked)] : isRemoved ? [] : startMedia;
 
   const save = useMutation({
     mutationFn: async () => {
@@ -80,19 +85,25 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
       else state.id = (await api.createContent(caption.trim())).id;
       const contentId = state.id;
 
-      if (photo && photo.uri !== state.photoUri) {
+      if (picked && picked.uri !== state.uri) {
         try {
-          state.photoId = (await api.uploadPhoto(contentId, photo.uri, setProgress)).id;
-          state.photoUri = photo.uri;
+          if (picked.type === 'video') {
+            stop.current = new AbortController();
+            const options = { onProgress: setProgress, signal: stop.current.signal };
+            state.mediaId = (await uploadVideo(contentId, picked, options)).id;
+          } else {
+            state.mediaId = (await api.uploadPhoto(contentId, picked.uri, setProgress)).id;
+          }
+          state.uri = picked.uri;
         } catch (error) {
           const reason = error instanceof Error ? error.message : 'Please try again.';
-          throw new Error(`Your text is saved, but the photo is not. ${reason}`);
+          throw new Error(`Your text is saved, but the ${noun} is not. ${reason}`);
         }
       }
-      // A post has one photo, so others go once the new one is safely stored. The server is asked
+      // A post has one photo or video, so others go once the new one is safely stored. The server is asked
       // which there are: one may have arrived earlier although its answer was lost on the way.
-      if (photo || removedPhoto) {
-        const keep = photo ? state.photoId : null;
+      if (picked || isRemoved) {
+        const keep = picked ? state.mediaId : null;
         for (const item of await api.listMedia(contentId)) {
           if (item.id !== keep) await api.deleteMedia(contentId, item.id);
         }
@@ -106,9 +117,9 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
   });
 
   const pick = useMutation({
-    mutationFn: pickPhoto,
-    onSuccess: (picked) => {
-      if (picked) setPhoto(picked);
+    mutationFn: pickMedia,
+    onSuccess: (chosen) => {
+      if (chosen) setPicked(chosen);
     },
   });
 
@@ -160,19 +171,24 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
 
         {preview ? (
           <View>
-            <Image
-              source={preview}
-              style={[styles.photo, { backgroundColor: t.sunken }]}
-              contentFit="contain"
-              accessibilityLabel="Photo for this post"
-            />
+            {isVideo ? (
+              <VideoPlayer key={preview} uri={preview} label="Video for this post" />
+            ) : (
+              <Image
+                source={preview}
+                style={[styles.photo, { backgroundColor: t.sunken }]}
+                contentFit="contain"
+                accessibilityLabel="Photo for this post"
+              />
+            )}
             <View style={[styles.remove, { backgroundColor: t.surface }]}>
               <IconButton
                 name="trash-outline"
-                label="Remove photo"
+                label={`Remove ${noun}`}
                 onPress={() => {
-                  setPhoto(null);
-                  setRemovedPhoto(startMedia.length > 0 || server.current.id !== undefined);
+                  if (save.isPending) return;
+                  setPicked(null);
+                  setIsRemoved(startMedia.length > 0 || server.current.id !== undefined);
                 }}
               />
             </View>
@@ -180,28 +196,37 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
         ) : (
           <View style={[styles.photo, styles.placeholder, { backgroundColor: t.sunken }]}>
             <Icon name="image-outline" size={32} color={t.muted} />
-            <Txt color={t.muted}>Add a photo</Txt>
+            <Txt color={t.muted}>
+              {pick.isPending ? 'Preparing the file...' : 'Add a photo or video'}
+            </Txt>
           </View>
         )}
 
         <View style={{ flexDirection: 'row', gap: space.md }}>
           <Button
-            title="Camera"
+            title="Take photo"
             icon="camera-outline"
             variant="secondary"
             style={{ flex: 1 }}
             disabled={isBusy}
-            onPress={() => pick.mutate('camera')}
+            onPress={() => pick.mutate('photo')}
           />
           <Button
-            title="Gallery"
-            icon="images-outline"
+            title="Film video"
+            icon="videocam-outline"
             variant="secondary"
             style={{ flex: 1 }}
             disabled={isBusy}
-            onPress={() => pick.mutate('library')}
+            onPress={() => pick.mutate('film')}
           />
         </View>
+        <Button
+          title="Choose from gallery"
+          icon="images-outline"
+          variant="secondary"
+          disabled={isBusy}
+          onPress={() => pick.mutate('library')}
+        />
 
         <TextInput
           accessibilityLabel="Caption"
@@ -238,8 +263,22 @@ function Editor(initial: { id?: string; caption: string; media: Media[] }) {
       <View style={{ padding: space.lg, gap: space.sm }}>
         {progress !== null ? (
           <Txt variant="caption" color={t.muted} style={{ textAlign: 'center' }}>
-            Uploading photo, {Math.round(progress * 100)}%
+            {isVideo && progress === 1
+              ? 'Checking the video...'
+              : `Uploading ${noun}, ${Math.floor(progress * 100)}%`}
           </Txt>
+        ) : null}
+        {progress !== null && progress < 1 && isVideo ? (
+          <>
+            <Txt variant="caption" color={t.muted} style={{ textAlign: 'center' }}>
+              Keep the app open. After a break it goes on where it stopped.
+            </Txt>
+            <Button
+              title="Stop uploading"
+              variant="secondary"
+              onPress={() => stop.current?.abort()}
+            />
+          </>
         ) : null}
         <Button
           title="Next"

@@ -3,13 +3,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { ChosenImage, ImagePicker, UploadProgress } from '@/components/features/ImagePicker';
+import { useRef, useState } from 'react';
+import { ChosenFile, MediaPicker, UploadProgress } from '@/components/features/MediaPicker';
+import { PostIssues } from '@/components/features/PostIssues';
 import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { createContent, updateContent } from '@/lib/api/content';
-import { addImage } from '@/lib/api/media';
-import { prepareImage } from '@/lib/image/prepare';
+import { addMedia } from '@/lib/api/media';
+import { prepareFile } from '@/lib/media/prepare';
 
 // Content pages require authentication and cannot be statically generated
 export const dynamic = 'force-dynamic';
@@ -18,10 +19,12 @@ export default function NewContentPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [caption, setCaption] = useState('');
-  const image = useMutation({ mutationFn: prepareImage });
-  const file = image.data?.file;
+  const chosen = useMutation({ mutationFn: prepareFile });
+  const file = chosen.data?.file;
+  const kind = chosen.data?.isVideo ? 'video' : 'image';
+  const stop = useRef<AbortController | null>(null);
   const [percent, setPercent] = useState<number | null>(null);
-  /** The post as the server has it. Set when its text was saved but its image was not. */
+  /** The post as the server has it. Set when its text was saved but its picture or video was not. */
   const [saved, setSaved] = useState<{ id: string; caption: string } | null>(null);
 
   const save = useMutation({
@@ -38,7 +41,8 @@ export default function NewContentPage() {
       setSaved({ id, caption: text });
       if (file) {
         setPercent(0);
-        await addImage(id, file, { again, onProgress: setPercent });
+        stop.current = new AbortController();
+        await addMedia(id, file, { again, onProgress: setPercent, signal: stop.current.signal });
       }
       return id;
     },
@@ -51,8 +55,8 @@ export default function NewContentPage() {
   });
 
   const isEmpty = !caption.trim() && !file;
-  // Saving while a picture is being prepared would leave it out
-  const canSave = !isEmpty && !image.isPending;
+  // Saving while a file is being prepared would leave it out
+  const canSave = !isEmpty && !chosen.isPending;
   // Also while the next page is loading, so that nothing is sent twice
   const isBusy = save.isPending || save.isSuccess;
 
@@ -61,7 +65,7 @@ export default function NewContentPage() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Create Content</h1>
         <p className="mt-1 text-sm text-gray-600">
-          Add an image and write a caption. On the next page you check the post, then publish or schedule it.
+          Add an image or a video and write a caption. On the next page you check the post, then publish or schedule it.
         </p>
       </div>
 
@@ -74,23 +78,28 @@ export default function NewContentPage() {
       >
         <fieldset disabled={isBusy} className="min-w-0 space-y-6">
           <div>
-            <p className="mb-2 block text-sm font-medium text-gray-700">Image</p>
+            <p className="mb-2 block text-sm font-medium text-gray-700">Image or video</p>
             {file ? (
-              <ChosenImage file={file}>
-                {image.data?.isConverted && (
+              <ChosenFile file={file}>
+                {chosen.data!.issues.length > 0 && (
+                  <div className="w-full">
+                    <PostIssues issues={chosen.data!.issues} />
+                  </div>
+                )}
+                {chosen.data!.isConverted && (
                   <p className="w-full text-sm text-gray-700">
                     This picture was changed to a JPEG, so that it can be published.
                   </p>
                 )}
-                <Button type="button" variant="secondary" size="sm" onClick={() => image.reset()}>
-                  Remove image
+                <Button type="button" variant="secondary" size="sm" onClick={() => chosen.reset()}>
+                  Remove {kind}
                 </Button>
-              </ChosenImage>
+              </ChosenFile>
             ) : (
-              <ImagePicker onChoose={(chosen) => image.mutate(chosen)} problem={image.error?.message} />
+              <MediaPicker onChoose={(picked) => chosen.mutate(picked)} problem={chosen.error?.message} />
             )}
             <p role="status" className="text-sm text-gray-600">
-              {image.isPending && 'Preparing the image…'}
+              {chosen.isPending && 'Preparing the file…'}
             </p>
           </div>
 
@@ -109,11 +118,13 @@ export default function NewContentPage() {
           </div>
         </fieldset>
 
-        {percent !== null && <UploadProgress percent={percent} />}
+        {percent !== null && file && (
+          <UploadProgress file={file} percent={percent} onStop={() => stop.current?.abort()} />
+        )}
         {save.error && (
           <div role="alert">
             <ErrorMessage
-              title={saved ? 'Your text is saved, but the image was not uploaded' : 'The post was not saved'}
+              title={saved ? `Your text is saved, but the ${kind} was not uploaded` : 'The post was not saved'}
               message={save.error.message}
               action={
                 saved ? (
@@ -121,7 +132,7 @@ export default function NewContentPage() {
                     href={`/dashboard/content/${saved.id}`}
                     className="text-sm font-medium text-red-800 underline hover:text-red-900"
                   >
-                    Continue without the image
+                    Continue without the {kind}
                   </Link>
                 ) : undefined
               }
@@ -138,7 +149,7 @@ export default function NewContentPage() {
               Cancel
             </Button>
           </div>
-          {isEmpty && <p className="mt-2 text-sm text-gray-600">Add an image or write a caption to continue.</p>}
+          {isEmpty && <p className="mt-2 text-sm text-gray-600">Add an image or a video, or write a caption to continue.</p>}
         </div>
       </form>
     </div>

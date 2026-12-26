@@ -11,6 +11,7 @@ const SUBCODE = {
   dailyLimit: 2207042,
   temporaryPublishFailure: 2207008,
   mediaNotReady: 2207027,
+
   accountRestricted: 2207050,
 } as const;
 
@@ -19,8 +20,34 @@ const MEDIA_PROBLEMS = new Map([
   [2207004, 'The image is too large for Instagram. Use one under 8 MB.'],
   [2207005, 'Instagram does not support this image format. Use a JPEG.'],
   [2207009, 'Instagram does not accept this image shape. Use one between 4:5 (portrait) and 1.91:1 (landscape).'],
-  [2207052, 'Instagram could not load the image. Upload it again, then reschedule.'],
 ]);
+
+/** Facebook's problems with a video that the user can fix. They come as code or as subcode. */
+const VIDEO_PROBLEMS = new Map([
+  [389, 'Facebook could not load the video. Upload it again, then reschedule.'],
+  [6000, 'Facebook could not read this video. Export it as an MP4 and upload it again.'],
+  [1363022, 'This video file is too small for Facebook. Use another one.'],
+  [1363023, 'This video file is too large for Facebook. Use a smaller one.'],
+  [1363024, 'Facebook does not support this kind of video. Export it as an MP4 and upload it again.'],
+  [1363025, 'This video is too short for Facebook.'],
+  [1363026, 'This video is too long for Facebook.'],
+  [1363031, 'Facebook found no video in this file. Use another one.'],
+  [1363032, 'Facebook found no video in this file. Use another one.'],
+  [1363040, 'Facebook does not support the shape of this video. Use one between 16:9 (wide) and 9:16 (upright).'],
+  [1363127, 'This video has too few pixels for Facebook. Use a sharper one.'],
+  [1363128, 'Facebook does not support the length of this video.'],
+  [1363129, 'Facebook does not support the number of pictures per second of this video.'],
+]);
+
+/** What Instagram says about a container it could not finish. */
+export const CONTAINER_PROBLEMS = {
+  /** A new container can succeed. */
+  passing: new Set([2207001, 2207003, 2207020, 2207032, 2207053]),
+  lasting: new Map([
+    [2207026, 'Instagram does not support this kind of video. Export it as an MP4 with H.264 and upload it again.'],
+    [2207052, 'Instagram could not load the file. Upload it again, then reschedule.'],
+  ]),
+};
 
 interface MetaErrorBody {
   code?: number;
@@ -82,7 +109,11 @@ export function classifyMetaResponse(
   if (subcode === SUBCODE.accountRestricted) {
     return rejected('ACCOUNT_RESTRICTED', 'Instagram has restricted this account. Open the Instagram app and follow its instructions, then reschedule.');
   }
-  const mediaProblem = subcode === undefined ? undefined : MEDIA_PROBLEMS.get(subcode);
+  const mediaProblem =
+    MEDIA_PROBLEMS.get(subcode!) ??
+    CONTAINER_PROBLEMS.lasting.get(subcode!) ??
+    VIDEO_PROBLEMS.get(subcode!) ??
+    VIDEO_PROBLEMS.get(code!);
   if (mediaProblem) return rejected('MEDIA_REJECTED', mediaProblem);
   if (httpStatus === 429 || (code !== undefined && RATE_LIMIT_CODES.has(code))) {
     return new PublishError('retry', 'RATE_LIMITED', 'Meta is limiting requests.', {
@@ -105,7 +136,7 @@ export function classifyMetaResponse(
     return rejected('DUPLICATE_POST', 'Facebook refused the post because it repeats the previous one. Change the text and reschedule.');
   }
   if (subcode === SUBCODE.mediaNotReady) {
-    return new PublishError('retry', 'MEDIA_PROCESSING', 'Instagram is still processing the image.', details);
+    return new PublishError('retry', 'MEDIA_PROCESSING', 'Instagram is still preparing this post.', details);
   }
 
   const serverFault =
@@ -119,7 +150,7 @@ export function classifyMetaResponse(
       : new PublishError('retry', 'META_UNAVAILABLE', 'Meta is temporarily unavailable.', details);
   }
 
-  return rejected('REJECTED_BY_META', 'Meta rejected the post. Check the text and image, then reschedule.');
+  return rejected('REJECTED_BY_META', 'Meta rejected the post. Check the text and the picture or video, then reschedule.');
 }
 
 /** Failures that happen before anything can leave this machine. */

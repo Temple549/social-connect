@@ -28,6 +28,7 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-image",
+      "expo-video",
       "expo-font",
       "@react-native-community/datetimepicker",
       [
@@ -35,7 +36,7 @@
         {
           "photosPermission": "Social Connect uses the photos you choose in your posts.",
           "cameraPermission": "Social Connect uses the camera to take photos for your posts.",
-          "microphonePermission": false
+          "microphonePermission": "Social Connect records sound when you film a video for your posts."
         }
       ],
       [

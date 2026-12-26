@@ -94,7 +94,7 @@ describe('An ended access token', () => {
         const works = this.token === 'Bearer new';
         this.status = works ? 201 : 401;
         this.responseText = JSON.stringify(works
-          ? { data: { id: ID.other, workspace: ID.workspace, content: ID.content, uploadedBy: ID.user, type: 'image', url: 'u', publicId: 'p', fileName: 'a.jpg', mimeType: 'image/jpeg', size: 1, width: 1, height: 1, instagram: null, ...dates } }
+          ? { data: { id: ID.other, workspace: ID.workspace, content: ID.content, uploadedBy: ID.user, type: 'image', url: 'u', publicId: 'p', fileName: 'a.jpg', mimeType: 'image/jpeg', size: 1, width: 1, height: 1, instagram: null, video: null, ...dates } }
           : (ended as { body: unknown }).body);
         setTimeout(() => this.dispatchEvent(new Event('load')));
       }

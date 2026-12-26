@@ -4,6 +4,7 @@ import type { Media, SocialAccount } from '@/lib/contracts';
 import { platformName } from '@/lib/format';
 import { space, useTheme } from '@/lib/theme';
 import { Card, Txt } from './ui';
+import { VideoPlayer } from './video-player';
 
 /** Roughly how a post will look. Nothing is imitated that the platforms do not document. */
 export function PostPreview({
@@ -16,7 +17,9 @@ export function PostPreview({
   media: Media[];
 }) {
   const t = useTheme();
-  const original = media.length === 1 && media[0].type === 'image' ? media[0] : undefined;
+  const [only] = media.length === 1 ? media : [];
+  const original = only?.type === 'image' ? only : undefined;
+  const video = only?.type === 'video' ? only : undefined;
   const image = (account.platform === 'instagram' && original?.instagram) || original;
   const text = caption ? <Txt style={{ padding: space.md }}>{caption}</Txt> : null;
   return (
@@ -37,10 +40,13 @@ export function PostPreview({
           }}
         />
       ) : null}
+      {video ? (
+        <VideoPlayer uri={video.url} label="The video of this post" style={{ borderRadius: 0 }} />
+      ) : null}
       {account.platform === 'instagram' ? text : null}
       <View style={{ borderTopWidth: 1, borderTopColor: t.border, padding: space.md }}>
         <Txt variant="caption" color={t.muted}>
-          {`Approximate. ${platformName[account.platform]} may show it slightly differently.`}
+          {`${video && account.platform === 'instagram' ? 'Instagram shows videos as Reels. ' : ''}Approximate. ${platformName[account.platform]} may show it slightly differently.`}
         </Txt>
       </View>
     </Card>

@@ -1,10 +1,13 @@
 import type { Media } from '@/types/api';
 import { getToken } from '../auth/session';
 import { buildUrl, endpoints, readResponse, request, sendSignedIn } from './client';
+import { uploadVideo, type VideoUploadOptions } from './video';
 
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 /** The formats that can be published today: all three on Facebook, only JPEG on Instagram. */
 export const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/gif'];
+
+export const isVideoFile = ({ type }: Pick<File, 'type'>): boolean => type.startsWith('video/');
 
 export interface MediaUploadError {
   field?: string;
@@ -12,9 +15,6 @@ export interface MediaUploadError {
 }
 
 export function validateMediaFile(file: File): MediaUploadError | null {
-  if (file.type.startsWith('video/')) {
-    return { field: 'file', message: 'Videos cannot be published yet. Please choose an image.' };
-  }
   if (!UPLOAD_TYPES.includes(file.type)) {
     return { field: 'file', message: 'This file type cannot be published. Please choose a JPEG, PNG or GIF image.' };
   }
@@ -29,6 +29,7 @@ export function validateMediaFile(file: File): MediaUploadError | null {
   return null;
 }
 
+/** For pictures. Videos take another way; see uploadVideo. */
 export async function uploadMedia(
   contentId: string,
   file: File,
@@ -65,20 +66,21 @@ export async function uploadMedia(
   return readResponse(endpoints.uploadMedia, status, text, true).data;
 }
 
-/** Names a running upload, so that a post is not published before its image has arrived. */
+/** Names a running upload, so that a post is not published before its picture or video has arrived. */
 export const uploadKey = (contentId: string) => ['upload', contentId];
 
 /**
- * Give a post its image. With `again`, look first whether it already has one: when an answer is
- * lost on the way, the image may have arrived, and a second one could not be published.
+ * Give a post its picture or video. With `again`, look first whether it already has one: when an
+ * answer is lost on the way, it may have arrived, and a second one could not be published.
  */
-export async function addImage(
+export async function addMedia(
   contentId: string,
   file: File,
-  { again, onProgress }: { again: boolean; onProgress?: (percent: number) => void }
+  { again, ...options }: { again: boolean } & VideoUploadOptions
 ): Promise<void> {
   if (again && (await listMedia(contentId)).length > 0) return;
-  await uploadMedia(contentId, file, onProgress);
+  if (isVideoFile(file)) await uploadVideo(contentId, file, options);
+  else await uploadMedia(contentId, file, options.onProgress);
 }
 
 export async function listMedia(contentId: string): Promise<Media[]> {

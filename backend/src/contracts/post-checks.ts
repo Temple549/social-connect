@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { platformSchema, type Platform } from './common';
+import type { VideoFacts } from './mp4';
 
 /**
  * Whether a post fits a platform. The publish window, the server and the worker all use
  * these rules, so they cannot disagree. Limits are Meta's, checked on 2026-12-24, plus what
- * this app cannot send yet; sources are in .agent/rea/R5.1_SPEC.md.
+ * this app cannot send yet; sources are in .agent/rea/R5.1_SPEC.md and, for videos, R5.11_SPEC.md.
  *
  * Only what is certain stops a post. Everything doubtful is a warning.
  */
@@ -14,7 +15,13 @@ export const postIssueSchema = z.object({
     'EMPTY_POST',
     'IMAGE_REQUIRED',
     'TOO_MANY_FILES',
-    'VIDEO_NOT_SUPPORTED',
+    'VIDEO_UNREADABLE',
+    'VIDEO_TOO_SHORT',
+    'VIDEO_TOO_LONG',
+    'VIDEO_TOO_WIDE',
+    'VIDEO_FORMAT_NOT_SUPPORTED',
+    'VIDEO_MAY_BE_REFUSED',
+    'VIDEO_NOT_UPRIGHT',
     'FORMAT_NOT_SUPPORTED',
     'FILE_TOO_LARGE',
     'SHAPE_NOT_SUPPORTED',
@@ -42,6 +49,8 @@ export interface CheckedPost {
     height: number | null;
     /** The JPEG copy made for Instagram, if there is one. */
     instagram?: { size: number; width: number; height: number } | null;
+    /** For videos. Null if the file could not be read. */
+    video?: VideoFacts | null;
   }>;
 }
 
@@ -65,6 +74,15 @@ export const INSTAGRAM = {
 };
 const FACEBOOK_PNG_ADVICE_BYTES = 1 * MB;
 
+/** What can be uploaded here. Cloudinary's free plan takes no larger video. */
+export const VIDEO_UPLOAD = { maxBytes: 100 * MB, types: ['video/mp4', 'video/quicktime'] } as const;
+
+/** In seconds. Read on Meta's pages on 2026-12-25. */
+export const VIDEO_LIMITS = {
+  facebook: { min: 1, max: 40 * 60, /** Meta names both limits, depending on the page. */ doubtfulAbove: 20 * 60 },
+  instagram: { min: 3, max: 15 * 60, maxWidth: 1920, minFrameRate: 23, maxFrameRate: 60 },
+} as const;
+
 /** The formats Meta lists that can also be uploaded here. */
 const FORMATS: Record<Platform, { types: readonly string[]; advice: string }> = {
   facebook: {
@@ -87,6 +105,54 @@ const HASHTAG = /(^|[^\p{L}\p{N}_/&#@])#[\p{N}_]*\p{L}[\p{L}\p{N}_]*/gu;
 const MENTION = /(^|[^\p{L}\p{N}_./@])@[A-Za-z0-9_][A-Za-z0-9._]*/gu;
 const countOf = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 0;
 
+type Add = (severity: PostIssue['severity'], code: PostIssue['code'], message: string) => void;
+
+/** For example "1:05". */
+export const clockLength = (seconds: number): string =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
+function checkVideo(platform: Platform, { mimeType, width, height, video }: CheckedPost['media'][number], add: Add): void {
+  const name = NAMES[platform];
+  if (!(VIDEO_UPLOAD.types as readonly string[]).includes(mimeType)) {
+    add('stop', 'VIDEO_FORMAT_NOT_SUPPORTED', `${name} does not accept this kind of video. Use an MP4.`);
+    return;
+  }
+  if (!video) {
+    add('stop', 'VIDEO_UNREADABLE', 'This video could not be checked. Remove it and add it again.');
+    return;
+  }
+  const { min, max } = VIDEO_LIMITS[platform];
+  if (video.duration < min) {
+    add('stop', 'VIDEO_TOO_SHORT', `${name} videos must last at least ${min} ${min === 1 ? 'second' : 'seconds'}. This one lasts ${video.duration.toFixed(1)}.`);
+  } else if (video.duration > max) {
+    add('stop', 'VIDEO_TOO_LONG', `${name} videos can last at most ${max / 60} minutes. This one lasts ${clockLength(video.duration)}.`);
+  }
+  if (platform === 'facebook') {
+    if (video.duration > VIDEO_LIMITS.facebook.doubtfulAbove && video.duration <= max) {
+      add('warning', 'VIDEO_MAY_BE_REFUSED', 'Facebook may refuse videos over 20 minutes.');
+    }
+    return;
+  }
+
+  const { maxWidth, minFrameRate, maxFrameRate } = VIDEO_LIMITS.instagram;
+  if (video.videoCodec !== 'h264' && video.videoCodec !== 'hevc') {
+    add('stop', 'VIDEO_FORMAT_NOT_SUPPORTED', 'Instagram does not accept the way this video is stored. Export it as an MP4 with H.264.');
+  }
+  if (width && width > maxWidth) {
+    add('stop', 'VIDEO_TOO_WIDE', `Instagram videos can be at most ${maxWidth} pixels wide. This one is ${width}. Export it in Full HD (1080p).`);
+  }
+  if (width && height && width > height) {
+    add('warning', 'VIDEO_NOT_UPRIGHT', 'Instagram shows videos upright, as Reels. This one is wide, so it will have empty space above and below.');
+  }
+  // Averages and rare kinds of sound are no proof, so these only warn
+  const isOddRate = video.frameRate !== null && (video.frameRate < minFrameRate || video.frameRate > maxFrameRate + 1);
+  if (isOddRate || (video.audioCodec !== null && video.audioCodec !== 'aac')) {
+    add('warning', 'VIDEO_MAY_BE_REFUSED', isOddRate
+      ? `Instagram asks for ${minFrameRate} to ${maxFrameRate} pictures per second and may refuse this video, which has ${Math.round(video.frameRate!)}.`
+      : 'Instagram asks for sound in the AAC format and may refuse this video.');
+  }
+}
+
 export function checkPost(platform: Platform, { caption, media }: CheckedPost): PostIssue[] {
   const issues: PostIssue[] = [];
   const add = (severity: PostIssue['severity'], code: PostIssue['code'], message: string) =>
@@ -106,17 +172,17 @@ export function checkPost(platform: Platform, { caption, media }: CheckedPost): 
   }
 
   if (media.length > 1) {
-    add('stop', 'TOO_MANY_FILES', `${name} posts can have one image here. Remove the others.`);
+    add('stop', 'TOO_MANY_FILES', `${name} posts can have one image or video here. Remove the others.`);
     return issues;
   }
   const [original] = media;
   if (!original) {
-    if (platform === 'instagram') add('stop', 'IMAGE_REQUIRED', 'Instagram needs an image. Add a JPEG.');
-    else if (!text) add('stop', 'EMPTY_POST', 'Facebook needs some text or an image.');
+    if (platform === 'instagram') add('stop', 'IMAGE_REQUIRED', 'Instagram needs an image or a video. Add a JPEG or an MP4.');
+    else if (!text) add('stop', 'EMPTY_POST', 'Facebook needs some text, an image or a video.');
     return issues;
   }
   if (original.type === 'video') {
-    add('stop', 'VIDEO_NOT_SUPPORTED', `Videos cannot be published to ${name} yet. Use an image.`);
+    checkVideo(platform, original, add);
     return issues;
   }
   const file =

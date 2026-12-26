@@ -20,11 +20,19 @@ export interface PublishHooks {
   /** Instagram container left by an earlier attempt of the same operation. */
   containerId?: string;
   saveContainer(containerId: string | null): Promise<void>;
+  /** Remember a video that Facebook has accepted, so that it can be asked about. */
+  saveAcceptedVideo(videoId: string): Promise<void>;
 }
+
+/** A post is public, or the platform has accepted a video and is still preparing it. */
+export type PublishResult =
+  | { platformPostId: string; isPreparing?: undefined }
+  | { platformPostId?: undefined; isPreparing: true };
 
 export const noHooks: PublishHooks = {
   beforeSubmit: async () => undefined,
   saveContainer: async () => undefined,
+  saveAcceptedVideo: async () => undefined,
 };
 
 export interface ReconcileInput {
@@ -32,6 +40,7 @@ export interface ReconcileInput {
   socialAccountId: Types.ObjectId;
   submittedAt: Date;
   submittedText: string;
+  /** Instagram's container, or the ID of a video that Facebook accepted. */
   containerId?: string;
   /** No further check is planned, so this answer decides. */
   lastCheck: boolean;
@@ -40,7 +49,9 @@ export interface ReconcileInput {
 export type ReconcileResult =
   /** The ID is null when Meta confirms the post but does not say which one it is. */
   | { outcome: 'published'; platformPostId: string | null }
-  | { outcome: 'not_published'; canRetry: boolean }
+  | { outcome: 'not_published'; canRetry: boolean; reason?: { code: string; message: string } }
+  /** Accepted, and neither public nor refused yet. */
+  | { outcome: 'preparing' }
   | { outcome: 'unknown' };
 
 const accountUnavailable = () =>
@@ -69,13 +80,14 @@ export async function accessTokenFor(
 export function toCheckedPost(caption: string | undefined, media: IMedia[]): CheckedPost {
   return {
     caption: caption ?? null,
-    media: media.map(({ type, mimeType, size, width, height, instagram }) => ({
+    media: media.map(({ type, mimeType, size, width, height, instagram, video }) => ({
       type,
       mimeType,
       size,
       width: width ?? null,
       height: height ?? null,
       instagram,
+      video: video ?? null,
     })),
   };
 }

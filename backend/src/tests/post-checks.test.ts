@@ -24,8 +24,8 @@ test('posts that can never be published are stopped', () => {
     ['instagram', { media: [] }, 'IMAGE_REQUIRED'],
     ['facebook', { media: [image(), image()] }, 'TOO_MANY_FILES'],
     ['instagram', { media: [image(), image()] }, 'TOO_MANY_FILES'],
-    ['facebook', { media: [video] }, 'VIDEO_NOT_SUPPORTED'],
-    ['instagram', { media: [video] }, 'VIDEO_NOT_SUPPORTED'],
+    ['facebook', { media: [video] }, 'VIDEO_UNREADABLE'],
+    ['instagram', { media: [video] }, 'VIDEO_UNREADABLE'],
     ['facebook', { media: [image({ mimeType: 'image/webp' })] }, 'FORMAT_NOT_SUPPORTED'],
     ...['image/png', 'image/webp', 'image/gif'].map(
       (mimeType): [Platform, Partial<CheckedPost>, string] => ['instagram', { media: [image({ mimeType })] }, 'FORMAT_NOT_SUPPORTED']
