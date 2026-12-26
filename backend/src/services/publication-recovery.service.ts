@@ -133,14 +133,21 @@ export async function recoverPublications(): Promise<RecoverySummary | null> {
 }
 
 let timer: NodeJS.Timeout | undefined;
+let passes: Promise<unknown> = Promise.resolve();
+
+const startPass = () => {
+  passes = Promise.all([passes, recoverPublications()]);
+};
 
 export function startPublicationRecovery(): void {
   if (timer) return;
-  timer = setInterval(() => void recoverPublications(), publishingConfig.recoveryIntervalMs);
-  void recoverPublications();
+  timer = setInterval(startPass, publishingConfig.recoveryIntervalMs);
+  startPass();
 }
 
-export function stopPublicationRecovery(): void {
+/** Resolves when a pass that is running has saved its results. */
+export async function stopPublicationRecovery(): Promise<void> {
   clearInterval(timer);
   timer = undefined;
+  await passes;
 }

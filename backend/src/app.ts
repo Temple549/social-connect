@@ -43,6 +43,10 @@ export const apiRouters: ReadonlyArray<readonly [path: string, router: Router]> 
 
 const app = express();
 
+app.disable('x-powered-by');
+// Whose address counts as the visitor's. What a visitor writes into the header himself is ignored
+app.set('trust proxy', env.TRUSTED_PROXIES);
+
 // Security headers - apply first
 app.use(securityHeaders);
 
@@ -64,7 +68,7 @@ app.use(cors({
     }
     
     // In production, only allow the specific frontend URL
-    if (origin === process.env.FRONTEND_URL) {
+    if (origin === env.FRONTEND_URL) {
       return callback(null, true);
     }
     
@@ -77,35 +81,21 @@ app.use(cors({
 app.use(express.json({ limit: '1mb' })); // Prevent large JSON payload DoS attacks
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-// API Documentation - Swagger UI
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
-  customCss: '.swagger-ui .topbar { display: none }',
-  customSiteTitle: 'Social Connect API Documentation',
-}));
-
-// OpenAPI JSON spec
-app.get('/api-docs.json', (_req: Request, res: Response) => {
-  res.setHeader('Content-Type', 'application/json');
-  res.send(swaggerSpec);
-});
+// For developers. A public server does not explain itself to strangers
+if (env.NODE_ENV !== 'production') {
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
+    customCss: '.swagger-ui .topbar { display: none }',
+    customSiteTitle: 'Social Connect API Documentation',
+  }));
+  app.get('/api-docs.json', (_req: Request, res: Response) => {
+    res.json(swaggerSpec);
+  });
+}
 
 // API routes
 for (const [path, router] of apiRouters) {
   app.use(`/api/${env.API_VERSION}${path}`, router);
 }
-
-
-app
-.route('/')
-.get( (req: Request, res: Response) => {
-    return res.send("Social Connect API is running");
-})
-.post((req:Request, res: Response) => {
-    return res.send ('you made a POST request');
-})
-.put((req:Request, res: Response) => {
-    return res.send ('you made a PUT request');
-})
 
 // Unknown routes use the same error format as everything else
 app.use((_req: Request, _res: Response, next) => next(new NotFoundError('This endpoint does not exist.')));

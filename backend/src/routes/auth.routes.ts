@@ -19,11 +19,12 @@ import {
 import { verifyEmailController, resendVerificationEmailController } from '../controllers/email-verification.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import {
-	authRateLimiter,
+	newAccountRateLimiter,
 	passwordChangeRateLimiter,
-	passwordResetRequestRateLimiter,
+	passwordResetRequestRateLimiters,
 	passwordResetSubmitRateLimiter,
 	renewRateLimiter,
+	signInRateLimiters,
 	verificationEmailRateLimiter,
 } from '../middleware/rate-limit.middleware';
 
@@ -31,19 +32,19 @@ const authRouter = Router();
 
 authRouter.post(
   '/register',
-  authRateLimiter,
+  newAccountRateLimiter,
   validateRequest(endpoints.register),
   registerController
 );
 
-authRouter.post('/login', authRateLimiter, validateRequest(endpoints.login), loginController);
+authRouter.post('/login', signInRateLimiters, validateRequest(endpoints.login), loginController);
 
 authRouter.post('/renew', renewRateLimiter, renewSessionController);
 authRouter.post('/logout', logoutController);
 
 authRouter.post(
   '/forgot-password',
-  passwordResetRequestRateLimiter,
+  passwordResetRequestRateLimiters,
   validateRequest(endpoints.forgotPassword),
   forgotPasswordController
 );

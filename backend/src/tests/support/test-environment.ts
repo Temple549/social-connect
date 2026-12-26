@@ -37,7 +37,6 @@ export function applyTestEnvironment(environment: NodeJS.ProcessEnv = process.en
     NODE_ENV: 'test',
     API_VERSION: 'v1',
     MONGODB_URI: mongoUri,
-    MONGODB_DB_NAME: 'socialconnect_test',
     JWT_ACCESS_SECRET: 'test-only-jwt-secret',
     JWT_ACCESS_EXPIRES_IN: '10m',
     FRONTEND_URL: 'http://localhost:3000',
@@ -59,6 +58,8 @@ export function applyTestEnvironment(environment: NodeJS.ProcessEnv = process.en
     REDIS_DB: environment.TEST_REDIS_DB || '15',
     REDIS_MAX_RETRIES: '3',
     OPERATOR_USER_IDS: '',
+    TRUSTED_PROXIES: '',
+    ALERT_EMAIL: '',
   });
 }
 

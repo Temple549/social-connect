@@ -1,3 +1,5 @@
+import { Logo } from '@/components/ui/Logo';
+
 export default function HomePage() {
   return (
     <div className="min-h-screen overflow-x-hidden bg-white">
@@ -6,9 +8,7 @@ export default function HomePage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:py-0 sm:h-16">
             <div className="flex items-center justify-center gap-2 sm:justify-start">
-              <svg className="h-8 w-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
+              <Logo />
               <span className="text-lg font-semibold text-gray-900 sm:text-xl">Social Connect</span>
             </div>
             <div className="flex items-center justify-center gap-2 sm:justify-end">
@@ -64,11 +64,7 @@ export default function HomePage() {
               <div className="relative">
                 {/* Central Hub */}
                 <div className="relative z-10 bg-white rounded-2xl shadow-2xl p-8 border border-gray-200">
-                  <div className="flex items-center justify-center w-20 h-20 mx-auto bg-blue-600 rounded-xl mb-4">
-                    <svg className="w-10 h-10 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                    </svg>
-                  </div>
+                  <Logo className="mx-auto mb-4 block h-20 w-20" />
                   <h3 className="text-center font-semibold text-gray-900">Social Connect</h3>
                 </div>
 
@@ -481,9 +477,7 @@ export default function HomePage() {
             {/* Brand */}
             <div>
               <div className="flex items-center gap-2 mb-4">
-                <svg className="w-8 h-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
+                <Logo />
                 <span className="text-lg font-semibold text-gray-900">Social Connect</span>
               </div>
               <p className="text-sm text-gray-600">
