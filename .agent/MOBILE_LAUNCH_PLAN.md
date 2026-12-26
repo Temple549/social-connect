@@ -26,7 +26,7 @@ People install Social Connect from Google Play and the App Store, and it works a
 |---|---|
 | All functions of the website up to R5.12 | Ready, tested in a browser with Meta and Cloudinary simulated |
 | Android level 36, which Google demands of new apps | Ready: set by the versions in use |
-| Photos and videos on a real phone, keyboard, midnight times, smooth waves | **Not checked in full.** The owner has opened the app in Expo Go |
+| Photos and videos on a real phone, keyboard, midnight times, smooth waves | Checked by the owner in Expo Go on 2026-12-26: "All worked" |
 | Connecting Facebook from the app | **Cannot work before the server has an https address** |
 | Deleting one's account in the app | Missing. Google and Apple refuse apps without it |
 | Privacy policy and terms, linked in the app | Missing |

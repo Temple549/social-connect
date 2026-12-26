@@ -72,6 +72,6 @@ A number set too high would lock everybody out. The server is changed back; no n
 | Backend tests | 406 of 406 PASS, 1 of them new |
 | App tests | 7 of 7 PASS, 2 of them new |
 | Types, lint, contract copies, Android and iPhone bundles | PASS |
-| **On a real phone** | **NOT RUN.** The owner's list: [MOBILE_PHONE_CHECK.md](MOBILE_PHONE_CHECK.md) |
+| On a real phone | The owner went through [MOBILE_PHONE_CHECK.md](MOBILE_PHONE_CHECK.md) on 2026-12-26 and reports "All worked" |
 
-The text size was simulated in a browser, which knows no text size setting of its own. A screen reader was not tried.
+The text size was simulated in a browser, which knows no text size setting of its own. A screen reader was not tried by Claude; it is point 21 of the owner's list.

@@ -4,7 +4,8 @@ These things only a real phone can show. It takes about 30 minutes. Write "OK" o
 number; a screenshot or a short screen recording helps most.
 
 - **Phone and version:** (for example Samsung A15, Android 15)
-- **Date:**
+- **Date:** 2026-12-26
+- **Result:** the owner reports "All worked". Phone model, and whether the public points 22 to 24 were tried, are not recorded.
 
 Points 1 to 21 publish nothing. Points 22 to 24 are **public** and optional.
 

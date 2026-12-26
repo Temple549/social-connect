@@ -24,7 +24,7 @@ backend and web branches: only finished, working steps are brought over. Setup i
 | R5.11 | Film or choose a video. Checked on the phone, sent to Cloudinary in parts (`lib/video/`), goes on after a break. An uploaded video loads only after a tap, to save data and Cloudinary credits |
 | R5.12 | "Video" or "Reel" for Facebook when publishing. Rescheduling keeps the last choice, and the post says "Facebook Reel" |
 
-Followed up to `feat/r5.12-reels` at `c259868`. The owner published a video and a Reel for real from the website on 2026-12-26. The app's reading of video files (`lib/video/file.ts`) has not run on a phone yet; the web preview uses `file.web.ts`.
+Followed up to `feat/r5.12-reels` at `c259868`. The owner published a video and a Reel for real from the website on 2026-12-26. The owner went through the app on a phone the same day ([MOBILE_PHONE_CHECK.md](MOBILE_PHONE_CHECK.md)).
 
 ## What the app adds to the backend
 
@@ -68,9 +68,6 @@ Shared files touched: `app.ts` (mounts the folder),
 
 The launch is planned in [MOBILE_LAUNCH_PLAN.md](MOBILE_LAUNCH_PLAN.md); part M1 is under way.
 
-- Opened by the owner in Expo Go on 2026-12-25, but never gone through in full on a phone, and never used with the real Meta. Check cropping, borders and the
-  camera there first: the preview used for testing draws copies the way a browser does.
-- Check times on a real phone, above all around midnight: phones use a different engine for time zones than
-  the browser used for testing.
+- Checked by the owner in Expo Go on one phone. Connecting accounts from the app was never tried with the real Meta: it needs the server online.
 - App stores require account deletion in the app; the backend does not offer it.
 - The app identifiers and icon are placeholders.
