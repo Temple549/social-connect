@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-26 - New start page
+- The look of the mobile app, a post to try, and only what the app really does. Invented numbers and the ads section are gone.
+- Details: LANDING_PAGE.md
+
 ## 2026-12-26 - The product is called Sorowave
 - Website, emails, API pages and reports say Sorowave. The name stands in `contracts/brand.ts` only.
 - Internal names (Cloudinary folder, cookies, browser storage, packages, containers, repository) keep the old name.

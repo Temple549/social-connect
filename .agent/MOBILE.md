@@ -27,7 +27,7 @@ backend and web branches: only finished, working steps are brought over. Setup i
 | R5.12 | "Video" or "Reel" for Facebook when publishing. Rescheduling keeps the last choice, and the post says "Facebook Reel" |
 | R6.1 | The limits against guessing passwords count per person and address, also for signing in from the app; new accounts from the app are limited like those from the website. Crashes of the app itself are not reported yet: R6.1 reports only the server's errors |
 
-Followed up to `feat/sorowave-name` at `7529054`. The owner published a video and a Reel for real from the website on 2026-12-26. The owner went through the app on a phone the same day ([MOBILE_PHONE_CHECK.md](MOBILE_PHONE_CHECK.md)).
+Followed up to `feat/landing-page` at `dbd781b`. The owner published a video and a Reel for real from the website on 2026-12-26. The owner went through the app on a phone the same day ([MOBILE_PHONE_CHECK.md](MOBILE_PHONE_CHECK.md)).
 
 ## What the app adds to the backend
 

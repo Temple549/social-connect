@@ -1,6 +1,6 @@
 import type { Config } from 'tailwindcss';
 import plugin from 'tailwindcss/plugin';
-import { BACKGROUNDS, BORDERS, classesOf, TEXTS, variablesOf } from './theme/colors';
+import { BACKGROUNDS, BORDERS, BRAND, classesOf, TEXTS, variablesOf } from './theme/colors';
 
 const config: Config = {
   darkMode: 'class',
@@ -12,6 +12,9 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      colors: { brand: { navy: BRAND.navy, mist: BRAND.mist, paper: BRAND.paper } },
+      // Set by the start page
+      fontFamily: { display: ['var(--font-outfit)', 'sans-serif'] },
       // The values are in theme/colors.ts
       backgroundColor: classesOf('bg', BACKGROUNDS),
       textColor: classesOf('text', TEXTS),
