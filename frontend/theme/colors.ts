@@ -71,6 +71,23 @@ export const SAME_IN_BOTH = {
   border: ['transparent', 'blue-400', 'blue-500', 'blue-600', 'pink-500', 'red-500'],
 } as const;
 
+/**
+ * The colours of the start page, the same in both modes. They are those of the mobile app before
+ * signing in (`mobile/src/components/auth/look.ts`). Pairs are gradients.
+ */
+export const BRAND = {
+  navy: '#0a1160',
+  deep: '#1c2692',
+  indigo: '#3d48de',
+  /** Text on navy. */
+  mist: '#d5dbff',
+  /** Buttons on navy. `white` turns dark in dark mode; this does not. */
+  paper: '#ffffff',
+  sky: ['#5b86ff', '#72d8ff'],
+  lilac: ['#6f8bff', '#b78cff'],
+  pink: ['#c07bf2', '#f093f0'],
+} as const;
+
 /** The default of a page without any class, such as the loading page. */
 export const PAGE: Values = { background: ['#ffffff', '#0c1017'], foreground: ['#171717', '#f1f4f8'] };
 
