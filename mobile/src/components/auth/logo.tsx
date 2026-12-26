@@ -77,7 +77,7 @@ interface LogoProps {
 }
 
 export function Logo({ width, screen, left, top, intro, open, hidden }: LogoProps) {
-  const [nameWidth, setNameWidth] = useState(210);
+  const [nameWidth, setNameWidth] = useState(142);
   const place = useAnimatedStyle(() => {
     const way = between(open.get(), 0.05, 0.6);
     const shown = MARK + (GAP + nameWidth) * between(intro.get(), 0.6, 0.9);
@@ -117,7 +117,7 @@ export function Logo({ width, screen, left, top, intro, open, hidden }: LogoProp
           onLayout={({ nativeEvent }) => setNameWidth(Math.ceil(nativeEvent.layout.width))}
         >
           <Text style={styles.text} numberOfLines={1} maxFontSizeMultiplier={1}>
-            Social Connect
+            Sorowave
           </Text>
         </View>
       </Animated.View>

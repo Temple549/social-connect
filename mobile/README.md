@@ -1,4 +1,4 @@
-# Social Connect mobile app
+# Sorowave mobile app
 
 Android and iOS app built with Expo (SDK 58), React Native and Expo Router. It uses the
 same backend API as the web app in `../frontend`.

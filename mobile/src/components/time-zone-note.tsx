@@ -35,7 +35,7 @@ export function TimeZoneNote() {
   return (
     <Card style={{ gap: space.md }}>
       <Txt>
-        {`Your workspace has no time zone yet. This phone is set to ${name}. Whichever you choose is used for every time in Social Connect, on every device.`}
+        {`Your workspace has no time zone yet. This phone is set to ${name}. Whichever you choose is used for every time in Sorowave, on every device.`}
       </Txt>
       {save.error ? <Notice tone="danger" text={save.error.message} /> : null}
       <Button title={`Use ${name}`} loading={save.isPending} onPress={() => save.mutate({ timeZone: zone })} />

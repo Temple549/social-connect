@@ -33,7 +33,7 @@ export function UpdateGate({ children }: PropsWithChildren) {
             <EmptyState
               icon="arrow-up-circle-outline"
               title="Please update"
-              text="This version of Social Connect is too old to work properly. Your posts are safe, and planned ones still go out."
+              text="This version of Sorowave is too old to work properly. Your posts are safe, and planned ones still go out."
             >
               <View style={{ alignSelf: 'stretch', gap: space.md, marginTop: space.md }}>
                 {store ? <Button title="Update" onPress={() => Linking.openURL(store)} /> : null}

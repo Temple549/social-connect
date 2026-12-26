@@ -1,5 +1,7 @@
 # Mobile app
 
+The app is called **Sorowave** since 2026-12-26. The website, the emails and the Meta app still say "Social Connect".
+
 The Android and iOS app in `mobile/` (Expo, React Native). It follows the milestones on the
 backend and web branches: only finished, working steps are brought over. Setup is in
 [mobile/README.md](../mobile/README.md).
@@ -70,4 +72,4 @@ The launch is planned in [MOBILE_LAUNCH_PLAN.md](MOBILE_LAUNCH_PLAN.md); part M1
 
 - Checked by the owner in Expo Go on one phone. Connecting accounts from the app was never tried with the real Meta: it needs the server online.
 - App stores require account deletion in the app; the backend does not offer it.
-- The app identifiers and icon are placeholders.
+- The app identifiers and icon are placeholders. The identifiers still carry the old name; see the launch plan, part M2.

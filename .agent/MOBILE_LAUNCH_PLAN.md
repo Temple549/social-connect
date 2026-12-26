@@ -30,7 +30,7 @@ People install Social Connect from Google Play and the App Store, and it works a
 | Connecting Facebook from the app | **Cannot work before the server has an https address** |
 | Deleting one's account in the app | Missing. Google and Apple refuse apps without it |
 | Privacy policy and terms, linked in the app | Missing |
-| Final name, logo and app identifier | Placeholders |
+| Final name, logo and app identifier | The name is decided; logo and identifier are placeholders |
 | Telling people that their app is too old | Built |
 | Reports of crashes | Missing |
 
@@ -55,7 +55,8 @@ The first two can start now. The others wait for web parts 1 and 3.
 ### Part M2: Names that can never change
 
 - **The identifier**, now `com.socialconnect.mobile`. After the first upload it is fixed for ever. It should follow the web address chosen in web part 4.
-- **The name in the stores.** "Social Connect" is a common name and may be taken or belong to somebody. To be searched in both stores first.
+- **The name.** Decided by the owner on 2026-12-26: "Sorowave" under the icon and in the app, because "Social Connect" is taken on Google Play. In the stores "Sorowave: PostInPlace". Both names must appear there: developers report that Apple refuses apps whose store name differs from the name on the phone. Free in both stores and as .com on that day. Trademarks are not checked.
+- **Still under the old name on purpose:** the identifier, the `socialconnect://` link and the Expo project name. They are seen by nobody and are changed together, once the web address is chosen.
 - **The logo.** The same one as for the website and Meta (M9).
 
 ### Part M3: On the owner's phone (stage A)
@@ -128,7 +129,7 @@ Open and pay the Google and Apple accounts, prove identity, choose the name and 
 
 ## Not verified
 
-- Whether "Social Connect" is free as a name in both stores.
+- Whether "Sorowave" or "PostInPlace" is a registered trademark somewhere.
 - Whether a business account at Google is free of the 12 testers: the official page speaks of personal accounts only and names no exceptions.
 - How long Apple's review takes, and which documents Google and Apple want from Nigeria.
 - The full text of Apple's rules. The parts about deleting accounts and payments were read as a summary.

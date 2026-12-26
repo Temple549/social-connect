@@ -134,7 +134,7 @@ function Selection({ found }: { found: MetaDiscovery }) {
 
   return (
     <View style={{ gap: space.lg }}>
-      <Txt color={t.muted}>Choose which accounts Social Connect may use.</Txt>
+      <Txt color={t.muted}>Choose which accounts Sorowave may use.</Txt>
       <MissingPermissions permissions={found.missingPermissions} />
       <Group
         title="Facebook Page"
