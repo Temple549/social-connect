@@ -14,7 +14,7 @@ The owner approved the text, the Page and the action. Code: `a9aa98f`, in a temp
 | Check | Result |
 |---|---|
 | Text | `Social Connect test post. Please ignore. (R3-FB-1)` |
-| Page | Home of inspiration and laughter |
+| Page | The owner's Page |
 | Post ID | `466975039828573_122240593574578086` |
 | Requests that publish | One; Meta answered 200 |
 | Seen on Facebook, through the stored link | Yes, same text and Page |
@@ -118,7 +118,7 @@ Each is one post, published once, with its own approval. Facebook is done; Insta
 
 | | Facebook | Instagram |
 |---|---|---|
-| Account | Home of inspiration and laughter | tampolo.809 |
+| Account | The owner's Page | The owner's Instagram account |
 | Text | `Social Connect test post. Please ignore. (R3-FB-1)` | `Social Connect test post. Please ignore. (R3-IG-1)` |
 | Image | None | A plain test image, uploaded to the project's Cloudinary |
 | Operation | Publish now, one request | Publish now, one container and one publish request |

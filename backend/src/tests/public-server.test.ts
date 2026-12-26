@@ -188,8 +188,8 @@ test('settings of a public server: what is right passes, everything wrong is nam
     [{ MAIL_FROM: 'Sorowave' }, /MAIL_FROM must be an email address/],
     [{ ALERT_EMAIL: 'me' }, /ALERT_EMAIL must be one email address/],
     [{ TRUSTED_PROXIES: 'true' }, /TRUSTED_PROXIES must be the number/],
-    [{ MONGODB_URI: 'mongodb+srv://social:Zx81-long-and-random@cluster0.abcde.mongodb.net/?retryWrites=true' }, /MONGODB_URI must name the database/],
-    [{ MONGODB_URI: 'mongodb+srv://social:short@cluster0.abcde.mongodb.net/socialconnect' }, /MONGODB_URI needs a user with a password of at least 12/],
+    [{ MONGODB_URI: 'mongodb+srv://app:Zx81-long-and-random@cluster0.abcde.mongodb.net/?retryWrites=true' }, /MONGODB_URI must name the database/],
+    [{ MONGODB_URI: 'mongodb+srv://app:short@cluster0.abcde.mongodb.net/socialconnect' }, /MONGODB_URI needs a user with a password of at least 12/],
     [{ MONGODB_URI: 'mongodb://cluster0.abcde.mongodb.net/socialconnect' }, /MONGODB_URI needs a user/],
     [{ FRONTEND_URL: 'http://app.mamabakes.com' }, /FRONTEND_URL must be the https address/],
     [{ FRONTEND_URL: 'https://app.mamabakes.com/' }, /FRONTEND_URL must be the https address/],
@@ -277,7 +277,7 @@ test('the same problem a thousand times is one line in one email', () =>
 
 test('nothing of a person and no secret gets into a report', () => {
   const secret = 'EAAB'.padEnd(120, 'x9');
-  const cleaned = withoutDetails(`mongodb+srv://social:geheim@host/db failed for ada@example.test with ${secret} at /callback?code=abc123&x=1`);
+  const cleaned = withoutDetails(`mongodb+srv://app:geheim@host/db failed for ada@example.test with ${secret} at /callback?code=abc123&x=1`);
   for (const part of ['geheim', 'ada@', 'EAAB', 'abc123']) assert.ok(!cleaned.includes(part), cleaned);
   assert.equal(withoutDetails('GET /api/v1/social-accounts/meta/accounts 502'), 'GET /api/v1/social-accounts/meta/accounts 502');
   assert.ok(withoutDetails('word '.repeat(500)).length <= 300);

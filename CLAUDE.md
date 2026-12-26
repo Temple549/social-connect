@@ -27,6 +27,9 @@ Existing application under repair. Extend what is here; do not rebuild it.
 | Test | `npm test` | `npm test`; the Playwright suite is broken (H9) |
 | Build | `npm run build` | `npm run build` |
 
+The mobile app is in `mobile/` (see `.agent/MOBILE.md`): `npm run typecheck`, `npm run lint`, `npm test`, and
+`npm run contracts:sync` after a change to the API contract.
+
 Do not run `next build` while `next dev` is running: both write to `.next`.
 
 ## API contract

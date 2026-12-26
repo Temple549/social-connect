@@ -312,7 +312,7 @@ vercel deploy
 ### Issue: MongoDB Connection Failed
 **Solution:** 
 - Verify connection string in `.env`
-- Check MongoDB Atlas IP whitelist (allow 0.0.0.0/0 for testing)
+- Check MongoDB Atlas IP whitelist (allow only the addresses that need it)
 - Confirm database user credentials
 
 ### Issue: Meta OAuth Not Working

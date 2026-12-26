@@ -82,7 +82,7 @@ mailtrap configure --api-token YOUR_API_TOKEN
 ```bash
 mailtrap send transactional \
   --from 'Social Connect <hello@yourdomain.com>' \
-  --to 'templenwafor2002@gmail.com' \
+  --to 'you@example.com' \
   --subject 'Test Email' \
   --text 'Hello from Mailtrap!'
 ```

@@ -1,7 +1,7 @@
 /** Settings of an imaginary public server. All of them are made up. */
 export const PRODUCTION_SETTINGS = {
   NODE_ENV: 'production',
-  MONGODB_URI: 'mongodb+srv://social:Zx81-long-and-random@cluster0.abcde.mongodb.net/socialconnect?retryWrites=true',
+  MONGODB_URI: 'mongodb+srv://app:Zx81-long-and-random@cluster0.abcde.mongodb.net/socialconnect?retryWrites=true',
   JWT_ACCESS_SECRET: 'f'.repeat(64),
   META_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
   META_APP_ID: '1234567890',
