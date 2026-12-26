@@ -64,7 +64,7 @@ export default function HomePage() {
               <div className="relative">
                 {/* Central Hub */}
                 <div className="relative z-10 bg-white rounded-2xl shadow-2xl p-8 border border-gray-200">
-                  <Logo className="mx-auto mb-4 block h-20 w-20" />
+                  <Logo className="mx-auto mb-4 h-20 w-20" />
                   <h3 className="text-center font-semibold text-gray-900">Social Connect</h3>
                 </div>
 

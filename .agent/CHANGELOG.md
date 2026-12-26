@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-26 - REA R6.1: Ready for a public server
+- Sign-in attempts are counted in Redis by the visitor's real address, and per email address.
+- A public server refuses to start with missing or sample settings. New: `TRUSTED_PROXIES`, `ALERT_EMAIL`. Removed: `MONGODB_DB_NAME`, which did nothing.
+- Stopping finishes running requests and posts. Problems are reported by email, at most once an hour.
+- Icon, logo, protective headers, own pages for wrong addresses and errors.
+- Node.js 24. `docker-compose.yml` runs the whole system behind an https proxy.
+- Details: rea/R6.1_REPORT.md
+
 ## 2026-12-26 - REA R5.12: Reels on Facebook
 - When publishing a video to Facebook, choose "Video" or "Reel". What does not fit a Reel is said before publishing.
 - Details: rea/R5.12_REPORT.md

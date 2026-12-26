@@ -79,9 +79,7 @@ cp .env.docker.example .env
 docker-compose up -d
 
 # Access application
-# Frontend: http://localhost:3000
-# Backend: http://localhost:5000
-# API Docs: http://localhost:5000/api-docs
+# Website: https://WEBSITE_HOST, API: https://API_HOST
 ```
 
 ### Local Development
@@ -161,7 +159,7 @@ See `.env.example` files for complete list.
 - `GET /api/v1/social-accounts/meta/callback` - OAuth callback
 - `GET /api/v1/social-accounts/status` - Connection status
 
-For complete API reference, visit `/api-docs` after starting the server.
+For complete API reference, visit `/api-docs` of a server that runs for development.
 
 ## Testing
 

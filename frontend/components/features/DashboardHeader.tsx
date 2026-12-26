@@ -39,7 +39,7 @@ export function DashboardHeader({ user, workspace, onLogout }: DashboardHeaderPr
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center">
         <p className="flex h-14 flex-shrink-0 items-center text-xl font-bold text-gray-900 xl:h-16">
           {/* On a phone there is room for the name only */}
-          <Logo className="mr-2 hidden h-7 w-7 sm:inline-block" />
+          <Logo className="mr-2 hidden h-7 w-7 sm:block" />
           Social Connect
         </p>
 

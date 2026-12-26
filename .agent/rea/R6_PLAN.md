@@ -1,7 +1,7 @@
 # R6 — Plan for the launch
 
 - Date: 2026-12-26
-- Status: **Draft, waiting for the owner's approval. Nothing here is built, bought or put online.**
+- Status: **Part 1 is done ([R6.1_REPORT.md](R6.1_REPORT.md)). Parts 2 to 6 wait for the owner's approval, one by one. Nothing is bought or online.**
 - Prices and rules were read on 2026-12-26; sources at the end.
 
 ## Goal
@@ -88,7 +88,7 @@ It needs a server that never sleeps, because scheduled posts go out from it.
 |---|---|---|---|
 | Price | $5 a month with $5 of use included, then by use | Fixed: 2 × $7 and $10 for Redis = $24 | About €6 and up |
 | Upkeep | None | None | Updates and security are the owner's job |
-| Note | Our estimate is $5 to $10; the server used 125 to 162 MB of memory in our tests | Predictable | Prices rose twice in 2026 |
+| Note | Our estimate is $5 to $10. In part 1 server, website and Redis used about 125 MB of memory together | Predictable | Prices rose twice in 2026 |
 
 The Docker images run at each of them, so moving later is possible.
 
