@@ -48,7 +48,7 @@ contain `backend/src/mobile/`, or nobody can sign in to the app. To check when j
 - `mobile.routes.ts` changes from `authRateLimiter` to `signInRateLimiters` for signing in and `newAccountRateLimiter`
   for new accounts. Until then new accounts from the app are not limited. Then the old name is removed.
 
- The repository is public today; making it private is the owner's decision.
+The repository is public today; making it private is the owner's decision.
 
 ### Part 3 — Accounts, rights and legal pages
 
