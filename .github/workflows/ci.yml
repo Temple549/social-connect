@@ -47,6 +47,48 @@ jobs:
       - name: Build
         run: npm run build
 
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ./mobile
+    env:
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Contracts are up to date
+        run: npm run contracts:check
+      - name: Type check
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Tests
+        run: npm test
+
+  # The same images that run online. The server must refuse the example settings, and know the app
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the server
+        run: docker build -t server backend
+      - name: Build the website
+        run: docker build --build-arg NEXT_PUBLIC_API_URL=https://api.example.com/api/v1 -t website frontend
+      - name: The server refuses the example settings
+        run: |
+          if docker run --rm --env-file .env.docker.example -e NODE_ENV=production server > start.log 2>&1; then exit 1; fi
+          grep 'did not start, because of its settings' start.log
+      - name: The server contains the sign-in of the mobile app
+        run: docker run --rm --entrypoint sh server -c 'test -s dist/mobile/mobile.routes.js'
+
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 15

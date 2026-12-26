@@ -144,6 +144,17 @@ test('new accounts are limited per address, because each sends an email', async 
   assert.equal((await create('102.89.1.6')).status, 201);
 });
 
+test('website and mobile app share their limits, so nobody gets a second set by changing over', async () => {
+  const create = (path: string) =>
+    post(path, { email: `m-${new Types.ObjectId()}@example.test`, password: 'Password123', firstName: 'M', lastName: 'M', workspaceName: 'M' }, '102.89.2.1');
+  assert.deepEqual([(await create('/auth/register')).status, (await create('/mobile/auth/register')).status, (await create('/auth/register')).status], [201, 201, 201]);
+  assert.equal((await create('/mobile/auth/register')).status, 429);
+
+  await statuses(5, () => signIn('102.89.2.2'));
+  const inApp = await post('/mobile/auth/login', { email: 'ada@example.test', password: 'wrong-password' }, '102.89.2.2');
+  assert.equal(inApp.status, 429);
+});
+
 test('without Redis nobody is locked out, and nothing is unlimited', async () => {
   await closeRedisConnection();
   assert.equal(isRedisConnected(), false);
