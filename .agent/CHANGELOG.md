@@ -2,6 +2,7 @@
 
 ## 2026-12-26 - New start page
 - The look of the mobile app, a post to try, and only what the app really does. Invented numbers and the ads section are gone.
+- The waves flow, the window to try plays by itself, and the parts below move when they come into view.
 - Details: LANDING_PAGE.md
 
 ## 2026-12-26 - The product is called Sorowave
