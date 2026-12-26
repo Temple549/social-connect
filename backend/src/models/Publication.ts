@@ -8,6 +8,8 @@ export interface IPublication {
   /** Meta's ID of that account. It survives disconnecting and reconnecting. */
   platformAccountId?: string;
   platform: Platform;
+  /** Facebook only: the video is sent as a Reel. Belongs to one operation, like the account. */
+  asReel?: boolean;
   status: PublicationStatus;
 
   /**
@@ -33,7 +35,7 @@ export interface IPublication {
   submittedText?: string;
   /**
    * What the platform is preparing and can be asked about: Instagram's container, or on Facebook
-   * the ID of a video that was accepted.
+   * the ID of a video that was accepted, or of a Reel, which has one before it is published.
    */
   providerContainerId?: string;
   reconcileAttempts?: number;
@@ -63,6 +65,7 @@ const publicationSchema = new Schema<IPublication>(
     },
     platformAccountId: { type: String },
     platform: { type: String, enum: platformSchema.options, required: [true, 'Platform is required'] },
+    asReel: { type: Boolean },
     status: { type: String, enum: publicationStatusSchema.options, default: 'pending' },
     operationId: { type: String },
     dueAt: { type: Date },

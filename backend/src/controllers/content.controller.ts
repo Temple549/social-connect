@@ -105,6 +105,7 @@ export async function scheduleContentController(
       targets.map((target) => ({
         platform: target.platform,
         socialAccountId: new Types.ObjectId(target.socialAccountId),
+        asReel: target.asReel ?? false,
       }))
     );
     respond(res, endpoints.scheduleContent, { data: toContent(content) });

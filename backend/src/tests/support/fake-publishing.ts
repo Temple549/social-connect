@@ -7,6 +7,24 @@ export interface SentPost {
 }
 type Reply = Response | Error;
 
+interface FakeReel {
+  /** Undefined until it is told to go public. */
+  post?: SentPost;
+  fileUrl?: string;
+  state: string;
+  uploading: string;
+  processing: string;
+  processingError?: string;
+  publishing: string;
+  publishStatus?: string;
+}
+/** As in Meta's guide: the file arrives at once, and preparing starts with publishing. */
+const readyReel = () => ({
+  afterLoading: { state: 'upload_complete', uploading: 'complete' },
+  afterFinish: { state: 'processing', processing: 'in_progress' },
+});
+export const PUBLIC_REEL = { state: 'ready', processing: 'complete', publishing: 'complete', publishStatus: 'published' };
+
 /** Meta's publishing endpoints, following the documented responses. */
 export class FakePublishing {
   /** Posts that are really public, whatever the response said. */
@@ -17,6 +35,12 @@ export class FakePublishing {
   /** Videos that Facebook accepted, and how far it is with each. Only a ready one shows in the feed. */
   videos = new Map<string, SentPost & { url: string; state: string }>();
   newVideoState = 'processing';
+  /** Reels on Facebook, from the first step on. */
+  reels = new Map<string, FakeReel>();
+  /** What becomes of a new Reel when its file is loaded, and when it is told to go public. */
+  newReel: { afterLoading: Partial<FakeReel>; afterFinish: Partial<FakeReel> } = readyReel();
+  /** Replaces the answer to loading the file of a Reel. */
+  loadReplies: Reply[] = [];
   /** What Instagram was asked to prepare. */
   containerRequests: Array<Record<string, string>> = [];
   /** The number Instagram gives for a failed container. */
@@ -47,23 +71,44 @@ export class FakePublishing {
 
   /** How many times a post was sent to Meta, successfully or not. */
   get submissions(): number {
-    return this.calls.filter((call) => /^POST .*\/(feed|photos|videos|media_publish)$/.test(call)).length;
+    return this.calls.filter((call) => /^POST .*\/(feed|photos|videos|media_publish|video_reels finish)$/.test(call)).length;
   }
 
   install(): void {
     global.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : input);
+      if (url.hostname === 'rupload.facebook.com') return this.answer(this.load(url, new Headers(init?.headers)));
       if (url.hostname !== 'graph.facebook.com') return this.realFetch(input, init);
       const path = url.pathname.replace(/^\/v[\d.]+/, '');
       const method = init?.method ?? 'GET';
-      this.calls.push(`${method} ${path}`);
+      const phase = path.endsWith('/video_reels') ? ` ${new URLSearchParams(String(init?.body)).get('upload_phase')}` : '';
+      this.calls.push(`${method} ${path}${phase}`);
       const token = new Headers(init?.headers).get('Authorization')?.replace('Bearer ', '') ?? '';
       const proof = createHmac('sha256', process.env.META_APP_SECRET!).update(token).digest('hex');
       if (url.searchParams.get('appsecret_proof') !== proof) return FakePublishing.error(400, 100);
       const reply = method === 'POST' ? this.post(path, new URLSearchParams(String(init?.body))) : this.get(path, url.searchParams.get('fields') ?? '');
-      if (reply instanceof Error) throw reply;
-      return reply;
+      return this.answer(reply);
     }) as typeof fetch;
+  }
+
+  private answer(reply: Reply): Response {
+    if (reply instanceof Error) throw reply;
+    return reply;
+  }
+
+  /** Facebook loads the file of a Reel. */
+  private load(url: URL, headers: Headers): Reply {
+    const [, id] = /^\/video-upload\/v[\d.]+\/([^/]+)$/.exec(url.pathname) ?? [];
+    this.calls.push(`LOAD ${id}`);
+    const planned = this.loadReplies.shift();
+    if (planned) return planned;
+    const reel = this.reels.get(id);
+    const fileUrl = headers.get('file_url');
+    if (!reel || !fileUrl || !headers.get('Authorization')?.startsWith('OAuth ')) {
+      return new Response(JSON.stringify({ debug_info: { type: 'ProcessingFailedError', message: 'provider-detail-must-never-leak' } }), { status: 400 });
+    }
+    Object.assign(reel, { fileUrl, ...this.newReel.afterLoading });
+    return this.json({ success: true });
   }
 
   uninstall(): void {
@@ -72,7 +117,7 @@ export class FakePublishing {
 
   reset(): void {
     Object.assign(this, {
-      facebookPosts: [], instagramPosts: [], containers: new Map(), videos: new Map(), newVideoState: 'processing',
+      facebookPosts: [], instagramPosts: [], containers: new Map(), videos: new Map(), newVideoState: 'processing', reels: new Map(), newReel: readyReel(), loadReplies: [],
       containerRequests: [], containerProblem: undefined, calls: [], images: { facebook: [], instagram: [] },
       newContainerStatus: 'FINISHED', submitReplies: [], feedUnavailable: false,
       permalink: 'https://www.instagram.com/p/AbC123/',
@@ -103,6 +148,19 @@ export class FakePublishing {
       return this.submit(list, fields.get('description')!, (id) => ({ id: `video_of_${id}` }), () => {
         const [post] = list;
         this.videos.set(`video_of_${post.id}`, { ...post, url: fields.get('file_url')!, state: this.newVideoState });
+      });
+    }
+    if (path.endsWith('/video_reels')) {
+      if (fields.get('upload_phase') === 'start') {
+        const id = `reel_${this.nextId++}`;
+        this.reels.set(id, { state: 'uploading', uploading: 'not_started', processing: 'not_started', publishing: 'not_started' });
+        return this.json({ video_id: id, upload_url: 'https://elsewhere.example/must-not-be-used' });
+      }
+      const reel = this.reels.get(fields.get('video_id')!);
+      if (!reel || fields.get('video_state') !== 'PUBLISHED') return FakePublishing.error(400, 100);
+      const list: SentPost[] = [];
+      return this.submit(list, fields.get('description')!, () => ({ success: true }), () => {
+        Object.assign(reel, { post: list[0], ...this.newReel.afterFinish });
       });
     }
     if (path.endsWith('/media')) {
@@ -140,6 +198,19 @@ export class FakePublishing {
         },
       });
     }
+    const reel = this.reels.get(path.slice(1));
+    if (reel) {
+      const error = reel.processingError ? { error: { message: reel.processingError } } : {};
+      return this.json({
+        id: path.slice(1),
+        status: {
+          video_status: reel.state,
+          uploading_phase: { status: reel.uploading },
+          processing_phase: { status: reel.processing, ...error },
+          publishing_phase: { status: reel.publishing, ...(reel.publishStatus ? { publish_status: reel.publishStatus } : {}) },
+        },
+      });
+    }
     if (this.instagramPosts.some(({ id }) => path === `/${id}`)) {
       return this.permalink ? this.json({ permalink: this.permalink }) : FakePublishing.error(500, 2);
     }
@@ -147,7 +218,11 @@ export class FakePublishing {
       return this.feedUnavailable
         ? FakePublishing.error(500, 2)
         : this.json({
-            data: [...this.facebookPosts, ...[...this.videos.values()].filter(({ state }) => state === 'ready')]
+            data: [
+              ...this.facebookPosts,
+              ...[...this.videos.values()].filter(({ state }) => state === 'ready'),
+              ...[...this.reels.values()].flatMap(({ post, publishStatus }) => (post && publishStatus === 'published' ? [post] : [])),
+            ]
               .map(({ id, text, createdAt }) => ({ id, message: text, created_time: createdAt })),
           });
     }

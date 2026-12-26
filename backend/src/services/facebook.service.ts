@@ -1,6 +1,6 @@
-import { publishingConfig } from '../config/publishing';
 import { SocialAccount } from '../models/SocialAccount';
 import type { ProviderComment, ProviderComments } from './comment.service';
+import { outcomeOfVideo, sendReel, sendVideo } from './facebook-video.service';
 import { MAX_COMMENT_PAGES, parseProviderDate, replyId } from './provider-comments';
 import { listIn, metaRequest, readMetaList } from './meta-request';
 import { graphRequest } from './publishing/graph-request';
@@ -22,12 +22,13 @@ export async function publishFacebookContent(
   input: PublishInput,
   hooks: PublishHooks = noHooks
 ): Promise<PublishResult> {
-  // A video that was accepted before must not be sent a second time
-  if (hooks.containerId) return { isPreparing: true };
   const { text, media, account } = await loadPost(input, 'facebook');
 
   const accessToken = await accessTokenFor(input.socialAccountId, input.workspaceId);
-  if (media[0]?.type === 'video') return sendVideo(account.pageId, media[0].url, text, accessToken, hooks);
+  if (media[0]?.type === 'video') {
+    const send = input.asReel ? sendReel : sendVideo;
+    return send({ pageId: account.pageId, url: media[0].url, text, accessToken }, hooks);
+  }
   await hooks.beforeSubmit(text);
   const result = await graphRequest({
     stage: 'submit',
@@ -45,68 +46,6 @@ export async function publishFacebookContent(
     throw unclearOutcome();
   }
   return { platformPostId };
-}
-
-/**
- * Facebook loads the video from its address and answers with an ID before the video can be
- * watched. Whether it was published is asked later; see `outcomeOfVideo`.
- */
-async function sendVideo(
-  pageId: string,
-  url: string,
-  text: string,
-  accessToken: string,
-  hooks: PublishHooks
-): Promise<PublishResult> {
-  await hooks.beforeSubmit(text);
-  const { id } = await graphRequest({
-    stage: 'submit',
-    method: 'POST',
-    path: `/${pageId}/videos`,
-    accessToken,
-    fields: { file_url: url, description: text, access_token: accessToken },
-    timeoutMs: publishingConfig.videoRequestTimeoutMs,
-  });
-  if (typeof id !== 'string' || !id) throw unclearOutcome();
-  await hooks.saveAcceptedVideo(id);
-  return { isPreparing: true };
-}
-
-/** Facebook's own words for the state of a video, from its Video API guides. */
-const VIDEO_FAILED = new Set(['error', 'upload_failed', 'expired']);
-const VIDEO_IN_PROGRESS = new Set(['uploading', 'upload_complete', 'processing']);
-
-/** Ask about exactly the video that was accepted. */
-async function outcomeOfVideo(
-  videoId: string,
-  accessToken: string,
-  findPost: () => Promise<string | null>
-): Promise<ReconcileResult> {
-  const { status } = await graphRequest({
-    stage: 'prepare',
-    method: 'GET',
-    path: `/${encodeURIComponent(videoId)}?fields=status`,
-    accessToken,
-  });
-  const { video_status: state, publishing_phase: publishing } = (status ?? {}) as {
-    video_status?: unknown;
-    publishing_phase?: { status?: unknown } | null;
-  };
-  if (VIDEO_FAILED.has(String(state)) || publishing?.status === 'error') {
-    return {
-      outcome: 'not_published',
-      canRetry: false,
-      reason: {
-        code: 'MEDIA_REJECTED',
-        message: 'Facebook could not prepare this video, so it was not published. Export it as an MP4, or use another one.',
-      },
-    };
-  }
-  if (VIDEO_IN_PROGRESS.has(String(state))) return { outcome: 'preparing' };
-  if (state !== 'ready') return { outcome: 'unknown' };
-  // Comments and numbers belong to the post that shows the video. If it cannot be found by its
-  // text, the video itself still leads there
-  return { outcome: 'published', platformPostId: (await findPost().catch(() => null)) ?? videoId };
 }
 
 /**
@@ -137,7 +76,9 @@ export async function reconcileFacebookPublication(input: ReconcileInput): Promi
       ),
       input
     );
-  if (input.containerId) return outcomeOfVideo(input.containerId, accessToken, findPost);
+  if (input.containerId) {
+    return outcomeOfVideo({ videoId: input.containerId, asReel: input.asReel ?? false, accessToken }, findPost);
+  }
   const platformPostId = await findPost();
   return platformPostId ? { outcome: 'published', platformPostId } : { outcome: 'unknown' };
 }

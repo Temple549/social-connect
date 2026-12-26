@@ -11,13 +11,15 @@ export interface PublishInput {
   workspaceId: Types.ObjectId;
   contentId: Types.ObjectId;
   socialAccountId: Types.ObjectId;
+  /** Facebook only: send the video as a Reel. */
+  asReel?: boolean;
 }
 
 /** What a provider must tell its caller, so a crash at any point can be understood later. */
 export interface PublishHooks {
   /** Called right before the call that makes the post public. Throws if it must not be sent. */
   beforeSubmit(submittedText: string): Promise<void>;
-  /** Instagram container left by an earlier attempt of the same operation. */
+  /** Instagram container, or Facebook Reel, left by an earlier attempt of the same operation. */
   containerId?: string;
   saveContainer(containerId: string | null): Promise<void>;
   /** Remember a video that Facebook has accepted, so that it can be asked about. */
@@ -40,8 +42,9 @@ export interface ReconcileInput {
   socialAccountId: Types.ObjectId;
   submittedAt: Date;
   submittedText: string;
-  /** Instagram's container, or the ID of a video that Facebook accepted. */
+  /** Instagram's container, or the ID of a video or Reel on Facebook. */
   containerId?: string;
+  asReel?: boolean;
   /** No further check is planned, so this answer decides. */
   lastCheck: boolean;
 }
@@ -114,7 +117,7 @@ export async function loadPost(
   const media = await Media.find({ content: input.contentId, workspace: input.workspaceId })
     .sort({ createdAt: 1 })
     .lean();
-  const stop = checkPost(platform, toCheckedPost(content.caption, media)).find(({ severity }) => severity === 'stop');
+  const stop = checkPost(platform, toCheckedPost(content.caption, media), input.asReel).find(({ severity }) => severity === 'stop');
   if (stop) throw new PublishError('rejected', stop.code, stop.message);
   return { text: content.caption?.trim() ?? '', media, account };
 }

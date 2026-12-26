@@ -79,6 +79,7 @@ export function toPublication(document: IPublication): Publication {
     content: publication.content.toString(),
     socialAccount: publication.socialAccount.toString(),
     platform: publication.platform,
+    asReel: publication.asReel ?? false,
     status: publication.status,
     attempts: publication.attempts,
     platformPostId: publication.platformPostId ?? null,
