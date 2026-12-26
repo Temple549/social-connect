@@ -1,6 +1,6 @@
 import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { radius, space, useTheme } from '@/lib/theme';
 import { Icon, Txt } from './ui';
@@ -36,9 +36,12 @@ export function VideoPlayer(props: VideoPlayerProps) {
 /** Not every phone plays every kind that can be published. */
 function Player({ uri, label, style, autoPlay }: VideoPlayerProps & { autoPlay: boolean }) {
   const t = useTheme();
-  const player = useVideoPlayer(uri, (created) => {
-    if (autoPlay) created.play();
-  });
+  const player = useVideoPlayer(uri);
+  // Once it is on the screen: before that, browsers have nothing to play.
+  useEffect(() => {
+    if (autoPlay) player.play();
+  }, [autoPlay, player]);
+
   const { status } = useEvent(player, 'statusChange', { status: player.status });
 
   if (status === 'error') {
