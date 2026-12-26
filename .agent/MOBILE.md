@@ -34,6 +34,10 @@ responses are unchanged.
   both end in the same ways. A browser gets the login in a protected cookie; the app gets it in the answer
   and keeps it in the iOS Keychain or Android Keystore-backed storage. It counts as "Keep me signed in":
   30 days in all, 7 days without opening the app. The app's earlier refresh tokens were removed.
+- **Before signing in.** One screen (`app/welcome.tsx`, `components/auth/`) holds the opening, logging in,
+  signing up and asking for a new password, in the style of a video the owner chose (2026-12-26). The
+  buttons for Google, Apple and others in that video are left out: the server cannot sign in with them.
+  The opening plays only when the app starts, and not at all if the phone asks for less motion.
 - **Password and other devices.** `/mobile/auth/account`, `/change-password` and `/sign-out-others` call the
   web app's `account.service.ts`. The website says which login is asking with a cookie; the app sends its
   login token instead, and receives the new one. If that answer is lost, the app has to sign in again.

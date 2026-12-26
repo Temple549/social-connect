@@ -117,9 +117,11 @@ export function IconButton({
   name,
   label,
   onPress,
+  color,
 }: {
   name: IconName;
   label: string;
+  color?: string;
   onPress: () => void;
 }) {
   return (
@@ -129,7 +131,7 @@ export function IconButton({
       onPress={onPress}
       style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.6 : 1 }]}
     >
-      <Icon name={name} size={24} />
+      <Icon name={name} size={24} color={color} />
     </Pressable>
   );
 }
