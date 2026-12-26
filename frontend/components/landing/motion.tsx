@@ -18,6 +18,16 @@ export function useOnScreen(ref: RefObject<Element | null>): boolean {
   return isOnScreen;
 }
 
+/** Lets the movements inside it that never end run only while it is on screen. */
+export function WhileSeen({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={ref} data-moving={useOnScreen(ref)}>
+      {children}
+    </div>
+  );
+}
+
 /** `plain` is the finished page, also without scripts. Only what is still below the screen waits. */
 type Stage = 'plain' | 'waiting' | 'shown';
 

@@ -29,7 +29,7 @@ Asked for by the owner on 2026-12-26: the first version stood too still.
 |---|---|
 | The waves flow, at the top and at the end | The name |
 | The window writes, chooses a day and schedules, over and over, until it is touched | What the product does |
-| A post is dragged to the next day and back, three times | The calendar |
+| A post is dragged to the next day and back, as long as somebody looks | The calendar |
 | Three dots, then an answer | Comments |
 | Numbers count, bars grow, sections glide in | Results |
 

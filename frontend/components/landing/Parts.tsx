@@ -1,4 +1,4 @@
-import { CountUp, Entrance } from './motion';
+import { CountUp, Entrance, WhileSeen } from './motion';
 import { Picture, type PictureName } from './Pictures';
 import { PlatformMark } from './PlatformMark';
 import { step } from './step';
@@ -9,7 +9,7 @@ interface PlannedPost {
   picture: PictureName;
   time: string;
   on: Platform[];
-  /** This one is dragged to the next day. */
+  /** This one is dragged to the next day and back, as long as somebody looks. */
   isDragged?: boolean;
 }
 const WEEK: Array<{ day: string; posts: PlannedPost[] }> = [
@@ -24,33 +24,35 @@ const WEEK: Array<{ day: string; posts: PlannedPost[] }> = [
 
 export function Week() {
   return (
-    <Entrance>
-      <ol aria-label="Example of a week" className="grid grid-cols-7 border-t border-gray-200">
-        {WEEK.map(({ day, posts }, column) => (
-          <li key={day} className="min-h-[11rem] min-w-0 border-l border-gray-200 px-1 pb-4 pt-3 first:border-l-0 sm:min-h-[15rem] sm:px-3">
-            <p className="text-[13px] font-medium text-gray-600 sm:text-sm">{day}</p>
-            {posts.map(({ picture, time, on, isDragged }, row) => (
-              <div key={time} className="pops mt-3" style={step(column + row * 2)}>
-                <div className={isDragged ? 'dragged' : undefined}>
-                  <Picture name={picture} className="block aspect-square w-full rounded-md sm:aspect-[4/3] sm:rounded-lg" />
-                  <p className="mt-1 text-[13px] text-gray-900 sm:text-sm">{time}</p>
-                  <p className="mt-0.5 flex gap-px sm:gap-1">
-                    {on.map((platform) => (
-                      <PlatformMark key={platform} platform={platform} named />
-                    ))}
-                  </p>
-                  {isDragged && (
-                    <svg aria-hidden viewBox="0 0 24 24" className="hand h-6 w-6 sm:h-7 sm:w-7">
-                      <path d="M5 2.5v17l4.6-4.2 3 6.6 3-1.4-2.9-6.4 6.3-.5z" fill="#111827" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" />
-                    </svg>
-                  )}
+    <WhileSeen>
+      <Entrance>
+        <ol aria-label="Example of a week" className="grid grid-cols-7 border-t border-gray-200">
+          {WEEK.map(({ day, posts }, column) => (
+            <li key={day} className="min-h-[11rem] min-w-0 border-l border-gray-200 px-1 pb-4 pt-3 first:border-l-0 sm:min-h-[15rem] sm:px-3">
+              <p className="text-[13px] font-medium text-gray-600 sm:text-sm">{day}</p>
+              {posts.map(({ picture, time, on, isDragged }, row) => (
+                <div key={time} className="pops mt-3" style={step(column + row * 2)}>
+                  <div className={isDragged ? 'dragged' : undefined}>
+                    <Picture name={picture} className="block aspect-square w-full rounded-md sm:aspect-[4/3] sm:rounded-lg" />
+                    <p className="mt-1 text-[13px] text-gray-900 sm:text-sm">{time}</p>
+                    <p className="mt-0.5 flex gap-px sm:gap-1">
+                      {on.map((platform) => (
+                        <PlatformMark key={platform} platform={platform} named />
+                      ))}
+                    </p>
+                    {isDragged && (
+                      <svg aria-hidden viewBox="0 0 24 24" className="hand h-6 w-6 sm:h-7 sm:w-7">
+                        <path d="M5 2.5v17l4.6-4.2 3 6.6 3-1.4-2.9-6.4 6.3-.5z" fill="#111827" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" />
+                      </svg>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </li>
-        ))}
-      </ol>
-    </Entrance>
+              ))}
+            </li>
+          ))}
+        </ol>
+      </Entrance>
+    </WhileSeen>
   );
 }
 
