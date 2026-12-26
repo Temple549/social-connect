@@ -11,7 +11,7 @@ export const PRODUCTION_SETTINGS = {
   CLOUDINARY_API_KEY: '123456789012345',
   CLOUDINARY_API_SECRET: 'Abc-Def-123',
   RESEND_API_KEY: 're_AbCdEf123456',
-  MAIL_FROM: 'Social Connect <hello@mamabakes.com>',
+  MAIL_FROM: 'Sorowave <hello@mamabakes.com>',
   ALERT_EMAIL: 'owner@mamabakes.com',
   FRONTEND_URL: 'https://app.mamabakes.com',
   REDIS_HOST: 'redis.internal',

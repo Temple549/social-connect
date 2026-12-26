@@ -78,6 +78,33 @@ With Facebook Login for Business, Meta says the person must grant **all** reques
 - A Page token obtained this way has no expiry date, but ends early if the person changes their password, removes the app or loses their role.
 - Meta also limits data access to 90 days after the person was last active in the app. The Accounts screen shows that date when Meta reports one.
 
+## 8. New name and address (2026-12-26)
+
+The app ID, the app secret and the permissions stay. Connected accounts stay connected.
+
+**Now**, under App settings → Basic:
+
+| Field | Value |
+|---|---|
+| Display name | `Sorowave`. People see it when they connect an account. Meta forbids names with its own brands |
+| App icon | `frontend/public/sorowave-logo.png` |
+| Contact email | An address the owner reads |
+
+**After sorowave.com is bought and the pages are online** (parts 3 and 4 of the launch):
+
+| Field | Value |
+|---|---|
+| App domains | `sorowave.com` |
+| Privacy Policy URL | `https://sorowave.com/privacy` |
+| Terms of Service URL | `https://sorowave.com/terms` |
+| User data deletion | `https://sorowave.com/data-deletion` |
+| Facebook Login for Business → Settings → Valid OAuth Redirect URIs | `https://api.sorowave.com/api/v1/social-accounts/meta/callback`, exactly like this |
+| Category, App purpose | Needed for Live mode |
+
+Do not enter these earlier: Meta checks that the pages answer, and whoever owns the domain could receive the logins.
+
+Meta's page does not say whether a new display name is reviewed, nor the size of the icon. The dashboard shows both.
+
 ## Sources
 
 | Page on developers.facebook.com | Used for |

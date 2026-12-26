@@ -283,3 +283,7 @@ outside does that in part 4.
 ### https belongs to the system (2026-12-26, R6.1)
 `docker-compose.yml` includes the proxy, because the app refuses to be public without https. Developing still works
 without it.
+
+### The product is called Sorowave (2026-12-26, owner)
+"Social Connect" is taken on Google Play. What people read changes; what only programs see stays, because renaming the
+Cloudinary folder, cookies or browser storage would lose pictures, logins and settings.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-26 - The product is called Sorowave
+- Website, emails, API pages and reports say Sorowave. The name stands in `contracts/brand.ts` only.
+- Internal names (Cloudinary folder, cookies, browser storage, packages, containers, repository) keep the old name.
+
 ## 2026-12-26 - REA R6.1: Ready for a public server
 - Sign-in attempts are counted in Redis by the visitor's real address, and per email address.
 - A public server refuses to start with missing or sample settings. New: `TRUSTED_PROXIES`, `ALERT_EMAIL`. Removed: `MONGODB_DB_NAME`, which did nothing.

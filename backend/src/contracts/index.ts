@@ -1,3 +1,4 @@
+export * from './brand';
 export * from './accounts';
 export * from './analytics';
 export * from './auth';

@@ -3,6 +3,7 @@ import env from '../config/env';
 import { log, onLoggedError } from '../config/logger';
 import { getRedisClient, isRedisConnected } from '../config/redis';
 import { within } from '../utils/within';
+import { APP_NAME } from '../contracts';
 
 /** Timings. Tests shorten them; nothing else should change them at run time. */
 export const errorReportConfig = {
@@ -92,11 +93,11 @@ export async function sendErrorReport(): Promise<boolean> {
     ({ text, count, first, last }) => `${count} × ${text}\n    ${count > 1 ? `from ${time(first)} to ${time(last)}` : time(first)} (UTC)`
   );
   if (leftOut > 0) lines.push(`${leftOut} × other problems`);
-  const text = `Social Connect noticed problems:\n\n${lines.join('\n\n')}\n\nThe log of the server has the details. The next report comes in an hour at the earliest.`;
+  const text = `${APP_NAME} noticed problems:\n\n${lines.join('\n\n')}\n\nThe log of the server has the details. The next report comes in an hour at the earliest.`;
   try {
     await resend.send({
       to: [{ email: env.ALERT_EMAIL }],
-      subject: `Social Connect: ${sent.length === 1 ? 'a problem' : `${sent.length} problems`}`,
+      subject: `${APP_NAME}: ${sent.length === 1 ? 'a problem' : `${sent.length} problems`}`,
       text,
       html: `<pre style="font-family: Arial, sans-serif; white-space: pre-wrap;">${escaped(text)}</pre>`,
     });

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
-
   adAccountSchema,
+  APP_NAME,
   authResultSchema,
   campaignInsightsSchema,
   campaignSchema,
@@ -143,7 +143,7 @@ for (const [name, endpoint] of Object.entries(endpoints)) {
 export const swaggerSpec = {
   openapi: '3.0.3',
   info: {
-    title: 'Social Connect API',
+    title: `${APP_NAME} API`,
     version: '1.0.0',
     description:
       'Success: { data } or, for growing lists, { data, pagination }. ' +

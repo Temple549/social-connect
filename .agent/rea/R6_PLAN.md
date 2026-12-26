@@ -6,7 +6,25 @@
 
 ## Goal
 
-Social Connect runs on the internet under its own address, day and night, without the owner's computer. First for the owner, then for other businesses.
+Sorowave runs on the internet under its own address, day and night, without the owner's computer. First for the owner, then for other businesses.
+
+## Name and address
+
+The product is called **Sorowave** since 2026-12-26. Website, emails and mobile app say so.
+
+The owner chose **sorowave.com** and will buy it. **It is not bought yet, so nothing uses it.** From then on:
+
+| For | Address |
+|---|---|
+| Website | `https://sorowave.com`; `www.sorowave.com` leads there |
+| API, also for the mobile app | `https://api.sorowave.com` |
+| Return from Meta | `https://api.sorowave.com/api/v1/social-accounts/meta/callback` |
+| Emails | `Sorowave <hello@sorowave.com>` |
+| Terms, privacy, deletion | `https://sorowave.com/terms`, `/privacy`, `/data-deletion` (part 3) |
+
+To check in part 4: whether the web host can serve the address without a prefix. If not, the website becomes `https://app.sorowave.com`, and `sorowave.com` leads there.
+
+What changes in the Meta app stands in [META_SETUP.md](META_SETUP.md), section 8.
 
 ## Two stages
 
@@ -60,7 +78,7 @@ The repository is public today; making it private is the owner's decision.
 ### Part 4 — Put it online
 
 - The server is the joined version from part 2, with `backend/src/mobile/`. Signing in with the mobile app is one of the real checks.
-- Website and API under one main address, for example `app.example.com` and `api.example.com`. The sign-in cookie needs that.
+- Website and API under the one main address `sorowave.com`, as above. The sign-in cookie needs that.
 - The live app takes over the present database, so accounts and posts stay. The owner's computer gets its own, separate database.
 - A second Meta app for trying things out, because a live one no longer accepts `localhost`.
 - Emails from the own address. This also finishes password reset, confirmation, and later problem emails.
@@ -113,7 +131,7 @@ The app stores for the mobile app cost extra and belong to its own plan.
 |---|---|---|
 | 1 | Who uses it first? | Only the owner, then everybody |
 | 2 | Where does it run? | Railway |
-| 3 | Which web address? | The owner chooses; not needed before part 4 |
+| 3 | Which web address? | **Decided: sorowave.com.** To be bought before part 4, better soon, because anybody can take it until then |
 | 4 | Is there a registered business? | Needed only for part 6. Meta's list of documents must be checked then |
 | 5 | GitHub repository private? | Yes |
 
@@ -129,7 +147,7 @@ Create the accounts at Railway and the seller of the web address, pay, enter pas
 
 ## Not verified
 
-Whether Meta accepts a Nigerian business name registration; how long the review takes; whether Railway's Hobby plan allows two own addresses; whether Meta makes older posts public with Live mode in every case.
+Whether "Sorowave" is a registered trademark somewhere; whether Meta accepts a Nigerian business name registration; how long the review takes; whether Railway's Hobby plan allows two own addresses; whether Meta makes older posts public with Live mode in every case.
 
 ## Sources
 

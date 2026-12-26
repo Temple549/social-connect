@@ -1,4 +1,8 @@
-# Social Connect
+# Sorowave
+
+Called "Social Connect" until 2026-12-26. What people read uses `APP_NAME` from `backend/src/contracts/brand.ts`.
+Names that only programs see (Cloudinary folder, cookies, browser storage, packages, containers) keep the old one, because
+changing them loses data.
 
 Existing application under repair. Extend what is here; do not rebuild it.
 

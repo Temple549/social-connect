@@ -1,4 +1,6 @@
-# Social Connect
+# Sorowave
+
+> Called "Social Connect" until 2026-12-26. Folders, packages, containers and the repository keep that name.
 
 Multi-tenant social media management platform for scheduling content, managing accounts, and monitoring campaigns across Facebook and Instagram.
 

@@ -9,6 +9,7 @@ import { updateWorkspace } from '@/lib/api/workspace';
 import { saveWorkspace } from '@/lib/auth/session';
 import { useTimeZone, WORKSPACE_KEY } from '@/lib/hooks/useTimeZone';
 import { TimeZoneField } from './TimeZoneField';
+import { APP_NAME } from '@/lib/contracts/brand';
 
 /** Names the zone in use, asks once for a workspace that has none, and lets the user change it. */
 export function TimeZoneChoice() {
@@ -46,7 +47,7 @@ export function TimeZoneChoice() {
         <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-gray-900">
           <p>
             Your workspace has no time zone yet. This device is set to <strong className="font-medium">{name}</strong>.
-            Whichever you choose is used for every time in Social Connect, on every device.
+            Whichever you choose is used for every time in {APP_NAME}, on every device.
           </p>
           <div className="mt-3 flex flex-wrap gap-3">
             <Button size="sm" onClick={() => save.mutate(zone)} isLoading={save.isPending && !isOpen}>

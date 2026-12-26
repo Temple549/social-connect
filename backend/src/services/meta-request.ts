@@ -38,7 +38,7 @@ function explain(error: PublishError): MetaRequestError {
     );
   }
   if (error.kind === 'auth') {
-    // Not 401: that would sign the user out of Social Connect.
+    // Not 401: that would sign the user out of this app.
     return new MetaRequestError(
       'reconnect',
       'Meta no longer accepts this connection. Reconnect the account.',

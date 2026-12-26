@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { APIError, endpoints, request } from '@/lib/api/client';
 import { newPasswordSchema } from '@/lib/contracts';
+import { APP_NAME } from '@/lib/contracts/brand';
 
 const invalidLinkMessage = 'This reset link is invalid or has expired. Request a new one.';
 
@@ -97,7 +98,7 @@ export default function ResetPasswordPage() {
 				<header>
 					<h1 className="text-center text-3xl font-bold text-gray-900">Reset your password</h1>
 					<p className="mt-2 text-center text-sm text-gray-600">
-						Choose a new password for your Social Connect account.
+						Choose a new password for your {APP_NAME} account.
 					</p>
 				</header>
 

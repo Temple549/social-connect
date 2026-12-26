@@ -3,6 +3,7 @@
 Updated: 2026-12-26
 
 ## Current phase
+The product is called **Sorowave** since 2026-12-26 (before: Social Connect). The owner will buy sorowave.com; until then nothing uses it.
 REA milestone R5: R5.1 (checks and preview), R5.2 (fit an image for Instagram), R5.3 (content
 calendar), R5.4 (staying signed in), R5.5 (notifications), R5.6 (image and caption together), R5.8
 (dashboard home), R5.9 (settings) and R5.10 (dark mode) are complete. R5.11 (videos) is

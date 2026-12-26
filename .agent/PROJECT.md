@@ -1,6 +1,6 @@
 # Social Connect — Project Context
 
-Social Connect is a SaaS-style social media management platform for content creators, small business owners, and companies.
+Sorowave (called "Social Connect" until 2026-12-26) is a SaaS-style social media management platform for content creators, small business owners, and companies.
 
 ## V1
 

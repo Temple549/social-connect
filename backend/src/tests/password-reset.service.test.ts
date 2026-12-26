@@ -277,7 +277,7 @@ test('builds a branded reset email from configured HTTPS frontend URLs in produc
 	const originalNodeEnv = env.NODE_ENV;
 	try {
 		env.FRONTEND_URL = 'https://social.example.test';
-		env.MAIL_FROM = 'Social Connect <no-reply@example.test>';
+		env.MAIL_FROM = 'Sorowave <no-reply@example.test>';
 		env.NODE_ENV = 'production';
 		const token = '0123456789abcdef'.repeat(4);
 		const message = buildPasswordResetEmailMessage({
@@ -291,7 +291,7 @@ test('builds a branded reset email from configured HTTPS frontend URLs in produc
 		assert.equal(resetUrl.protocol, 'https:');
 		assert.equal(resetUrl.pathname, '/auth/reset-password');
 		assert.equal(resetUrl.hash.slice(1), token);
-		assert.match(message.html, /Social Connect/);
+		assert.match(message.html, /Sorowave/);
 		assert.match(message.html, /30 minutes/);
 		assert.match(message.text, /ignore this email/);
 		assert.equal(message.text.includes('password hash'), false);

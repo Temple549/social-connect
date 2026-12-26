@@ -116,7 +116,7 @@ describe('The bell', () => {
     expect(screen.queryByRole('region')).toBeNull();
     expect(document.activeElement).toBe(button());
     await user.click(button());
-    await user.click(screen.getByText('Social Connect'));
+    await user.click(screen.getByText('Sorowave'));
     expect(screen.queryByRole('region')).toBeNull();
   });
 

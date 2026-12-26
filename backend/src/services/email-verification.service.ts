@@ -6,6 +6,7 @@ import { resend } from '../config/resend';
 import env from '../config/env';
 import { AuthenticationError, ExternalServiceError, NotFoundError } from '../errors';
 import { log } from '../config/logger';
+import { APP_NAME } from '../contracts';
 
 const TOKEN_LENGTH = 32; // 32 bytes = 64 hex characters
 const TOKEN_EXPIRY_HOURS = 24;
@@ -60,9 +61,9 @@ export async function sendVerificationEmail(userId: Types.ObjectId, email: strin
 	try {
 		await resend.send({
 			to: [{ email }],
-			subject: 'Verify your email address - Social Connect',
+			subject: `Verify your email address - ${APP_NAME}`,
 			text: [
-				'Welcome to Social Connect!',
+				`Welcome to ${APP_NAME}!`,
 				'',
 				'Please verify your email address to access all features.',
 				'',
@@ -75,11 +76,11 @@ export async function sendVerificationEmail(userId: Types.ObjectId, email: strin
 			html: `
 				<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
 					<div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
-						<h1 style="color: white; margin: 0; font-size: 28px;">Welcome to Social Connect!</h1>
+						<h1 style="color: white; margin: 0; font-size: 28px;">Welcome to ${APP_NAME}!</h1>
 					</div>
 					<div style="background: #f7fafc; padding: 30px; border-radius: 0 0 10px 10px;">
 						<p style="font-size: 16px; color: #2d3748; line-height: 1.6;">
-							Thank you for creating an account with Social Connect.
+							Thank you for creating an account with ${APP_NAME}.
 						</p>
 						<p style="font-size: 16px; color: #2d3748; line-height: 1.6;">
 							To access all features and start managing your social media, please verify your email address:
@@ -99,7 +100,7 @@ export async function sendVerificationEmail(userId: Types.ObjectId, email: strin
 						</p>
 						<hr style="border: none; border-top: 1px solid #e2e8f0; margin: 30px 0;" />
 						<p style="font-size: 12px; color: #a0aec0; line-height: 1.6;">
-							If you did not create an account with Social Connect, you can safely ignore this email.
+							If you did not create an account with ${APP_NAME}, you can safely ignore this email.
 						</p>
 					</div>
 				</div>
