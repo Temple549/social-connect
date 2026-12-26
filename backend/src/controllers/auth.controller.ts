@@ -1,66 +1,118 @@
 import { NextFunction, Request, Response } from 'express';
-import { login, LoginInput, register, RegisterInput } from '../services/auth.service';
+import {
+  endpoints,
+  ForgotPasswordInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+} from '../contracts';
+import { AuthResult, login, register } from '../services/auth.service';
+import { passwordResetMessages, requestPasswordReset, resetPassword } from '../services/password-reset.service';
+import { endSession, renewSession, startSession } from '../services/session.service';
+import { respond } from '../utils/respond';
+import { clearSessionCookie, sessionTokenOf, setSessionCookie } from '../utils/session-cookie';
+
+/** Leaves out what only the server may know. */
+function toAuthResult({ accessToken, expiresIn, user, workspace }: AuthResult) {
+  return {
+    accessToken,
+    expiresIn,
+    user: { ...user, id: user.id.toString() },
+    workspace: { ...workspace, id: workspace.id.toString() },
+  };
+}
+
+/** Remember this login in the browser, instead of the one it had before. */
+async function rememberLogin(req: Request, res: Response, result: AuthResult, isKept: boolean): Promise<void> {
+  await endSession(sessionTokenOf(req));
+  setSessionCookie(res, await startSession(result, isKept));
+}
 
 export async function registerController(
-	req: Request,
-	res: Response,
-	next: NextFunction
+  req: Request,
+  res: Response,
+  next: NextFunction
 ): Promise<void> {
-	try {
-		const registrationData = req.body as Partial<RegisterInput> | undefined;
-		const requiredFields: Array<keyof RegisterInput> = [
-			'email',
-			'password',
-			'firstName',
-			'lastName',
-			'workspaceName',
-		];
-
-		if (
-			!registrationData ||
-			requiredFields.some(
-				(field) => typeof registrationData[field] !== 'string' || !registrationData[field]?.trim()
-			)
-		) {
-			res.status(400).json({ message: 'All registration fields are required.' });
-			return;
-		}
-
-		const result = await register(registrationData as RegisterInput);
-
-		res.status(201).json(result);
-	} catch (error) {
-		next(error);
-	}
+  try {
+    const result = await register(req.body as RegisterInput);
+    await rememberLogin(req, res, result, false);
+    respond(res, endpoints.register, { data: toAuthResult(result) });
+  } catch (error) {
+    next(error);
+  }
 }
 
 export async function loginController(
-	req: Request,
-	res: Response,
-	next: NextFunction
+  req: Request,
+  res: Response,
+  next: NextFunction
 ): Promise<void> {
-	try {
-		const loginData = req.body as Partial<LoginInput> | undefined;
-		const requiredFields: Array<keyof LoginInput> = ['email', 'password'];
+  try {
+    const input = req.body as LoginInput;
+    const result = await login(input);
+    await rememberLogin(req, res, result, input.keepSignedIn ?? false);
+    respond(res, endpoints.login, { data: toAuthResult(result) });
+  } catch (error) {
+    next(error);
+  }
+}
 
-		if (
-			!loginData ||
-			requiredFields.some(
-				(field) => typeof loginData[field] !== 'string' || !loginData[field]?.trim()
-			)
-		) {
-			res.status(400).json({ message: 'Email and password are required.' });
-			return;
-		}
+export async function renewSessionController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const result = await renewSession(sessionTokenOf(req));
+    respond(res, endpoints.renewSession, { data: toAuthResult(result) });
+  } catch (error) {
+    next(error);
+  }
+}
 
-		const result = await login(loginData as LoginInput);
+export async function logoutController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    await endSession(sessionTokenOf(req));
+    clearSessionCookie(res);
+    respond(res, endpoints.logout, { data: { message: 'You are signed out.' } });
+  } catch (error) {
+    next(error);
+  }
+}
 
-		res.status(200).json(result);
-	} catch (error) {
-		next(error);
-	}
+export async function forgotPasswordController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    // Not awaited: the response time must not reveal whether the account exists.
+    void requestPasswordReset(req.body as ForgotPasswordInput);
+    respond(res, endpoints.forgotPassword, { data: { message: passwordResetMessages.forgotPassword } });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function resetPasswordController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    await resetPassword(req.body as ResetPasswordInput);
+    respond(res, endpoints.resetPassword, {
+      data: { message: 'Your password has been reset. Please sign in.' },
+    });
+  } catch (error) {
+    next(error);
+  }
 }
 
 export function protectedController(req: Request, res: Response): void {
-	res.status(200).json({ userId: req.userId });
+  respond(res, endpoints.checkToken, { data: { userId: req.userId! } });
 }

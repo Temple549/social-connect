@@ -1,0 +1,206 @@
+name: E2E Tests
+
+# Manual only until the suite is rewritten (roadmap R6, finding H9). Its fixtures
+# use an outdated registration contract, so it cannot pass, and several
+# assertions can never fail. The WebKit job also never starts a backend.
+# ci.yml is the required check.
+on:
+  workflow_dispatch:
+
+jobs:
+  e2e-tests:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Registration uses transactions, which need a replica set.
+      - name: Start MongoDB replica set
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          timeout 60 bash -c "until docker exec mongo mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' > /dev/null 2>&1; do sleep 1; done"
+          docker exec mongo mongosh --quiet --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "localhost:27017" }] })'
+          timeout 60 bash -c "until docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; do sleep 1; done"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: ./backend
+        run: npm ci
+
+      - name: Install frontend dependencies
+        working-directory: ./frontend
+        run: npm ci
+
+      - name: Install Playwright browsers
+        working-directory: ./frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Create backend .env file
+        working-directory: ./backend
+        run: |
+          cat > .env << EOF
+          NODE_ENV=test
+          PORT=5000
+          API_VERSION=v1
+          
+          MONGODB_URI=mongodb://localhost:27017/socialconnect_test?directConnection=true
+          
+          JWT_ACCESS_SECRET=test-secret-key-for-ci-cd-pipeline-testing-only
+          JWT_ACCESS_EXPIRES_IN=10m
+          
+          CLOUDINARY_CLOUD_NAME=test-cloud
+          CLOUDINARY_API_KEY=test-api-key
+          CLOUDINARY_API_SECRET=test-api-secret
+          
+          META_APP_ID=test-app-id
+          META_APP_SECRET=test-app-secret
+          META_OAUTH_REDIRECT_URI=http://localhost:5000/api/v1/social-accounts/meta/callback
+          META_API_VERSION=v26.0
+          META_TOKEN_ENCRYPTION_KEY=Y2ktb25seS1lbmNyeXB0aW9uLWtleS0zMi1ieXRlcyE=
+          
+          FRONTEND_URL=http://localhost:3003
+          
+          # Dummy key; MAIL_FROM is unset so no email is attempted
+          RESEND_API_KEY=ci-dummy-key
+          
+          REDIS_HOST=localhost
+          REDIS_PORT=6379
+          REDIS_PASSWORD=
+          REDIS_DB=0
+          REDIS_MAX_RETRIES=3
+          EOF
+
+      - name: Create frontend .env file
+        working-directory: ./frontend
+        run: |
+          cat > .env.local << EOF
+          NEXT_PUBLIC_API_URL=http://localhost:5000/api/v1
+          EOF
+
+      - name: Build backend
+        working-directory: ./backend
+        run: npm run build
+
+      - name: Start backend server
+        working-directory: ./backend
+        run: |
+          npm start &
+          echo $! > backend.pid
+          # Wait for backend to be ready
+          timeout 30 bash -c 'until curl -f http://localhost:5000/ > /dev/null 2>&1; do sleep 1; done' || exit 1
+
+      - name: Run E2E tests
+        working-directory: ./frontend
+        run: npm run test:e2e
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:3003
+          CI: true
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 30
+
+      - name: Upload test videos
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-videos
+          path: frontend/test-results/
+          retention-days: 7
+
+      - name: Stop backend server
+        if: always()
+        working-directory: ./backend
+        run: |
+          if [ -f backend.pid ]; then
+            kill $(cat backend.pid) || true
+            rm backend.pid
+          fi
+
+  e2e-tests-webkit:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Registration uses transactions, which need a replica set.
+      - name: Start MongoDB replica set
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          timeout 60 bash -c "until docker exec mongo mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' > /dev/null 2>&1; do sleep 1; done"
+          docker exec mongo mongosh --quiet --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "localhost:27017" }] })'
+          timeout 60 bash -c "until docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; do sleep 1; done"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: |
+          cd backend && npm ci
+          cd ../frontend && npm ci
+
+      - name: Install Playwright browsers
+        working-directory: ./frontend
+        run: npx playwright install --with-deps webkit firefox
+
+      - name: Setup test environment
+        run: |
+          cd backend
+          cat > .env << EOF
+          NODE_ENV=test
+          PORT=5000
+          MONGODB_URI=mongodb://localhost:27017/socialconnect_test?directConnection=true
+          JWT_ACCESS_SECRET=test-secret-key
+          REDIS_HOST=localhost
+          REDIS_PORT=6379
+          EOF
+
+      - name: Run tests on WebKit
+        working-directory: ./frontend
+        run: npx playwright test --project=webkit
+        env:
+          CI: true
+
+      - name: Upload WebKit results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-webkit-report
+          path: frontend/playwright-report/
+          retention-days: 7

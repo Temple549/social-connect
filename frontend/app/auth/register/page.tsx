@@ -3,11 +3,13 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui/Input';
+import { Logo } from '@/components/ui/Logo';
 import { Button } from '@/components/ui/Button';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
-import { apiRequest, APIError } from '@/lib/api/client';
-import { AuthResult } from '@/types/api';
+import { APIError, endpoints, request } from '@/lib/api/client';
 import { saveSession } from '@/lib/auth/session';
+import { newPasswordSchema } from '@/lib/contracts';
+import { deviceZone } from '@/lib/time-zone';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -40,10 +42,11 @@ export default function RegisterPage() {
       newErrors.email = 'Please provide a valid email';
     }
 
+    const passwordProblem = newPasswordSchema.safeParse(formData.password).error?.issues[0].message;
     if (!formData.password) {
       newErrors.password = 'Password is required';
-    } else if (formData.password.length < 8) {
-      newErrors.password = 'Password must be at least 8 characters';
+    } else if (passwordProblem) {
+      newErrors.password = passwordProblem;
     }
 
     if (!formData.firstName.trim()) {
@@ -73,9 +76,8 @@ export default function RegisterPage() {
     setIsSubmitting(true);
 
     try {
-      const result = await apiRequest<AuthResult>('/auth/register', {
-        method: 'POST',
-        body: JSON.stringify(formData),
+      const { data: result } = await request(endpoints.register, {
+        body: { ...formData, timeZone: deviceZone() },
       });
 
       // Save session
@@ -85,6 +87,7 @@ export default function RegisterPage() {
       router.push('/dashboard');
     } catch (error) {
       if (error instanceof APIError) {
+        setErrors(error.fields);
         setServerError(error.message);
       } else {
         setServerError('Registration failed. Please try again.');
@@ -98,6 +101,7 @@ export default function RegisterPage() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
         <div>
+          <Logo className="mx-auto h-12 w-12" />
           <h2 className="mt-6 text-center text-3xl font-bold text-gray-900">
             Create your account
           </h2>

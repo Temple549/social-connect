@@ -1,101 +1,82 @@
-import express,{Request, Response} from 'express';
-import cors from 'cors';
+import type { Server } from 'node:http';
+import app from './app';
 import database from './config/database';
 import env from './config/env';
-import authRouter from './routes/auth.routes';
-import contentRouter from './routes/content.routes';
-import mediaRouter from './routes/media.routes';
-import metaConnectRouter from './routes/meta-connect.routes';
-import commentRouter from './routes/comment.routes';
-import insightsRouter from './routes/insights.routes';
-import analyticsRouter from './routes/analytics.routes';
-import campaignRouter from './routes/campaign.routes';
-import publicationRouter from './routes/publication.routes';
-import { ScheduledContentWorker } from './services/scheduled-content.worker';
+import { log } from './config/logger';
+import { PasswordResetToken } from './models/PasswordResetToken';
+import { initializeWorkers } from './queues/init-workers';
+import { startAccountChecks } from './services/account-check.service';
+import { startEngagementSync } from './services/engagement-sync.service';
+import { reportBeforeEnding, startErrorReports } from './services/error-report.service';
+import { startPublicationRecovery } from './services/publication-recovery.service';
+import { startUploadCleaning } from './services/video-upload.service';
+import { shutDown } from './shutdown';
+import { APP_NAME } from './contracts';
 
+const WORKER_RETRY_MS = 30_000;
 
-const app = express();
+let server: Server | undefined;
+let isEnding = false;
 
-// Enable CORS for all routes
-app.use(cors({
-  origin: (origin, callback) => {
-    // Allow requests with no origin (like mobile apps or curl)
-    if (!origin) return callback(null, true);
-    
-    // In development, allow any localhost port
-    if (env.NODE_ENV === 'development' && origin.startsWith('http://localhost:')) {
-      return callback(null, true);
-    }
-    
-    // In production, only allow the specific frontend URL
-    if (origin === process.env.FRONTEND_URL) {
-      return callback(null, true);
-    }
-    
-    callback(new Error('Not allowed by CORS'));
-  },
-  credentials: true
-}));
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-app.use(express.json()); // Middleware to parse JSON request bodies
-app.use(`/api/${env.API_VERSION}/auth`, authRouter);
-app.use(`/api/${env.API_VERSION}/content`, contentRouter);
-app.use(`/api/${env.API_VERSION}/content`, mediaRouter);
-app.use(`/api/${env.API_VERSION}/social-accounts`, metaConnectRouter);
-app.use(`/api/${env.API_VERSION}/content`, commentRouter);
-app.use(`/api/${env.API_VERSION}/content`, insightsRouter);
-app.use(`/api/${env.API_VERSION}/analytics`, analyticsRouter);
-app.use(`/api/${env.API_VERSION}/campaigns`, campaignRouter);
-app.use(`/api/${env.API_VERSION}`, publicationRouter);
+/** Nothing can go on after this. The web host starts the server again. */
+async function endWith(message: string, error: unknown): Promise<void> {
+  log.error(message, { error: messageOf(error), stack: error instanceof Error ? error.stack : undefined });
+  if (isEnding) return;
+  isEnding = true;
+  await reportBeforeEnding();
+  process.exit(1);
+}
 
-
-app
-.route('/')
-.get( (req: Request, res: Response) => {
-    return res.send("Social Connect API is running");
-})
-.post((req:Request, res: Response) => {
-    return res.send ('you made a POST request');
-})
-.put((req:Request, res: Response) => {
-    return res.send ('you made a PUT request');
-})
-
-app.use((error: unknown, _req: Request, res: Response, _next: express.NextFunction) => {
-    // Log the full error for debugging
-    console.error('Error occurred:', error);
-    
-    const statusCode =
-        typeof error === 'object' &&
-        error !== null &&
-        'status' in error &&
-        typeof error.status === 'number'
-            ? error.status
-            : 500;
-
-    // Extract error message
-    let message = 'Internal server error.';
-    if (typeof error === 'object' && error !== null && 'message' in error) {
-        message = String(error.message);
-    }
-
-    return res.status(statusCode).json({ message });
-});
-    
-
-const startServer = async (): Promise<void> => {
-    const scheduledContentWorker = new ScheduledContentWorker();
+/** Start the queue workers, trying again until Redis is reachable. */
+const startWorkers = async (): Promise<void> => {
+  if (isEnding) return;
   try {
-// Connect to the database
-   await database();
-    } catch (error) {
-        console.error("Failed to connect to the database:", error);
-        process.exit(1); // Exit the process with an error code
-    }
-    scheduledContentWorker.start();
-    app.listen(env.PORT, () => {
-    console.log("Social Connect API is running");
-});
+    await initializeWorkers();
+  } catch (error) {
+    log.warn('Background workers could not start. Trying again shortly.', { error: messageOf(error) });
+    setTimeout(() => void startWorkers(), WORKER_RETRY_MS).unref();
+  }
 };
 
-startServer();
+const startServer = async (): Promise<void> => {
+  startErrorReports();
+  try {
+    await database();
+    await PasswordResetToken.createIndexes();
+  } catch (error) {
+    await endWith('The database could not be prepared', error);
+    return;
+  }
+
+  server = app.listen(env.PORT, (error?: Error) => {
+    if (error) {
+      // Otherwise this process would publish in the background without serving the API.
+      void endWith(`The API could not start on port ${env.PORT}`, error);
+      return;
+    }
+    log.info(`${APP_NAME} API running on port ${env.PORT}`, { nodeEnv: env.NODE_ENV, apiVersion: env.API_VERSION });
+
+    // None of these needs Redis to be up yet: workers start once it answers, and until then
+    // recovery keeps track of what is due.
+    void startWorkers();
+    startPublicationRecovery();
+    startEngagementSync();
+    startAccountChecks();
+    startUploadCleaning();
+  });
+};
+
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(signal, () => {
+    if (isEnding) return;
+    isEnding = true;
+    log.info(`${signal} received: finishing what is running`);
+    void shutDown(server).then((isFinished) => process.exit(isFinished ? 0 : 1));
+  });
+}
+process.on('uncaughtException', (error) => void endWith('The server stopped after an unexpected error', error));
+process.on('unhandledRejection', (error) => void endWith('The server stopped after an unexpected error', error));
+
+void startServer();

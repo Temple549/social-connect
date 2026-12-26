@@ -1,15 +1,38 @@
 # Current State
 
-Updated: 2026-09-29
+Updated: 2026-12-26
 
 ## Current phase
-Phase 12 Frontend - Live Browser QA complete
+The product is called **Sorowave** since 2026-12-26 (before: Social Connect). The owner will buy sorowave.com; until then nothing uses it.
+REA milestone R5: R5.1 (checks and preview), R5.2 (fit an image for Instagram), R5.3 (content
+calendar), R5.4 (staying signed in), R5.5 (notifications), R5.6 (image and caption together), R5.8
+(dashboard home), R5.9 (settings) and R5.10 (dark mode) are complete. R5.11 (videos) is
+complete: the owner published a real video to both accounts on 2026-12-26. R5.12 (Reels on Facebook) is
+complete too, on `feat/r5.12-reels`; the owner published a real Reel the same day. R6, the launch, is planned in
+rea/R6_PLAN.md. Part 1 (ready for a public server) and part 2 (one version with the mobile app, on GitHub) are
+complete. **`main` is the current version; new work starts from it.** Part 3 waits for the owner's approval.
+See rea/R5.1_REPORT.md to rea/R5.5_REPORT.md, rea/R5.6_SPEC.md, rea/R5.8_REPORT.md and rea/R5.9_REPORT.md. R0 to R4 are complete.
 
-## Current task
-Continue Phase 13 production hardening; real Meta publishing QA requires connected provider accounts
+Emails need a domain verified at Resend by the owner; until then they reach only the Resend account's own address.
+The owner's own app runs with the Atlas database `test` and a connected Facebook Page.
+
+Checked with real accounts, 2026-12-23 to 25: connecting a Facebook Page and an Instagram account;
+publishing text posts and images to Facebook, one image to Instagram; Cloudinary upload and deletion;
+reading Facebook comments, and insights from both.
+Used for real by the owner in their own app on 2026-12-25: posts with and without an image, and a reply to a
+Facebook comment; database on Atlas. Resend refused a confirmation email (no verified domain).
+Never tried live: scheduled times, Instagram replies and comments, ads, the daily account check.
+
+## Correction to earlier status
+The 2026-12-23 audit (rea/DISCOVERY_REPORT.md) found that several items recorded
+below as complete do not work end to end: connecting accounts, publishing,
+comments and analytics in the UI, Docker deployment, and the end-to-end tests.
+Everything below this line is history from before that audit.
 
 ## Last verified milestone
-Live browser QA completed on 2026-09-29. MongoDB connected; frontend and API ran locally. Authentication, content create/edit/reload, media upload/validation/delete, empty states, and responsive navigation were exercised through the browser. Fixed the multipart upload field mismatch, broken Cloudinary thumbnail rendering, fabricated landing-page counts, and missing mobile dashboard navigation. Backend tests (97), backend build, and frontend production build passed. See `LIVE_QA_REPORT_2026-09-29.md`.
+**End-to-end testing completed on 2026-10-02.** Implemented Playwright E2E test suite with 75+ tests across 6 test files covering authentication (14 tests), dashboard navigation (16 tests), content management (11 tests), social accounts (11 tests), job queue monitoring (10 tests), and error handling (13 tests). Tests run on 5 browser configurations. Created GitHub Actions CI/CD workflow with MongoDB and Redis services. Comprehensive documentation in frontend/E2E_TESTING.md.
+
+Dedicated Meta ads authorization flow verified on 2026-10-06. Background job reliability completed on 2026-10-02. Deployment configuration on 2026-09-30.
 
 ## Frontend audit findings
 - Framework: Next.js 15.1.3 (App Router)
@@ -24,14 +47,19 @@ Live browser QA completed on 2026-09-29. MongoDB connected; frontend and API ran
 - Current routes: Landing, auth, dashboard, content, accounts, comments, analytics, and ads
 
 ## Completed implementation
-- Extended Meta OAuth permissions with `ads_read`
+- ~~Extended Meta OAuth permissions with `ads_read`~~ **Reverted: ads_read removed from social OAuth**
 - Created AdAccount model for storing ad account credentials separately from SocialAccount
-- Added ad-account discovery to Meta OAuth callback
+- Added ad-account discovery to Meta OAuth callback (gracefully fails without ads_read permission)
 - Implemented ad-account selection and persistence
 - Built campaign retrieval service with workspace-scoped security
 - Added campaign sync, list, and insights endpoints
 - Created tenant-isolation tests for ad accounts and campaigns
 - All ad/campaign operations enforce workspace ownership
+
+## Meta OAuth current state (before R2; the current list is in rea/META_SETUP.md)
+- **Social OAuth scopes:** pages_show_list, pages_read_engagement, instagram_basic, instagram_content_publish, instagram_manage_comments
+- **Ads permission:** `ads_read` removed from social OAuth (must be requested separately in future)
+- **Ad account functionality:** Preserved but not currently accessible without separate ads authorization flow
 
 ## Completed media safeguards
 - workspace ownership check before Media creation
@@ -80,22 +108,20 @@ Live browser QA completed on 2026-09-29. MongoDB connected; frontend and API ran
 - verified current Meta Ads campaign and Ads Insights API contracts
 - added normalized AdCampaign and AdCampaignMetric models
 - added bounded workspace-scoped dashboard analytics API
-- extended Meta OAuth with `ads_read` permission
 - created separate AdAccount model with tenant isolation
-- implemented ad-account discovery, selection, and disconnection
+- implemented ad-account discovery, selection, and disconnection (requires separate ads auth)
 - implemented campaign retrieval and sync from Meta Ads API
 - implemented workspace-scoped campaign listing and insights retrieval
 - added tenant-isolation tests for ad accounts and campaigns
 
 ## Next implementation goal
-Continue Phase 13 production hardening, including end-to-end automation and deployment configuration. Verify Meta OAuth and publishing with a connected test account before release.
+Continue Phase 13 production hardening. Before enabling Meta ads monitoring, implement a separate dedicated advertising authorization flow that requests `ads_read` independently from the social publishing OAuth flow.
 
 ## Decision resolved
-Meta ad-account authorization extends the existing Meta OAuth flow with `ads_read`
-permission. Ad accounts are stored separately in the AdAccount model rather than
-reusing SocialAccount, preserving clear separation between publishing and Ads
-credentials while reusing the OAuth flow. Users must reconnect to enable Ads
-monitoring.
+Meta ad-account authorization requires a separate OAuth flow from social publishing.
+The initial approach of combining `ads_read` with social permissions was rejected by
+Meta. Ad accounts will be stored in the separate AdAccount model. Users must complete
+a dedicated advertising authorization flow (to be implemented) to enable Ads monitoring.
 
 ## Decision resolved
 Scheduled publishing uses explicit target SocialAccounts. Scheduling creates
@@ -114,6 +140,7 @@ raw provider error.
 Meta OAuth, actual Facebook/Instagram publishing, and provider-sourced analytics were not exercised because this workspace has no connected social test account. The publish UI correctly blocks when no account is connected. A synthetic QA user/workspace and draft remain in the configured database; the temporary Cloudinary media asset was deleted.
 
 ## Known architectural follow-ups
+- Implement separate Meta ads authorization flow with `ads_read` permission
 - central application error types
 - Zod validation
 - one-workspace-per-user database enforcement

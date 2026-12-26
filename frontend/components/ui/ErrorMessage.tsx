@@ -37,7 +37,7 @@ export function ErrorMessage({
           {(onRetry || action) && (
             <div className="mt-4">
               {onRetry && (
-                <Button variant="secondary" size="sm" onClick={onRetry}>
+                <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
                   Try Again
                 </Button>
               )}

@@ -7,31 +7,14 @@ import { Card } from '@/components/ui/Card';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { getToken } from '@/lib/auth/session';
-import { apiRequest } from '@/lib/api/client';
+import { MissingPermissions } from '@/components/features/MissingPermissions';
+import { APIError, ensureSession } from '@/lib/api/client';
+import { selectAdAccount, selectMetaAccount } from '@/lib/api/social-accounts';
+import { metaDiscoverySchema } from '@/lib/contracts';
+import type { MetaDiscovery } from '@/types/api';
 
 // Account selection requires authentication and cannot be statically generated
 export const dynamic = 'force-dynamic';
-
-interface DiscoveredPage {
-  pageId: string;
-  pageName: string;
-  instagramAccount: {
-    id: string;
-    username: string;
-  } | null;
-}
-
-interface DiscoveredAdAccount {
-  id: string;
-  name: string;
-  accountId: string;
-}
-
-interface ConnectionData {
-  connectionId: string;
-  pages: DiscoveredPage[];
-  adAccounts: DiscoveredAdAccount[];
-}
 
 interface SelectionState {
   facebook?: string;
@@ -41,102 +24,96 @@ interface SelectionState {
 
 export default function SelectAccountsPage() {
   const router = useRouter();
-  const [connectionData, setConnectionData] = useState<ConnectionData | null>(null);
+  const [connectionData, setConnectionData] = useState<MetaDiscovery | null>(null);
   const [selection, setSelection] = useState<SelectionState>({});
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const stored = sessionStorage.getItem('meta_connection');
-    if (!stored) {
-      router.push('/dashboard/accounts');
-      return;
-    }
-
     try {
-      const data = JSON.parse(stored) as ConnectionData;
-      setConnectionData(data);
+      setConnectionData(metaDiscoverySchema.parse(JSON.parse(stored ?? '')));
     } catch {
       router.push('/dashboard/accounts');
     }
   }, [router]);
 
-  const handleConnect = async () => {
-    if (!connectionData || (!selection.facebook && !selection.instagram)) {
-      setError('Please select at least one account to connect.');
-      return;
-    }
+  const isAdsOnly = Boolean(
+    connectionData && connectionData.pages.length === 0 && connectionData.adAccounts.length > 0
+  );
 
-    const token = getToken();
-    if (!token) {
-      router.push('/auth/login');
+  const handleConnect = async () => {
+    if (
+      !connectionData ||
+      (!selection.facebook && !selection.instagram && !selection.adAccount)
+    ) {
+      setError('Please select at least one account to connect.');
       return;
     }
 
     setIsLoading(true);
     setError(null);
 
-    try {
-      // Connect Facebook if selected
-      if (selection.facebook) {
-        await apiRequest('/social-accounts/meta/select', {
-          method: 'POST',
-          token,
-          body: JSON.stringify({
-            connectionId: connectionData.connectionId,
-            pageId: selection.facebook,
-            platform: 'facebook',
-          }),
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        });
-      }
-
-      // Connect Instagram if selected
-      if (selection.instagram) {
-        const page = connectionData.pages.find(
-          (p) => p.instagramAccount?.id === selection.instagram
-        );
-        if (page) {
-          await apiRequest('/social-accounts/meta/select', {
-            method: 'POST',
-            token,
-            body: JSON.stringify({
-              connectionId: connectionData.connectionId,
-              pageId: page.pageId,
-              platform: 'instagram',
-            }),
-            headers: {
-              'Content-Type': 'application/json',
-            },
-          });
-        }
-      }
-
-      // Connect ad account if selected
-      if (selection.adAccount) {
-        await apiRequest('/social-accounts/meta/select-ad-account', {
-          method: 'POST',
-          token,
-          body: JSON.stringify({
-            connectionId: connectionData.connectionId,
-            adAccountId: selection.adAccount,
-          }),
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        });
-      }
-
-      // Clear session storage and redirect
-      sessionStorage.removeItem('meta_connection');
-      router.push('/dashboard/accounts?connected=true');
-    } catch (err) {
-      console.error('Connection error:', err);
-      setError('Failed to connect accounts. Please try again.');
+    // After a reload this page starts without an access token
+    const signedIn = await ensureSession().catch(() => null);
+    if (signedIn === null) {
+      setError('The server could not be reached. Check your connection and try again.');
       setIsLoading(false);
+      return;
     }
+    const token = getToken();
+    if (!signedIn || !token) {
+      router.push('/auth/login');
+      return;
+    }
+
+    // Each account is saved on its own, so one failure does not undo the others.
+    const { connectionId } = connectionData;
+    const instagramPage = connectionData.pages.find(
+      (page) => page.instagramAccount && page.instagramAccount.id === selection.instagram
+    );
+    const steps: Array<{ name: string; connect: () => Promise<unknown> }> = [];
+    if (selection.facebook) {
+      const pageId = selection.facebook;
+      steps.push({
+        name: 'Facebook',
+        connect: () => selectMetaAccount({ connectionId, pageId, platform: 'facebook' }, token),
+      });
+    }
+    if (instagramPage) {
+      const { pageId } = instagramPage;
+      steps.push({
+        name: 'Instagram',
+        connect: () => selectMetaAccount({ connectionId, pageId, platform: 'instagram' }, token),
+      });
+    }
+    if (selection.adAccount) {
+      const adAccountId = selection.adAccount;
+      steps.push({
+        name: 'Ad account',
+        connect: () => selectAdAccount({ connectionId, adAccountId }, token),
+      });
+    }
+
+    const saved: string[] = [];
+    const failures: string[] = [];
+    for (const step of steps) {
+      try {
+        await step.connect();
+        saved.push(step.name);
+      } catch (reason) {
+        const message = reason instanceof APIError ? reason.message : 'Please try again.';
+        failures.push(`${step.name} was not connected. ${message}`);
+      }
+    }
+
+    if (failures.length > 0) {
+      setError([...saved.map((name) => `${name} was connected.`), ...failures].join(' '));
+      setIsLoading(false);
+      return;
+    }
+    sessionStorage.removeItem('meta_connection');
+    router.push(isAdsOnly ? '/dashboard/ads' : '/dashboard/accounts?connected=true');
   };
 
   if (!connectionData) {
@@ -147,8 +124,9 @@ export default function SelectAccountsPage() {
     );
   }
 
-  const hasPages = connectionData.pages.length > 0;
-  const hasInstagram = connectionData.pages.some((p) => p.instagramAccount);
+  const pages = connectionData.pages;
+  const hasPages = pages.length > 0;
+  const hasInstagram = pages.some((p) => p.instagramAccount);
   const hasAdAccounts = connectionData.adAccounts.length > 0;
 
   return (
@@ -157,9 +135,20 @@ export default function SelectAccountsPage() {
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Select Accounts to Connect</h1>
           <p className="text-gray-600 mt-2">
-            Choose which accounts you want to connect to Social Connect
+            You are signed in to Facebook. Now choose which Page and Instagram account Social
+            Connect may use.
           </p>
         </div>
+
+        {connectionData.missingPermissions.length > 0 && (
+          <div className="mb-6 space-y-2">
+            <MissingPermissions permissions={connectionData.missingPermissions} />
+            <p className="text-sm text-gray-600">
+              You can still connect. Those features stay off until you grant them from the Accounts
+              page.
+            </p>
+          </div>
+        )}
 
         {error && (
           <div className="mb-6">
@@ -172,7 +161,7 @@ export default function SelectAccountsPage() {
           <div className="mb-6">
             <h2 className="text-lg font-semibold text-gray-900 mb-3">Facebook Pages</h2>
             <div className="space-y-3">
-              {connectionData.pages.map((page) => (
+              {pages.map((page) => (
                 <Card key={page.pageId}>
                   <label className="flex items-center p-4 cursor-pointer hover:bg-gray-50">
                     <input
@@ -186,6 +175,11 @@ export default function SelectAccountsPage() {
                       className="w-4 h-4 text-blue-600 focus:ring-blue-500"
                     />
                     <span className="ml-3 text-gray-900 font-medium">{page.pageName}</span>
+                    {!page.canPublish && (
+                      <span className="ml-2 text-sm text-yellow-800">
+                        Your role does not allow publishing
+                      </span>
+                    )}
                   </label>
                 </Card>
               ))}
@@ -198,7 +192,7 @@ export default function SelectAccountsPage() {
           <div className="mb-6">
             <h2 className="text-lg font-semibold text-gray-900 mb-3">Instagram Accounts</h2>
             <div className="space-y-3">
-              {connectionData.pages
+              {pages
                 .filter((p) => p.instagramAccount)
                 .map((page) => (
                   <Card key={page.instagramAccount!.id}>
@@ -214,7 +208,9 @@ export default function SelectAccountsPage() {
                         className="w-4 h-4 text-pink-600 focus:ring-pink-500"
                       />
                       <span className="ml-3 text-gray-900 font-medium">
-                        @{page.instagramAccount!.username}
+                        {page.instagramAccount!.username
+                          ? `@${page.instagramAccount!.username}`
+                          : page.instagramAccount!.name ?? 'Instagram account'}
                       </span>
                       <span className="ml-2 text-sm text-gray-500">
                         (via {page.pageName})
@@ -224,6 +220,13 @@ export default function SelectAccountsPage() {
                 ))}
             </div>
           </div>
+        )}
+
+        {hasPages && !hasInstagram && (
+          <p className="mb-6 text-sm text-gray-600">
+            No Instagram account found. It must be a Business or Creator account linked to one of
+            these Pages.
+          </p>
         )}
 
         {/* Ad Accounts */}
@@ -259,12 +262,12 @@ export default function SelectAccountsPage() {
           </div>
         )}
 
-        {!hasPages && (
+        {!hasPages && !hasAdAccounts && (
           <Card>
             <div className="p-6 text-center">
               <p className="text-gray-600">
-                No Facebook Pages found. You need to manage at least one Facebook Page to
-                connect accounts.
+                Nothing to connect was found. You need a role on a Facebook Page, and you must
+                select that Page when Facebook asks which ones to share.
               </p>
             </div>
           </Card>
@@ -283,7 +286,7 @@ export default function SelectAccountsPage() {
           </Button>
           <Button
             onClick={handleConnect}
-            disabled={isLoading || (!selection.facebook && !selection.instagram)}
+            disabled={isLoading || (!selection.facebook && !selection.instagram && !selection.adAccount)}
             isLoading={isLoading}
             className="flex-1"
           >

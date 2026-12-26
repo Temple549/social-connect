@@ -1,6 +1,10 @@
 import { NextFunction, Request, Response } from 'express';
 import { Types } from 'mongoose';
+import { endpoints } from '../contracts';
+import { queryOf } from '../middleware/validation.middleware';
 import { syncPublicationInsights } from '../services/insights.service';
+import { respond } from '../utils/respond';
+import { toMetric } from '../utils/serializers';
 
 export async function getInsightsController(
   req: Request,
@@ -8,29 +12,12 @@ export async function getInsightsController(
   next: NextFunction
 ): Promise<void> {
   try {
-    const contentId = req.params.id;
-    const platform = req.query.platform;
-    if (typeof contentId !== 'string' || !Types.ObjectId.isValid(contentId)) {
-      res.status(400).json({ message: 'Valid content ID is required.' });
-      return;
-    }
-
-    if (platform !== 'facebook' && platform !== 'instagram') {
-      res.status(400).json({ message: 'platform=facebook or platform=instagram is required.' });
-      return;
-    }
-
-    if (!req.workspaceId) {
-      res.status(401).json({ message: 'Workspace is required.' });
-      return;
-    }
-
     const metrics = await syncPublicationInsights(
-      new Types.ObjectId(contentId),
+      new Types.ObjectId(req.params.id as string),
       new Types.ObjectId(req.workspaceId),
-      platform
+      queryOf(req, endpoints.getContentInsights).platform
     );
-    res.status(200).json(metrics);
+    respond(res, endpoints.getContentInsights, { data: metrics.map(toMetric) });
   } catch (error) {
     next(error);
   }

@@ -8,26 +8,49 @@ import {
 } from 'node:crypto';
 import { Types } from 'mongoose';
 import env from '../config/env';
+import { log } from '../config/logger';
 import { AdAccount } from '../models/AdAccount';
 import { MetaOAuthConnection } from '../models/MetaOAuthConnection';
 import { MetaOAuthState as MetaOAuthStateModel } from '../models/MetaOAuthState';
-import { SocialAccount } from '../models/SocialAccount';
+import { ISocialAccount, SocialAccount } from '../models/SocialAccount';
+import { signRequest } from './meta-signature';
+import { describeAccess, MetaGrant, permissionsFor } from './meta-permissions';
+import type { Capabilities } from '../contracts';
 
 const META_AUTH_HOST = 'https://www.facebook.com';
 const META_GRAPH_HOST = 'https://graph.facebook.com';
 const META_STATE_TTL_SECONDS = 10 * 60;
+const META_REQUEST_TIMEOUT_MS = 15_000;
+const META_PAGE_SIZE = 100;
+const META_MAX_PAGES = 20;
+/** Meta's "too many calls" codes for apps, users, Pages and Instagram accounts. */
+const META_RATE_LIMIT_CODES = [4, 17, 341, 80001, 80002];
+
+export type MetaOAuthPurpose = 'social' | 'ads';
 
 export interface MetaOAuthState {
   userId: string;
   workspaceId: string;
   nonce: string;
   expiresAt: number;
+  purpose: MetaOAuthPurpose;
+  /** Set when the mobile app started the connection, so the result returns there. */
+  client?: 'mobile';
 }
 
 export interface MetaUserToken {
   accessToken: string;
   tokenType?: string;
   expiresIn?: number;
+}
+
+/** What Meta reports about a token. */
+export interface MetaTokenDetails {
+  isValid: boolean;
+  grants: MetaGrant[];
+  /** Undefined when the token has no end date. */
+  expiresAt?: Date;
+  dataAccessExpiresAt?: Date;
 }
 
 export interface MetaManagedPage {
@@ -60,20 +83,10 @@ export interface SelectedMetaAccount {
   pageId: string;
   pageAccessToken: string;
   tokenExpiresAt?: Date;
+  dataAccessExpiresAt?: Date;
+  grantedPermissions?: string[];
+  pageTasks?: string[];
   instagramAccount: MetaInstagramAccount | null;
-}
-
-export interface CreatedSocialAccount {
-  id: string;
-  workspace: Types.ObjectId;
-  platform: 'facebook' | 'instagram';
-  platformAccountId: string;
-  accountName: string;
-  pageId: string;
-  tokenExpiresAt?: Date;
-  status: 'connected' | 'disconnected' | 'expired' | 'error';
-  createdAt: Date;
-  updatedAt: Date;
 }
 
 export interface MetaConnectionStatus {
@@ -83,9 +96,35 @@ export interface MetaConnectionStatus {
   accountName: string;
   pageId: string;
   tokenExpiresAt?: Date;
-  status: 'connected' | 'disconnected' | 'expired' | 'error';
+  dataAccessExpiresAt?: Date;
+  lastCheckedAt?: Date;
+  capabilities: Capabilities | null;
+  missingPermissions: string[];
+  status: ISocialAccount['status'];
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** Describe a saved account without its credentials. */
+function toConnectionStatus(account: ISocialAccount & { _id: Types.ObjectId }): MetaConnectionStatus {
+  const hasExpired = Boolean(account.tokenExpiresAt && account.tokenExpiresAt.getTime() <= Date.now());
+  const access = account.grantedPermissions
+    ? describeAccess(account.platform, account.grantedPermissions, account.pageTasks)
+    : { capabilities: null, missingPermissions: [] };
+  return {
+    id: account._id.toString(),
+    platform: account.platform,
+    platformAccountId: account.platformAccountId,
+    accountName: account.accountName,
+    pageId: account.pageId,
+    tokenExpiresAt: account.tokenExpiresAt,
+    dataAccessExpiresAt: account.dataAccessExpiresAt,
+    lastCheckedAt: account.lastCheckedAt,
+    ...access,
+    status: account.status === 'connected' && hasExpired ? 'expired' : account.status,
+    createdAt: account.createdAt,
+    updatedAt: account.updatedAt,
+  };
 }
 
 function createServiceError(message: string, status = 502): Error & { status: number } {
@@ -104,7 +143,12 @@ function hashState(state: string): string {
   return createHash('sha256').update(state).digest('hex');
 }
 
-export async function createMetaOAuthState(userId: string, workspaceId: string): Promise<string> {
+export async function createMetaOAuthState(
+  userId: string,
+  workspaceId: string,
+  purpose: MetaOAuthPurpose = 'social',
+  client?: 'mobile'
+): Promise<string> {
   if (!Types.ObjectId.isValid(userId) || !Types.ObjectId.isValid(workspaceId)) {
     throw createServiceError('Invalid OAuth state ownership context.', 400);
   }
@@ -114,6 +158,8 @@ export async function createMetaOAuthState(userId: string, workspaceId: string):
     workspaceId,
     nonce: randomBytes(32).toString('base64url'),
     expiresAt: Math.floor(Date.now() / 1000) + META_STATE_TTL_SECONDS,
+    purpose,
+    ...(client ? { client } : {}),
   };
   const payload = Buffer.from(JSON.stringify(state), 'utf8').toString('base64url');
   const signedState = `${payload}.${signStatePayload(payload)}`;
@@ -121,6 +167,7 @@ export async function createMetaOAuthState(userId: string, workspaceId: string):
   await MetaOAuthStateModel.create({
     user: new Types.ObjectId(userId),
     workspace: new Types.ObjectId(workspaceId),
+    purpose,
     stateHash: hashState(signedState),
     expiresAt: new Date(state.expiresAt * 1000),
   });
@@ -128,7 +175,25 @@ export async function createMetaOAuthState(userId: string, workspaceId: string):
   return signedState;
 }
 
-export async function verifyMetaOAuthState(state: string): Promise<MetaOAuthState> {
+/** Whether a state came from the mobile app. Only says where to send the browser. */
+export function isMobileOAuthState(state: string | undefined): boolean {
+  try {
+    const payload = Buffer.from(state?.split('.')[0] ?? '', 'base64url').toString('utf8');
+    return (JSON.parse(payload) as Partial<MetaOAuthState>).client === 'mobile';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Check a state and use it up. It must belong to the signed-in user: otherwise
+ * someone could send a victim their own link and receive the victim's Pages.
+ * A state that belongs to someone else is refused without being used.
+ */
+export async function verifyMetaOAuthState(
+  state: string,
+  signedIn: { userId: string; workspaceId: string }
+): Promise<MetaOAuthState> {
   const parts = state.split('.');
   if (parts.length !== 2) {
     throw createServiceError('Invalid Meta OAuth state.', 400);
@@ -147,15 +212,20 @@ export async function verifyMetaOAuthState(state: string): Promise<MetaOAuthStat
   }
 
   try {
-    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as MetaOAuthState;
+      const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as MetaOAuthState;
+    const purpose = parsed.purpose ?? 'social';
     if (
       typeof parsed.userId !== 'string' ||
       typeof parsed.workspaceId !== 'string' ||
       typeof parsed.nonce !== 'string' ||
       typeof parsed.expiresAt !== 'number' ||
+      !['social', 'ads'].includes(purpose) ||
       parsed.expiresAt <= Math.floor(Date.now() / 1000)
     ) {
       throw new Error('Invalid or expired state.');
+    }
+    if (parsed.userId !== signedIn.userId || parsed.workspaceId !== signedIn.workspaceId) {
+      throw new Error('OAuth state belongs to another user.');
     }
     const consumedState = await MetaOAuthStateModel.findOneAndUpdate(
       {
@@ -178,15 +248,19 @@ export async function verifyMetaOAuthState(state: string): Promise<MetaOAuthStat
       throw new Error('OAuth state ownership mismatch.');
     }
 
-    return parsed;
+    return { ...parsed, purpose };
   } catch {
-    throw createServiceError('Invalid or expired Meta OAuth state.', 400);
+    throw createServiceError(
+      'This connection attempt is no longer valid. Please start again.',
+      400
+    );
   }
 }
 
 export function buildMetaAuthorizationUrl(
   state: string,
-  permissions: string[]
+  permissions: string[],
+  options: { rerequest?: boolean; configId?: string } = {}
 ): string {
   const url = new URL(`${META_AUTH_HOST}/${env.META_API_VERSION}/dialog/oauth`);
   url.search = new URLSearchParams({
@@ -194,16 +268,30 @@ export function buildMetaAuthorizationUrl(
     redirect_uri: env.META_OAUTH_REDIRECT_URI,
     state,
     response_type: 'code',
-    scope: permissions.join(','),
+    ...(options.configId ? { config_id: options.configId } : { scope: permissions.join(',') }),
+    // Without this, Facebook never asks again for a permission the person declined.
+    ...(options.rerequest ? { auth_type: 'rerequest' } : {}),
   }).toString();
   return url.toString();
 }
 
 async function getMetaJson<T>(url: URL, accessToken?: string): Promise<T> {
-  const response = await fetch(url, accessToken
-    ? { headers: { Authorization: `Bearer ${accessToken}` } }
-    : undefined);
-  const body = await response.text();
+  let status: number;
+  let ok: boolean;
+  let body: string;
+  try {
+    const response = await fetch(url, {
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+      signal: AbortSignal.timeout(META_REQUEST_TIMEOUT_MS),
+    });
+    ({ status, ok } = response);
+    body = await response.text();
+  } catch (error) {
+    log.warn('Meta could not be reached', {
+      reason: error instanceof Error ? error.name : 'Unknown error',
+    });
+    throw createServiceError('Meta could not be reached. Please try again.');
+  }
   let parsed: unknown;
 
   try {
@@ -212,12 +300,21 @@ async function getMetaJson<T>(url: URL, accessToken?: string): Promise<T> {
     throw createServiceError('Meta returned an invalid response.');
   }
 
-  if (!response.ok) {
-    const message =
-      typeof parsed === 'object' && parsed !== null && 'error' in parsed
-        ? JSON.stringify(parsed.error)
-        : `Meta request failed with HTTP ${response.status}.`;
-    throw createServiceError(`Meta request failed: ${message}`, response.status >= 400 && response.status < 500 ? 400 : 502);
+  if (!ok) {
+    // Meta's own text can hold account details, so it is neither logged nor returned.
+    const provider = (parsed as { error?: { code?: unknown; type?: unknown } } | null)?.error;
+    log.warn('Meta request failed', {
+      httpStatus: status,
+      providerCode: provider?.code,
+      providerType: provider?.type,
+    });
+    if (META_RATE_LIMIT_CODES.includes(Number(provider?.code))) {
+      throw createServiceError('Meta is limiting requests. Please try again later.', 429);
+    }
+    throw createServiceError(
+      'Meta did not accept the request.',
+      status >= 400 && status < 500 ? 400 : 502
+    );
   }
 
   return parsed as T;
@@ -249,21 +346,96 @@ export async function exchangeCodeForUserToken(code: string): Promise<MetaUserTo
   };
 }
 
-export async function getManagedPages(userAccessToken: string): Promise<MetaManagedPage[]> {
-  const url = new URL(`${META_GRAPH_HOST}/${env.META_API_VERSION}/me/accounts`);
+/** Read a whole list. The cursor is used, not the "next" link, so the host cannot change. */
+async function getAllMetaItems<T>(path: string, fields: string, accessToken: string): Promise<T[]> {
+  const items: T[] = [];
+  let after: string | undefined;
+  for (let page = 0; page < META_MAX_PAGES; page += 1) {
+    const url = new URL(`${META_GRAPH_HOST}/${env.META_API_VERSION}/${path}`);
+    url.search = new URLSearchParams({
+      fields,
+      limit: String(META_PAGE_SIZE),
+      ...(after ? { after } : {}),
+    }).toString();
+    signRequest(url, accessToken);
+
+    const response = await getMetaJson<{
+      data?: T[];
+      paging?: { cursors?: { after?: string }; next?: string };
+    }>(url, accessToken);
+    items.push(...(response.data ?? []));
+    after = response.paging?.cursors?.after;
+    if (!response.paging?.next || !after) return items;
+  }
+  log.warn('Stopped reading a long Meta list', { path, items: items.length });
+  return items;
+}
+
+/**
+ * Swap a token that lasts hours for one that lasts about 60 days. Page tokens
+ * made from the long-lived token have no end date; others stop within hours.
+ */
+export async function exchangeForLongLivedToken(shortLivedToken: string): Promise<string> {
+  const url = new URL(`${META_GRAPH_HOST}/${env.META_API_VERSION}/oauth/access_token`);
   url.search = new URLSearchParams({
-    fields: 'id,name,access_token,tasks,instagram_business_account',
+    grant_type: 'fb_exchange_token',
+    client_id: env.META_APP_ID,
+    client_secret: env.META_APP_SECRET,
+    fb_exchange_token: shortLivedToken,
   }).toString();
 
-  const response = await getMetaJson<{ data?: Array<{
+  const token = await getMetaJson<{ access_token?: string }>(url);
+  if (!token.access_token) {
+    throw createServiceError('Meta did not return a long-lived access token.');
+  }
+  return token.access_token;
+}
+
+/** Ask Meta what a token is for, what it allows and when it ends. */
+export async function inspectToken(token: string): Promise<MetaTokenDetails> {
+  const url = new URL(`${META_GRAPH_HOST}/${env.META_API_VERSION}/debug_token`);
+  url.searchParams.set('input_token', token);
+  const { data } = await getMetaJson<{
+    data?: {
+      app_id?: string | number;
+      is_valid?: boolean;
+      expires_at?: number;
+      data_access_expires_at?: number;
+      scopes?: string[];
+      granular_scopes?: Array<{ scope?: string; target_ids?: Array<string | number> }>;
+    };
+  }>(url, `${env.META_APP_ID}|${env.META_APP_SECRET}`);
+
+  if (typeof data?.is_valid !== 'boolean') {
+    throw createServiceError('Meta returned an invalid response.');
+  }
+
+  // Meta uses 0 for "no end date".
+  const toDate = (seconds?: number) => (seconds ? new Date(seconds * 1000) : undefined);
+  const targets = new Map(
+    (data.granular_scopes ?? []).map(({ scope, target_ids }) => [scope, target_ids?.map(String)])
+  );
+  return {
+    isValid: data.is_valid && String(data.app_id) === env.META_APP_ID,
+    grants: (data.scopes ?? []).map((permission) => ({
+      permission,
+      targetIds: targets.get(permission),
+    })),
+    expiresAt: toDate(data.expires_at),
+    dataAccessExpiresAt: toDate(data.data_access_expires_at),
+  };
+}
+
+export async function getManagedPages(userAccessToken: string): Promise<MetaManagedPage[]> {
+  const pages = await getAllMetaItems<{
     id: string;
     name: string;
     access_token: string;
     tasks?: string[];
     instagram_business_account?: { id: string };
-  }> }>(url, userAccessToken);
+  }>('me/accounts', 'id,name,access_token,tasks,instagram_business_account', userAccessToken);
 
-  return (response.data ?? []).map((page) => ({
+  return pages.map((page) => ({
     id: page.id,
     name: page.name,
     accessToken: page.access_token,
@@ -283,6 +455,7 @@ export async function getInstagramAccountFromPage(
   url.search = new URLSearchParams({
     fields: 'id,username,name',
   }).toString();
+  signRequest(url, page.accessToken);
 
   return getMetaJson<MetaInstagramAccount>(url, page.accessToken);
 }
@@ -291,17 +464,19 @@ export async function createPendingMetaConnection(
   userId: string,
   workspaceId: string,
   userAccessToken: string,
-  pages: PendingMetaPage[]
+  pages: PendingMetaPage[],
+  tokenExpiresAt?: Date
 ): Promise<string> {
   const connection = await MetaOAuthConnection.create({
     user: new Types.ObjectId(userId),
     workspace: new Types.ObjectId(workspaceId),
     encryptedUserAccessToken: encryptToken(userAccessToken),
+    tokenExpiresAt,
     pages: pages.map((page) => ({
       pageId: page.pageId,
       pageName: page.pageName,
       tasks: page.tasks,
-      instagramAccount: page.instagramAccount,
+      instagramAccount: page.instagramAccount ?? undefined,
     })),
     expiresAt: new Date(Date.now() + 10 * 60 * 1000),
   });
@@ -432,12 +607,12 @@ export async function selectMetaAccount(
   pageUrl.search = new URLSearchParams({
     fields: 'name,access_token,instagram_business_account',
   }).toString();
+  signRequest(pageUrl, userAccessToken);
 
   const page = await getMetaJson<{
     id?: string;
     name?: string;
     access_token?: string;
-    expires_at?: number;
     instagram_business_account?: { id: string };
   }>(pageUrl, userAccessToken);
 
@@ -449,10 +624,10 @@ export async function selectMetaAccount(
     throw createServiceError('Meta did not return a Page access token.');
   }
 
-  const tokenExpiresAt =
-    typeof page.expires_at === 'number' && Number.isFinite(page.expires_at)
-      ? new Date(page.expires_at * 1000)
-      : undefined;
+  const details = await inspectToken(page.access_token);
+  if (!details.isValid) {
+    throw createServiceError('Meta returned a Page token that does not work. Please start again.', 400);
+  }
 
   const instagramAccount = await getInstagramAccountFromPage({
     id: page.id ?? pageId,
@@ -464,6 +639,17 @@ export async function selectMetaAccount(
   if (platform === 'instagram' && !instagramAccount) {
     throw createServiceError('The selected Page has no linked Instagram account.', 404);
   }
+
+  const access = {
+    pageAccessToken: page.access_token,
+    tokenExpiresAt: details.expiresAt,
+    dataAccessExpiresAt: details.dataAccessExpiresAt,
+    grantedPermissions: permissionsFor(
+      details.grants,
+      [pageId, instagramAccount?.id].filter((id): id is string => Boolean(id))
+    ),
+    pageTasks: storedPage.tasks,
+  };
 
   if (platform === 'instagram') {
     const selectedInstagramAccount = instagramAccount as MetaInstagramAccount;
@@ -480,8 +666,7 @@ export async function selectMetaAccount(
       platformAccountId: selectedInstagramAccount.id,
       accountName: selectedInstagramAccount.username ?? selectedInstagramAccount.name ?? storedPage.pageName,
       pageId,
-      pageAccessToken: page.access_token,
-      tokenExpiresAt,
+      ...access,
       instagramAccount: selectedInstagramAccount,
     };
   }
@@ -491,8 +676,7 @@ export async function selectMetaAccount(
     platformAccountId: page.id ?? pageId,
     accountName: page.name ?? storedPage.pageName,
     pageId,
-    pageAccessToken: page.access_token,
-    tokenExpiresAt,
+    ...access,
     instagramAccount,
   };
 }
@@ -500,7 +684,7 @@ export async function selectMetaAccount(
 export async function createSocialAccount(
   workspaceId: string,
   selectedAccount: SelectedMetaAccount
-): Promise<CreatedSocialAccount> {
+): Promise<MetaConnectionStatus> {
   if (!Types.ObjectId.isValid(workspaceId)) {
     throw createServiceError('Invalid workspace for social account.', 400);
   }
@@ -519,8 +703,21 @@ export async function createSocialAccount(
           accountName: selectedAccount.accountName,
           pageId: selectedAccount.pageId,
           encryptedAccessToken,
-          tokenExpiresAt: selectedAccount.tokenExpiresAt,
+          grantedPermissions: selectedAccount.grantedPermissions,
+          pageTasks: selectedAccount.pageTasks,
+          lastCheckedAt: new Date(),
           status: 'connected',
+          ...(selectedAccount.tokenExpiresAt && { tokenExpiresAt: selectedAccount.tokenExpiresAt }),
+          ...(selectedAccount.dataAccessExpiresAt && {
+            dataAccessExpiresAt: selectedAccount.dataAccessExpiresAt,
+          }),
+        },
+        // An old problem or end date must not outlive the token it described.
+        $unset: {
+          problemSince: 1,
+          nextCheckAt: 1,
+          ...(!selectedAccount.tokenExpiresAt && { tokenExpiresAt: 1 }),
+          ...(!selectedAccount.dataAccessExpiresAt && { dataAccessExpiresAt: 1 }),
         },
       },
       {
@@ -550,18 +747,59 @@ export async function createSocialAccount(
     throw error;
   }
 
-  return {
-    id: account._id.toString(),
-    workspace: account.workspace,
-    platform: account.platform,
-    platformAccountId: account.platformAccountId,
-    accountName: account.accountName,
-    pageId: account.pageId,
-    tokenExpiresAt: account.tokenExpiresAt,
-    status: account.status,
-    createdAt: account.createdAt,
-    updatedAt: account.updatedAt,
-  };
+  return toConnectionStatus(account);
+}
+
+/**
+ * Ask Meta whether a saved connection still works, and record the answer.
+ * If Meta cannot be reached, nothing changes: that says nothing about the token.
+ */
+export async function verifySocialAccount(
+  accountId: string,
+  workspaceId: string
+): Promise<MetaConnectionStatus> {
+  const filter = { _id: accountId, workspace: workspaceId };
+  const account = await SocialAccount.findOne(filter).select('+encryptedAccessToken').lean();
+  if (!account) {
+    throw createServiceError('Social account not found in this workspace.', 404);
+  }
+
+  let token: string | undefined;
+  try {
+    token = decryptToken(account.encryptedAccessToken);
+  } catch {
+    log.error('A saved Meta token could not be decrypted', { accountId });
+  }
+
+  // An older problem keeps its date, so that it is not reported as new
+  const problemSince = account.problemSince ?? new Date();
+  let update: Partial<ISocialAccount> = { status: 'error', problemSince };
+  if (token) {
+    const details = await inspectToken(token);
+    update = details.isValid
+      ? {
+          status: 'connected',
+          grantedPermissions: permissionsFor(details.grants, [account.pageId, account.platformAccountId]),
+          tokenExpiresAt: details.expiresAt,
+          dataAccessExpiresAt: details.dataAccessExpiresAt,
+        }
+      : { status: 'expired', problemSince };
+  }
+
+  // Matching the token avoids overwriting a reconnection made while Meta was answering.
+  const updated = await SocialAccount.findOneAndUpdate(
+    { ...filter, encryptedAccessToken: account.encryptedAccessToken },
+    {
+      $set: { ...update, lastCheckedAt: new Date() },
+      ...(update.status === 'connected' ? { $unset: { problemSince: 1 } } : {}),
+    },
+    { returnDocument: 'after' }
+  ).lean();
+  const current = updated ?? (await SocialAccount.findOne(filter).lean());
+  if (!current) {
+    throw createServiceError('Social account not found in this workspace.', 404);
+  }
+  return toConnectionStatus(current);
 }
 
 export async function disconnectSocialAccount(
@@ -592,24 +830,8 @@ export async function getMetaConnectionStatuses(
   const accounts = await SocialAccount.find({ workspace: workspaceId })
     .sort({ createdAt: -1 })
     .lean();
-  const now = Date.now();
 
-  return accounts.map((account) => ({
-    id: account._id.toString(),
-    platform: account.platform,
-    platformAccountId: account.platformAccountId,
-    accountName: account.accountName,
-    pageId: account.pageId,
-    tokenExpiresAt: account.tokenExpiresAt,
-    status:
-      account.status === 'connected' &&
-      account.tokenExpiresAt !== undefined &&
-      account.tokenExpiresAt.getTime() <= now
-        ? 'expired'
-        : account.status,
-    createdAt: account.createdAt,
-    updatedAt: account.updatedAt,
-  }));
+  return accounts.map(toConnectionStatus);
 }
 
 // ========== Ad Account Discovery ==========
@@ -618,6 +840,7 @@ export interface MetaAdAccount {
   id: string;
   name: string;
   accountId: string;
+  currency?: string;
 }
 
 /**
@@ -625,29 +848,29 @@ export interface MetaAdAccount {
  * Requires `ads_read` permission.
  */
 export async function getAdAccounts(userAccessToken: string): Promise<MetaAdAccount[]> {
-  const url = new URL(`${META_GRAPH_HOST}/${env.META_API_VERSION}/me/adaccounts`);
-  url.search = new URLSearchParams({
-    fields: 'id,name,account_id',
-  }).toString();
+  const accounts = await getAllMetaItems<{
+    id: string;
+    name?: string;
+    account_id?: string;
+    currency?: string;
+  }>(
+    'me/adaccounts',
+    'id,name,account_id,currency',
+    userAccessToken
+  );
 
-  const response = await getMetaJson<{
-    data?: Array<{
-      id: string;
-      name?: string;
-      account_id?: string;
-    }>;
-  }>(url, userAccessToken);
-
-  return (response.data ?? []).map((account) => ({
+  return accounts.map((account) => ({
     id: account.id,
     name: account.name ?? 'Unnamed Ad Account',
     accountId: account.account_id ?? account.id,
+    currency: account.currency,
   }));
 }
 
 export interface SelectedAdAccount {
   adAccountId: string;
   accountName: string;
+  currency?: string;
   userAccessToken: string;
   tokenExpiresAt?: Date;
 }
@@ -699,8 +922,9 @@ export async function selectAdAccount(
   return {
     adAccountId: selectedAdAccount.id,
     accountName: selectedAdAccount.name,
+    currency: selectedAdAccount.currency,
     userAccessToken,
-    tokenExpiresAt: undefined, // Meta user tokens don't expire by default unless short-lived
+    tokenExpiresAt: connection.tokenExpiresAt,
   };
 }
 
@@ -710,6 +934,7 @@ export interface CreatedAdAccount {
   platform: 'meta';
   adAccountId: string;
   accountName: string;
+  currency?: string;
   tokenExpiresAt?: Date;
   status: 'connected' | 'disconnected' | 'expired' | 'error';
   createdAt: Date;
@@ -741,6 +966,7 @@ export async function createAdAccount(
       {
         $set: {
           accountName: selectedAdAccount.accountName,
+          currency: selectedAdAccount.currency,
           encryptedAccessToken,
           tokenExpiresAt: selectedAdAccount.tokenExpiresAt,
           status: 'connected',
@@ -776,6 +1002,7 @@ export async function createAdAccount(
     platform: account.platform,
     adAccountId: account.adAccountId,
     accountName: account.accountName,
+    currency: account.currency,
     tokenExpiresAt: account.tokenExpiresAt,
     status: account.status,
     createdAt: account.createdAt,
@@ -783,36 +1010,12 @@ export async function createAdAccount(
   };
 }
 
-/**
- * Get ad account access token for authorized operations.
- * Workspace-scoped.
- */
-export async function getAdAccountAccessToken(
-  adAccountId: string,
-  workspaceId: string
-): Promise<string> {
-  if (!Types.ObjectId.isValid(workspaceId)) {
-    throw createServiceError('Invalid workspace context.', 400);
-  }
-
-  const account = await AdAccount.findOne({
-    _id: adAccountId,
-    workspace: workspaceId,
-    status: 'connected',
-  }).select('+encryptedAccessToken');
-
-  if (!account) {
-    throw createServiceError('Ad account not found or not accessible.', 404);
-  }
-
-  return decryptToken(account.encryptedAccessToken);
-}
-
 export interface AdAccountConnectionStatus {
   id: string;
   platform: 'meta';
   adAccountId: string;
   accountName: string;
+  currency?: string;
   tokenExpiresAt?: Date;
   status: 'connected' | 'disconnected' | 'expired' | 'error';
   createdAt: Date;
@@ -836,15 +1039,19 @@ export async function getAdAccountConnectionStatuses(
     platform: account.platform,
     adAccountId: account.adAccountId,
     accountName: account.accountName,
+    currency: account.currency,
     tokenExpiresAt: account.tokenExpiresAt,
-    status: account.status,
+    status:
+      account.status === 'connected' && account.tokenExpiresAt && account.tokenExpiresAt.getTime() <= Date.now()
+        ? 'expired'
+        : account.status,
     createdAt: account.createdAt,
     updatedAt: account.updatedAt,
   }));
 }
 
 /**
- * Disconnect an ad account from the workspace.
+ * Disconnect an ad account from the workspace. Its campaigns stay; its token does not.
  */
 export async function disconnectAdAccount(
   adAccountId: string,
@@ -856,7 +1063,7 @@ export async function disconnectAdAccount(
 
   const result = await AdAccount.updateOne(
     { _id: adAccountId, workspace: workspaceId },
-    { $set: { status: 'disconnected' } }
+    { $set: { status: 'disconnected' }, $unset: { encryptedAccessToken: 1, tokenExpiresAt: 1 } }
   );
 
   if (result.matchedCount === 0) {

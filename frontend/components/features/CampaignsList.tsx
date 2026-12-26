@@ -4,15 +4,20 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getToken } from '@/lib/auth/session';
 import { getAdAccounts, getCampaigns, syncCampaigns, getCampaignInsights } from '@/lib/api/campaigns';
+import { initiateMetaAdsConnect } from '@/lib/api/social-accounts';
 import { Campaign } from '@/types/api';
 import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { ErrorMessage } from '@/components/ui/ErrorMessage';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { format } from 'date-fns';
+import { Pager } from '@/components/ui/Pager';
+import { useTimeZone } from '@/lib/hooks/useTimeZone';
+import { dayIn } from '@/lib/time-zone';
 
 export function CampaignsList() {
+  const { format } = useTimeZone();
   const [selectedAdAccount, setSelectedAdAccount] = useState<string>('');
+  const [page, setPage] = useState(1);
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
   const [syncSuccess, setSyncSuccess] = useState<string | null>(null);
 
@@ -20,23 +25,23 @@ export function CampaignsList() {
   const token = getToken();
 
   // Fetch ad accounts
-  const { data: adAccountsData, isLoading: adAccountsLoading } = useQuery({
+  const { data: adAccounts = [], isLoading: adAccountsLoading } = useQuery({
     queryKey: ['ad-accounts'],
     queryFn: () => getAdAccounts(token!),
     enabled: !!token,
   });
 
-  const adAccounts = adAccountsData?.adAccounts || [];
   const connectedAdAccounts = adAccounts.filter((acc) => acc.status === 'connected');
+  const expiredAdAccounts = adAccounts.filter((acc) => acc.status === 'expired');
 
   // Fetch campaigns
   const { data: campaignsData, isLoading: campaignsLoading, error } = useQuery({
-    queryKey: ['campaigns', selectedAdAccount],
-    queryFn: () => getCampaigns(selectedAdAccount || undefined, token!),
+    queryKey: ['campaigns', selectedAdAccount, page],
+    queryFn: () => getCampaigns({ adAccountId: selectedAdAccount || undefined, page }, token!),
     enabled: !!token && connectedAdAccounts.length > 0,
   });
 
-  const campaigns = campaignsData?.campaigns || [];
+  const campaigns = campaignsData?.data ?? [];
 
   // Sync mutation
   const syncMutation = useMutation({
@@ -48,11 +53,18 @@ export function CampaignsList() {
     },
   });
 
+  const adsConnectMutation = useMutation({
+    mutationFn: () => initiateMetaAdsConnect(token!),
+    onSuccess: (data) => {
+      window.location.href = data.url;
+    },
+  });
+
   const handleSync = () => {
     if (selectedAdAccount) {
       syncMutation.mutate(selectedAdAccount);
     } else if (connectedAdAccounts.length > 0) {
-      syncMutation.mutate(connectedAdAccounts[0].adAccountId);
+      syncMutation.mutate(connectedAdAccounts[0].id);
     }
   };
 
@@ -87,11 +99,15 @@ export function CampaignsList() {
   if (connectedAdAccounts.length === 0) {
     return (
       <EmptyState
-        title="No ad accounts connected"
-        description="Connect an ad account to view and monitor your advertising campaigns"
+        title={expiredAdAccounts.length > 0 ? 'Ad account access has expired' : 'No ad accounts connected'}
+        description={
+          expiredAdAccounts.length > 0
+            ? `Connect again to keep monitoring ${expiredAdAccounts.map((acc) => acc.accountName).join(', ')}.`
+            : 'Connect an ad account to view and monitor your advertising campaigns'
+        }
         action={
-          <Button onClick={() => (window.location.href = '/dashboard/accounts')}>
-            Connect Ad Account
+          <Button onClick={() => adsConnectMutation.mutate()} disabled={adsConnectMutation.isPending}>
+            {adsConnectMutation.isPending ? 'Connecting...' : 'Connect Ad Account'}
           </Button>
         }
       />
@@ -108,12 +124,15 @@ export function CampaignsList() {
           </label>
           <select
             value={selectedAdAccount}
-            onChange={(e) => setSelectedAdAccount(e.target.value)}
+            onChange={(e) => {
+              setSelectedAdAccount(e.target.value);
+              setPage(1);
+            }}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           >
             <option value="">All Ad Accounts</option>
             {connectedAdAccounts.map((account) => (
-              <option key={account.id} value={account.adAccountId}>
+              <option key={account.id} value={account.id}>
                 {account.accountName}
               </option>
             ))}
@@ -128,6 +147,17 @@ export function CampaignsList() {
           {syncMutation.isPending ? 'Syncing...' : 'Sync Campaigns'}
         </Button>
       </div>
+
+      {expiredAdAccounts.length > 0 && (
+        <div className="mb-6 flex items-center justify-between gap-4 rounded-lg border border-yellow-200 bg-yellow-50 p-4">
+          <p className="text-sm text-yellow-800">
+            Access has expired for {expiredAdAccounts.map((acc) => acc.accountName).join(', ')}.
+          </p>
+          <Button size="sm" onClick={() => adsConnectMutation.mutate()} disabled={adsConnectMutation.isPending}>
+            Connect again
+          </Button>
+        </div>
+      )}
 
       {/* Success Message */}
       {syncSuccess && (
@@ -215,17 +245,17 @@ export function CampaignsList() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {campaign.startTime
-                        ? format(new Date(campaign.startTime), 'MMM d, yyyy')
+                        ? format(campaign.startTime, 'date')
                         : '—'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {campaign.endTime
-                        ? format(new Date(campaign.endTime), 'MMM d, yyyy')
+                        ? format(campaign.endTime, 'date')
                         : '—'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {campaign.lastSyncedAt
-                        ? format(new Date(campaign.lastSyncedAt), 'MMM d, h:mm a')
+                        ? format(campaign.lastSyncedAt, 'shortDateTime')
                         : '—'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm">
@@ -245,6 +275,10 @@ export function CampaignsList() {
         </div>
       )}
 
+      {campaignsData && (
+        <Pager pagination={campaignsData.pagination} onPageChange={setPage} />
+      )}
+
       {/* Campaign Detail Modal */}
       {selectedCampaign && (
         <CampaignDetailModal
@@ -256,6 +290,13 @@ export function CampaignsList() {
   );
 }
 
+/** Amounts are in the ad account's currency. Without it, no symbol is guessed. */
+function formatMoney(amount: number, currency: string | null): string {
+  return currency
+    ? new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount)
+    : `${amount.toLocaleString()} (currency unknown)`;
+}
+
 interface CampaignDetailModalProps {
   campaign: Campaign;
   onClose: () => void;
@@ -263,18 +304,17 @@ interface CampaignDetailModalProps {
 
 function CampaignDetailModal({ campaign, onClose }: CampaignDetailModalProps) {
   const token = getToken();
+  const { zone, format } = useTimeZone();
   const [dateRange, setDateRange] = useState({
-    start: format(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), 'yyyy-MM-dd'),
-    end: format(new Date(), 'yyyy-MM-dd'),
+    start: dayIn(zone, new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)),
+    end: dayIn(zone, new Date()),
   });
 
-  const { data: insightsData, isLoading, error } = useQuery({
+  const { data: insights, isLoading, error } = useQuery({
     queryKey: ['campaign-insights', campaign.id, dateRange],
     queryFn: () => getCampaignInsights(campaign.id, dateRange.start, dateRange.end, token!),
     enabled: !!token,
   });
-
-  const insights = insightsData?.insights;
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
@@ -302,13 +342,13 @@ function CampaignDetailModal({ campaign, onClose }: CampaignDetailModalProps) {
           <div>
             <p className="text-sm font-medium text-gray-500">Start Date</p>
             <p className="text-sm text-gray-900 mt-1">
-              {campaign.startTime ? format(new Date(campaign.startTime), 'MMM d, yyyy') : '—'}
+              {campaign.startTime ? format(campaign.startTime, 'date') : '—'}
             </p>
           </div>
           <div>
             <p className="text-sm font-medium text-gray-500">End Date</p>
             <p className="text-sm text-gray-900 mt-1">
-              {campaign.endTime ? format(new Date(campaign.endTime), 'MMM d, yyyy') : '—'}
+              {campaign.endTime ? format(campaign.endTime, 'date') : '—'}
             </p>
           </div>
         </div>
@@ -331,7 +371,7 @@ function CampaignDetailModal({ campaign, onClose }: CampaignDetailModalProps) {
               value={dateRange.end}
               onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
               min={dateRange.start}
-              max={format(new Date(), 'yyyy-MM-dd')}
+              max={dayIn(zone, new Date())}
               className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
@@ -351,40 +391,23 @@ function CampaignDetailModal({ campaign, onClose }: CampaignDetailModalProps) {
         )}
 
         {insights && !isLoading && !error && (
-          <div className="grid grid-cols-2 gap-4">
-            {insights.impressions !== undefined && (
-              <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                <p className="text-xs font-medium text-gray-600">Impressions</p>
-                <p className="text-2xl font-semibold text-gray-900 mt-1">
-                  {insights.impressions.toLocaleString()}
-                </p>
+          <dl className="grid grid-cols-2 gap-4">
+            {(
+              [
+                ['Impressions', insights.impressions?.toLocaleString()],
+                ['Clicks', insights.clicks?.toLocaleString()],
+                ['Reach', insights.reach?.toLocaleString()],
+                ['Spend', insights.spend === null ? undefined : formatMoney(insights.spend, insights.currency)],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                <dt className="text-xs font-medium text-gray-600">{label}</dt>
+                <dd className={value ? 'text-2xl font-semibold text-gray-900 mt-1' : 'text-sm text-gray-500 mt-1'}>
+                  {value ?? 'Not available'}
+                </dd>
               </div>
-            )}
-            {insights.clicks !== undefined && (
-              <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                <p className="text-xs font-medium text-gray-600">Clicks</p>
-                <p className="text-2xl font-semibold text-gray-900 mt-1">
-                  {insights.clicks.toLocaleString()}
-                </p>
-              </div>
-            )}
-            {insights.reach !== undefined && (
-              <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                <p className="text-xs font-medium text-gray-600">Reach</p>
-                <p className="text-2xl font-semibold text-gray-900 mt-1">
-                  {insights.reach.toLocaleString()}
-                </p>
-              </div>
-            )}
-            {insights.spend !== undefined && (
-              <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                <p className="text-xs font-medium text-gray-600">Spend</p>
-                <p className="text-2xl font-semibold text-gray-900 mt-1">
-                  ${insights.spend.toFixed(2)}
-                </p>
-              </div>
-            )}
-          </div>
+            ))}
+          </dl>
         )}
 
         <div className="mt-6">

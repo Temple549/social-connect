@@ -1,226 +1,200 @@
 import { Types } from 'mongoose';
+import type { Platform } from '../contracts';
+import { ConflictError, NotFoundError } from '../errors';
 import { Comment, IComment } from '../models/Comment';
-import { Content } from '../models/Content';
-import { Publication } from '../models/Publication';
-import { SocialAccount } from '../models/SocialAccount';
-import { getFacebookComments, replyToFacebookComment } from './facebook.service';
-import { getInstagramComments, replyToInstagramComment } from './instagram.service';
-import { getSocialAccountAccessToken } from './meta.service';
+import { describePage, Page, PageRequest } from '../utils/pagination';
+import { fetchFacebookComments, replyToFacebookComment } from './facebook.service';
+import { fetchInstagramComments, replyToInstagramComment } from './instagram.service';
+import { findPublishedPost, PublishedPost, withAccountOf } from './published-post';
 
-function serviceError(message: string, status = 404): Error & { status: number } {
-  return Object.assign(new Error(message), { status });
+export type StoredComment = IComment & { _id: Types.ObjectId };
+export type CommentWithReplies = StoredComment & { replies: StoredComment[] };
+
+/** A comment as a platform reports it, in one shape for both. */
+export interface ProviderComment {
+  id: string;
+  /** Empty for a sticker or photo without text. */
+  message: string;
+  authorId?: string;
+  authorName?: string;
+  postedAt?: Date;
+  canReply: boolean;
+  replies: ProviderComment[];
 }
 
-export async function syncFacebookComments(
-  contentId: Types.ObjectId,
-  workspaceId: Types.ObjectId
-): Promise<IComment[]> {
-  const content = await Content.findOne({ _id: contentId, workspace: workspaceId }).lean();
-  if (!content) {
-    throw serviceError('Content not found in this workspace.');
-  }
+export interface ProviderComments {
+  comments: ProviderComment[];
+  /** False when something was left out, so absence proves nothing. */
+  complete: boolean;
+}
 
-  const publication = await Publication.findOne({
-    content: contentId,
-    workspace: workspaceId,
-    platform: 'facebook',
-    status: 'published',
-  }).lean();
-  if (!publication?.platformPostId) {
-    throw serviceError('Published Facebook content was not found in this workspace.');
-  }
+/** A reply of ours can take a moment to appear in Meta's list. */
+const NEW_COMMENT_GRACE_MS = 5 * 60_000;
 
-  const account = await SocialAccount.findOne({
-    _id: publication.socialAccount,
-    workspace: workspaceId,
-    platform: 'facebook',
-    status: 'connected',
-  }).lean();
-  if (!account) {
-    throw serviceError('Facebook account not found in this workspace.');
-  }
-
-  const accessToken = await getSocialAccountAccessToken(
-    publication.socialAccount.toHexString(),
-    workspaceId.toHexString()
-  );
-  const providerComments = await getFacebookComments({
-    platformPostId: publication.platformPostId,
-    accessToken,
+async function saveComments(
+  post: PublishedPost,
+  comments: ProviderComment[],
+  parentOf: (comment: ProviderComment) => Types.ObjectId | undefined
+): Promise<void> {
+  if (comments.length === 0) return;
+  const { workspace, platform } = post;
+  const operations = comments.map((comment) => {
+    const parentComment = parentOf(comment);
+    return {
+      updateOne: {
+        filter: { workspace, platform, platformCommentId: comment.id },
+        update: {
+          $set: {
+            content: post.content,
+            publication: post._id,
+            socialAccount: post.socialAccount,
+            message: comment.message,
+            status: 'active' as const,
+            canReply: comment.canReply,
+            ...(parentComment ? { parentComment } : {}),
+            ...(comment.authorId ? { authorPlatformId: comment.authorId } : {}),
+            ...(comment.authorName ? { authorName: comment.authorName } : {}),
+            ...(comment.postedAt ? { postedAt: comment.postedAt } : {}),
+          },
+        },
+        upsert: true,
+      },
+    };
   });
+  try {
+    await Comment.bulkWrite(operations, { ordered: false });
+  } catch (error) {
+    // Two reads at once can both try to insert the same comment. The second time it exists.
+    if ((error as { code?: unknown }).code !== 11000) throw error;
+    await Comment.bulkWrite(operations, { ordered: false });
+  }
+}
 
-  const comments: IComment[] = [];
-  for (const providerComment of providerComments) {
-    const comment = await Comment.findOneAndUpdate(
+/** Bring the stored comments of a post in line with the platform. Returns how many there are. */
+export async function syncComments(
+  contentId: Types.ObjectId,
+  workspaceId: Types.ObjectId,
+  platform: Platform
+): Promise<number> {
+  const post = await findPublishedPost(contentId, workspaceId, platform);
+  const startedAt = Date.now();
+  const fetchComments = platform === 'facebook' ? fetchFacebookComments : fetchInstagramComments;
+  const { comments, complete } = await withAccountOf(post, (accessToken) =>
+    fetchComments(post.platformPostId, accessToken)
+  );
+
+  await saveComments(post, comments, () => undefined);
+  const withReplies = comments.filter(({ replies }) => replies.length > 0);
+  const parents = await Comment.find({
+    workspace: workspaceId,
+    platform,
+    platformCommentId: { $in: withReplies.map(({ id }) => id) },
+  })
+    .select('platformCommentId')
+    .lean<StoredComment[]>();
+  const idOf = new Map(parents.map((parent) => [parent.platformCommentId, parent._id]));
+  const parentOf = new Map(
+    withReplies.flatMap(({ id, replies }) => replies.map((reply) => [reply, idOf.get(id)] as const))
+  );
+  const replies = [...parentOf.keys()];
+  await saveComments(post, replies, (reply) => parentOf.get(reply));
+
+  if (complete) {
+    await Comment.updateMany(
       {
         workspace: workspaceId,
-        platform: 'facebook',
-        platformCommentId: providerComment.id,
+        publication: post._id,
+        status: 'active',
+        platformCommentId: { $nin: [...comments, ...replies].map(({ id }) => id) },
+        createdAt: { $lt: new Date(startedAt - NEW_COMMENT_GRACE_MS) },
       },
-      {
-        $set: {
-          content: contentId,
-          publication: publication._id,
-          socialAccount: publication.socialAccount,
-          authorPlatformId: providerComment.from?.id,
-          authorName: providerComment.from?.name,
-          message: providerComment.message,
-          status: 'active',
-          canReply: providerComment.can_reply === true,
-        },
-        $setOnInsert: {
-          workspace: workspaceId,
-          platform: 'facebook',
-          platformCommentId: providerComment.id,
-        },
-      },
-      { new: true, upsert: true, runValidators: true }
-    ).lean();
-
-    if (comment) {
-      comments.push(comment);
-    }
+      { $set: { status: 'deleted' } }
+    );
   }
-
-  return comments;
+  return comments.length + replies.length;
 }
 
-export async function syncInstagramComments(
+/**
+ * One page of comments, newest first, each with its replies. The first page is read from
+ * the platform; the others come from what that stored, so pages do not shift.
+ */
+export async function listComments(
   contentId: Types.ObjectId,
-  workspaceId: Types.ObjectId
-): Promise<IComment[]> {
-  const content = await Content.findOne({ _id: contentId, workspace: workspaceId }).lean();
-  if (!content) {
-    throw serviceError('Content not found in this workspace.');
-  }
+  workspaceId: Types.ObjectId,
+  platform: Platform,
+  page: PageRequest
+): Promise<Page<CommentWithReplies>> {
+  if (page.page === 1) await syncComments(contentId, workspaceId, platform);
+  const post = await findPublishedPost(contentId, workspaceId, platform);
 
-  const publication = await Publication.findOne({
-    content: contentId,
-    workspace: workspaceId,
-    platform: 'instagram',
-    status: 'published',
-  }).lean();
-  if (!publication?.platformPostId) {
-    throw serviceError('Published Instagram content was not found in this workspace.');
-  }
+  const scope = { workspace: workspaceId, publication: post._id, status: 'active' as const };
+  const filter = { ...scope, parentComment: { $exists: false } };
+  const [comments, total] = await Promise.all([
+    Comment.find(filter)
+      .sort({ postedAt: -1, _id: -1 })
+      .skip((page.page - 1) * page.limit)
+      .limit(page.limit)
+      .lean<StoredComment[]>(),
+    Comment.countDocuments(filter),
+  ]);
+  const replies = await Comment.find({ ...scope, parentComment: { $in: comments.map(({ _id }) => _id) } })
+    .sort({ postedAt: 1, _id: 1 })
+    .lean<StoredComment[]>();
 
-  const account = await SocialAccount.findOne({
-    _id: publication.socialAccount,
-    workspace: workspaceId,
-    platform: 'instagram',
-    status: 'connected',
-  }).lean();
-  if (!account) {
-    throw serviceError('Instagram account not found in this workspace.');
-  }
-
-  const accessToken = await getSocialAccountAccessToken(
-    publication.socialAccount.toHexString(),
-    workspaceId.toHexString()
-  );
-  const providerComments = await getInstagramComments({
-    platformMediaId: publication.platformPostId,
-    accessToken,
-  });
-
-  const comments: IComment[] = [];
-  for (const providerComment of providerComments) {
-    const comment = await Comment.findOneAndUpdate(
-      {
-        workspace: workspaceId,
-        platform: 'instagram',
-        platformCommentId: providerComment.id,
-      },
-      {
-        $set: {
-          content: contentId,
-          publication: publication._id,
-          socialAccount: publication.socialAccount,
-          authorPlatformId: providerComment.from?.id,
-          authorName: providerComment.from?.username,
-          message: providerComment.text,
-          status: 'active',
-          canReply: true,
-        },
-        $setOnInsert: {
-          workspace: workspaceId,
-          platform: 'instagram',
-          platformCommentId: providerComment.id,
-        },
-      },
-      { new: true, upsert: true, runValidators: true }
-    ).lean();
-
-    if (comment) {
-      comments.push(comment);
-    }
-  }
-
-  return comments;
+  return {
+    items: comments.map((comment) => ({
+      ...comment,
+      replies: replies.filter((reply) => reply.parentComment?.equals(comment._id)),
+    })),
+    pagination: describePage(page, total),
+  };
 }
 
+/** Reply publicly to a comment. */
 export async function replyToComment(input: {
+  contentId: Types.ObjectId;
   commentId: Types.ObjectId;
   workspaceId: Types.ObjectId;
   message: string;
-}): Promise<IComment> {
-  const message = input.message.trim();
-  if (!message || message.length > 2_000) {
-    throw serviceError('Reply message must contain 1 to 2000 characters.', 400);
-  }
-
+}): Promise<StoredComment> {
   const parent = await Comment.findOne({
     _id: input.commentId,
+    content: input.contentId,
     workspace: input.workspaceId,
     status: 'active',
-  }).lean();
+  }).lean<StoredComment>();
   if (!parent) {
-    throw serviceError('Comment not found in this workspace.');
+    throw new NotFoundError('Comment not found in this workspace.', 'Comment');
   }
-
   if (!parent.canReply) {
-    throw serviceError('This comment cannot be replied to.', 409);
+    throw new ConflictError('This comment cannot be replied to.');
   }
 
-  const account = await SocialAccount.findOne({
-    _id: parent.socialAccount,
-    workspace: input.workspaceId,
-    platform: parent.platform,
-    status: 'connected',
-  }).lean();
-  if (!account) {
-    throw serviceError('Social account not found in this workspace.');
-  }
+  const post = await findPublishedPost(parent.content, input.workspaceId, parent.platform);
+  const send = parent.platform === 'facebook' ? replyToFacebookComment : replyToInstagramComment;
+  const { platformCommentId, authorName } = await withAccountOf(post, async (accessToken, account) => ({
+    platformCommentId: await send(parent.platformCommentId, input.message, accessToken),
+    authorName: account.accountName,
+  }));
 
-  const accessToken = await getSocialAccountAccessToken(
-    parent.socialAccount.toHexString(),
-    input.workspaceId.toHexString()
-  );
-  const result = parent.platform === 'facebook'
-    ? await replyToFacebookComment({
-      platformCommentId: parent.platformCommentId,
-      message,
-      accessToken,
-    })
-    : await replyToInstagramComment({
-      platformCommentId: parent.platformCommentId,
-      message,
-      accessToken,
-    });
-
-  const reply = await Comment.create({
-    workspace: input.workspaceId,
-    content: parent.content,
-    publication: parent.publication,
-    socialAccount: parent.socialAccount,
-    platform: parent.platform,
-    platformCommentId: result.platformCommentId,
-    parentComment: input.commentId,
-    message,
-    status: 'active',
-    canReply: false,
-    repliedAt: new Date(),
-  });
-
-  return reply;
+  // The reply is public now. A sync may already have stored it, so this must not insist on
+  // creating it: an error here would invite the user to send it again.
+  const reply = await Comment.findOneAndUpdate(
+    { workspace: input.workspaceId, platform: parent.platform, platformCommentId },
+    {
+      $set: {
+        content: parent.content,
+        publication: parent.publication,
+        socialAccount: post.socialAccount,
+        parentComment: parent._id,
+        message: input.message,
+        status: 'active',
+        canReply: false,
+        repliedAt: new Date(),
+      },
+      $setOnInsert: { authorName, postedAt: new Date() },
+    },
+    { returnDocument: 'after', upsert: true, runValidators: true }
+  ).lean<StoredComment>();
+  return reply!;
 }

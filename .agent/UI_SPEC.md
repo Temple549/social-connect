@@ -100,9 +100,12 @@ Show:
 
 ## Calendar/scheduling
 
-Show scheduled Content in a calendar/list view.
+Show scheduled Content in a calendar/list view: a month grid, or a list of days on narrow screens.
 
-Use local display timezone while respecting backend stored timestamps.
+Show and choose times in the workspace's time zone, and name it wherever a time is chosen
+(DECISIONS.md, 2026-12-25). Stored timestamps are UTC.
+
+Everything that can be dragged can also be done with a button.
 
 Scheduling UI must not allow obviously invalid past times before submission.
 
@@ -186,27 +189,3 @@ Aim for a polished SaaS dashboard:
 The UI should feel like one product, not a collection of separately styled pages.
 
 
-## SOCIAL CONNECT LANDING PAGE
-
-Primary objective:
-Explain the product quickly and drive visitors into registration/demo flow.
-
-Primary audience:
-- content creators
-- small businesses
-- companies managing social media
-
-Primary product promise:
-Manage social media activity from one workspace.
-
-Tone:
-- professional
-- confident
-- modern
-- clear
-- human
-- not overly corporate
-- not gimmicky
-
-The landing page should feel like a real SaaS product company,
-not a template marketplace or AI-generated marketing page.

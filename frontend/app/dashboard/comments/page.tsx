@@ -15,8 +15,8 @@ export default function CommentsPage() {
   const [selectedContentId, setSelectedContentId] = useState<string | null>(null);
 
   const { data: content, isLoading, error, refetch } = useQuery({
-    queryKey: ['content'],
-    queryFn: listContent,
+    queryKey: ['content', 'published'],
+    queryFn: () => listContent({ status: 'published', limit: 100 }),
   });
 
   if (isLoading) {
@@ -36,7 +36,7 @@ export default function CommentsPage() {
     );
   }
 
-  const publishedContent = content?.filter((item) => item.status === 'published') || [];
+  const publishedContent = content?.data ?? [];
 
   if (publishedContent.length === 0) {
     return (

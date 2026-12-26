@@ -11,7 +11,14 @@ import {
   getMetaAccounts,
   initiateMetaConnect,
   disconnectMetaAccount,
+  verifyMetaAccount,
 } from '@/lib/api/social-accounts';
+import { APIError } from '@/lib/api/client';
+import { Button } from '@/components/ui/Button';
+import type { Platform, SocialAccount } from '@/types/api';
+
+const messageOf = (error: unknown, fallback: string) =>
+  error instanceof APIError ? error.message : fallback;
 
 function AccountsContent() {
   const router = useRouter();
@@ -45,10 +52,17 @@ function AccountsContent() {
   });
 
   const connectMutation = useMutation({
-    mutationFn: () => initiateMetaConnect(token!),
+    mutationFn: (options: { rerequest?: boolean }) => initiateMetaConnect(token!, options),
     onSuccess: (data) => {
       // Redirect to Meta OAuth
       window.location.href = data.url;
+    },
+  });
+
+  const verifyMutation = useMutation({
+    mutationFn: (accountId: string) => verifyMetaAccount(accountId, token!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['meta-accounts'] });
     },
   });
 
@@ -76,17 +90,33 @@ function AccountsContent() {
     );
   }
 
-  const accounts = data?.accounts || [];
-  const facebookAccount = accounts.find((acc) => acc.platform === 'facebook');
-  const instagramAccount = accounts.find((acc) => acc.platform === 'instagram');
+  const accounts = data ?? [];
+  // One card per connected account, and an empty card for a platform without any.
+  const cards = (['facebook', 'instagram'] as const).flatMap(
+    (platform): Array<{ platform: Platform; account?: SocialAccount }> => {
+      const connected = accounts.filter((account) => account.platform === platform);
+      return connected.length > 0
+        ? connected.map((account) => ({ platform, account }))
+        : [{ platform }];
+    }
+  );
+  const isBusy =
+    connectMutation.isPending || verifyMutation.isPending || disconnectMutation.isPending;
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Connected Accounts</h1>
-        <p className="text-gray-600 mt-1">
-          Connect your social media accounts to publish and manage content
-        </p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Connected Accounts</h1>
+          <p className="text-gray-600 mt-1">
+            Connect your social media accounts to publish and manage content
+          </p>
+        </div>
+        {accounts.length > 0 && (
+          <Button variant="secondary" onClick={() => connectMutation.mutate({})} disabled={isBusy}>
+            Connect another account
+          </Button>
+        )}
       </div>
 
       {showSuccess && (
@@ -98,31 +128,40 @@ function AccountsContent() {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <SocialAccountCard
-          platform="facebook"
-          account={facebookAccount}
-          onConnect={() => connectMutation.mutate()}
-          onDisconnect={(id) => disconnectMutation.mutate(id)}
-          isLoading={connectMutation.isPending || disconnectMutation.isPending}
-        />
-        <SocialAccountCard
-          platform="instagram"
-          account={instagramAccount}
-          onConnect={() => connectMutation.mutate()}
-          onDisconnect={(id) => disconnectMutation.mutate(id)}
-          isLoading={connectMutation.isPending || disconnectMutation.isPending}
-        />
+        {cards.map(({ platform, account }) => (
+          <SocialAccountCard
+            key={account?.id ?? platform}
+            platform={platform}
+            account={account}
+            onConnect={(options) => connectMutation.mutate(options ?? {})}
+            onVerify={(id) => verifyMutation.mutate(id)}
+            onDisconnect={(id) => disconnectMutation.mutate(id)}
+            isLoading={isBusy}
+          />
+        ))}
       </div>
 
       {connectMutation.error && (
         <div className="mt-4">
-          <ErrorMessage message="Failed to initiate connection. Please try again." />
+          <ErrorMessage
+            message={messageOf(connectMutation.error, 'Failed to initiate connection. Please try again.')}
+          />
+        </div>
+      )}
+
+      {verifyMutation.error && (
+        <div className="mt-4">
+          <ErrorMessage
+            message={messageOf(verifyMutation.error, 'Failed to check the connection. Please try again.')}
+          />
         </div>
       )}
 
       {disconnectMutation.error && (
         <div className="mt-4">
-          <ErrorMessage message="Failed to disconnect account. Please try again." />
+          <ErrorMessage
+            message={messageOf(disconnectMutation.error, 'Failed to disconnect account. Please try again.')}
+          />
         </div>
       )}
     </div>

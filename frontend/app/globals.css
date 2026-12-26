@@ -2,26 +2,54 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 html {
   scroll-behavior: smooth;
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
+  /* The values of both modes are in theme/colors.ts */
+  color: rgb(var(--page-foreground));
+  background: rgb(var(--page-background));
   font-family: Arial, Helvetica, sans-serif;
+}
+
+@layer base {
+  input:not([type]):not([type='checkbox']):not([type='radio']):not([type='file']),
+  input[type='text'],
+  input[type='search'],
+  input[type='email'],
+  input[type='url'],
+  input[type='tel'],
+  input[type='password'],
+  input[type='number'],
+  input[type='date'],
+  input[type='month'],
+  input[type='week'],
+  input[type='time'],
+  input[type='datetime-local'],
+  textarea,
+  select {
+    @apply bg-white text-gray-900;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    @apply text-gray-500;
+    opacity: 1;
+  }
+
+  input:disabled,
+  textarea:disabled,
+  select:disabled {
+    @apply cursor-not-allowed bg-gray-100 text-gray-500;
+  }
+
+  input:-webkit-autofill,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: rgb(var(--text-gray-900));
+    box-shadow: 0 0 0 1000px rgb(var(--bg-white)) inset;
+  }
 }
 
 @layer utilities {
@@ -30,116 +58,14 @@ body {
   }
 }
 
-/* Landing Page Animations */
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fadeInRight {
-  from {
-    opacity: 0;
-    transform: translateX(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0px) translateX(0px);
-  }
-  50% {
-    transform: translateY(-10px) translateX(5px);
-  }
-}
-
-@keyframes floatSlow {
-  0%, 100% {
-    transform: translateY(0px) translateX(0px);
-  }
-  50% {
-    transform: translateY(-15px) translateX(-5px);
-  }
-}
-
-.animate-fade-in-up {
-  animation: fadeInUp 0.8s ease-out;
-}
-
-.animate-fade-in-right {
-  animation: fadeInRight 0.8s ease-out 0.2s both;
-}
-
-.animate-float {
-  animation: float 3s ease-in-out infinite;
-}
-
-.animate-float-slow {
-  animation: floatSlow 4s ease-in-out infinite;
-}
-
-.animate-float-delay {
-  animation: float 3s ease-in-out infinite;
-  animation-delay: 1s;
-}
-
-/* Stagger animations for feature cards */
-.stagger-1 {
-  animation: fadeInUp 0.6s ease-out 0.1s both;
-}
-
-.stagger-2 {
-  animation: fadeInUp 0.6s ease-out 0.2s both;
-}
-
-.stagger-3 {
-  animation: fadeInUp 0.6s ease-out 0.3s both;
-}
-
-.stagger-4 {
-  animation: fadeInUp 0.6s ease-out 0.4s both;
-}
-
-.stagger-5 {
-  animation: fadeInUp 0.6s ease-out 0.5s both;
-}
-
-.stagger-6 {
-  animation: fadeInUp 0.6s ease-out 0.6s both;
-}
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
   * {
+    animation-delay: 0ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-  
-  .animate-fade-in-up,
-  .animate-fade-in-right,
-  .animate-float,
-  .animate-float-slow,
-  .animate-float-delay,
-  .stagger-1,
-  .stagger-2,
-  .stagger-3,
-  .stagger-4,
-  .stagger-5,
-  .stagger-6 {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
   }
 }

@@ -15,6 +15,8 @@ export interface IMetaOAuthConnection {
   user: Types.ObjectId;
   workspace: Types.ObjectId;
   encryptedUserAccessToken: string;
+  /** When the user token ends. The pending connection itself ends at expiresAt. */
+  tokenExpiresAt?: Date;
   pages: IMetaOAuthConnectionPage[];
   expiresAt: Date;
 }
@@ -45,6 +47,9 @@ const metaOAuthConnectionSchema = new Schema<IMetaOAuthConnection>({
     type: String,
     required: true,
     select: false,
+  },
+  tokenExpiresAt: {
+    type: Date,
   },
   pages: {
     type: [metaOAuthConnectionPageSchema],

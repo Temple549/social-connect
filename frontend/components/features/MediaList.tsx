@@ -8,12 +8,16 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Button } from '@/components/ui/Button';
 import { useState } from 'react';
 import Image from 'next/image';
+import { clockLength } from '@/lib/contracts';
+import { VideoView } from './MediaPicker';
 
 interface MediaListProps {
   contentId: string;
+  /** Whether files can be removed. Not once the post is scheduled or published. */
+  editable: boolean;
 }
 
-export function MediaList({ contentId }: MediaListProps) {
+export function MediaList({ contentId, editable }: MediaListProps) {
   const queryClient = useQueryClient();
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -30,11 +34,13 @@ export function MediaList({ contentId }: MediaListProps) {
     },
     onError: () => {
       setDeletingId(null);
+      // Usually the post was scheduled meanwhile; show its real state
+      queryClient.invalidateQueries({ queryKey: ['content', contentId] });
     },
   });
 
   const handleDelete = (mediaId: string) => {
-    if (confirm('Are you sure you want to delete this media?')) {
+    if (confirm('Remove this file from the post?')) {
       setDeletingId(mediaId);
       deleteMutation.mutate(mediaId);
     }
@@ -60,58 +66,62 @@ export function MediaList({ contentId }: MediaListProps) {
   if (!media || media.length === 0) {
     return (
       <EmptyState
-        title="No media uploaded"
-        description="Upload images or videos to include with your content"
+        title="No image or video"
+        description={editable ? 'Instagram needs one. On Facebook it is optional.' : 'This post has text only.'}
       />
     );
   }
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-      {media.map((item) => (
-        <div
-          key={item.id}
-          className="relative group border rounded-lg overflow-hidden bg-gray-50"
-        >
-          {item.type === 'image' ? (
-            <div className="relative aspect-square">
-              <Image
-                src={item.url}
-                alt={item.fileName}
-                fill
-                unoptimized
-                className="object-cover"
-                sizes="(max-width: 768px) 50vw, 33vw"
-              />
+    <>
+      {deleteMutation.error && (
+        <p role="alert" className="mb-3 text-sm text-red-700">{deleteMutation.error.message}</p>
+      )}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        {media.map((item) => (
+          <div
+            key={item.id}
+            className="relative group border rounded-lg overflow-hidden bg-gray-50"
+          >
+            {item.type === 'image' ? (
+              <div className="relative aspect-square">
+                <Image
+                  src={item.url}
+                  alt={item.fileName}
+                  fill
+                  unoptimized
+                  className="object-cover"
+                  sizes="(max-width: 768px) 50vw, 33vw"
+                />
+              </div>
+            ) : (
+              <VideoView src={item.url} label={item.fileName} className="aspect-square w-full bg-black object-contain" />
+            )}
+            
+            <div className="flex items-center justify-between gap-2 p-2 bg-white">
+              <div className="min-w-0">
+                <p className="text-xs text-gray-600 truncate">{item.fileName}</p>
+                <p className="text-xs text-gray-500">
+                  {(item.size / 1024 / 1024).toFixed(2)} MB
+                  {item.width && item.height ? ` · ${item.width} × ${item.height}` : ''}
+                  {item.video ? ` · ${clockLength(item.video.duration)}` : ''}
+                </p>
+              </div>
+              {editable && (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => handleDelete(item.id)}
+                  disabled={deletingId === item.id}
+                  isLoading={deletingId === item.id}
+                >
+                  Remove
+                </Button>
+              )}
             </div>
-          ) : (
-            <video
-              src={item.url}
-              className="w-full aspect-square object-cover"
-              controls
-            />
-          )}
-          
-          <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-40 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100">
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => handleDelete(item.id)}
-              disabled={deletingId === item.id}
-              isLoading={deletingId === item.id}
-            >
-              Delete
-            </Button>
           </div>
-
-          <div className="p-2 bg-white">
-            <p className="text-xs text-gray-600 truncate">{item.fileName}</p>
-            <p className="text-xs text-gray-400">
-              {(item.size / 1024 / 1024).toFixed(2)} MB
-            </p>
-          </div>
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+    </>
   );
 }

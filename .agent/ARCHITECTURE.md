@@ -60,3 +60,9 @@ A single Content can produce multiple Publications:
 - Instagram: failed
 
 Do not collapse platform-specific results into one Content-level outcome.
+
+## Publishing and background work
+
+MongoDB decides what is published; Redis only wakes workers. A recovery pass compares the two and
+settles anything a stopped worker left behind. Workers run inside the API process, and any number of
+API processes may run. Design, states and error rules: [PUBLISHING.md](PUBLISHING.md).

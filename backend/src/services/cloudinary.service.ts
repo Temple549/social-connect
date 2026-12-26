@@ -1,5 +1,6 @@
 import type { UploadApiErrorResponse, UploadApiResponse } from 'cloudinary';
 import cloudinary from '../config/cloudinary';
+import { ExternalServiceError, ValidationError } from '../errors';
 
 export interface UploadMediaBufferInput {
   buffer: Buffer;
@@ -24,7 +25,7 @@ export async function deleteMediaAsset(
   });
 
   if (result.result !== 'ok' && result.result !== 'not found') {
-    throw new Error(`Cloudinary cleanup failed: ${result.result}`);
+    throw new ExternalServiceError(`Cloudinary cleanup failed: ${result.result}`);
   }
 }
 
@@ -37,7 +38,7 @@ function getResourceType(mimeType: string): 'image' | 'video' {
     return 'video';
   }
 
-  throw new Error('Only image and video files can be uploaded to Cloudinary.');
+  throw new ValidationError('Only image and video files can be uploaded to Cloudinary.');
 }
 
 export function uploadMediaBuffer(input: UploadMediaBufferInput): Promise<UploadedMediaResult> {

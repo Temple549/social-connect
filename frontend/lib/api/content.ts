@@ -1,80 +1,82 @@
-import { apiRequest } from './client';
+import type { Calendar, Content, Pagination, Publication, ScheduleTarget } from '@/types/api';
 import { getToken } from '../auth/session';
-import { Content, Publication } from '@/types/api';
+import { endpoints, request } from './client';
 
-export async function listContent(): Promise<Content[]> {
+export type { ScheduleTarget };
+
+function requireToken(): string {
   const token = getToken();
   if (!token) throw new Error('Not authenticated');
+  return token;
+}
 
-  return apiRequest<Content[]>('/content', {
-    method: 'GET',
-    token,
-  });
+export async function listContent(
+  query: { page?: number; limit?: number; status?: Content['status'] } = {}
+): Promise<{ data: Content[]; pagination: Pagination }> {
+  return request(endpoints.listContent, { token: requireToken(), query });
 }
 
 export async function getContent(id: string): Promise<Content> {
-  const token = getToken();
-  if (!token) throw new Error('Not authenticated');
-
-  return apiRequest<Content>(`/content/${id}`, {
-    method: 'GET',
-    token,
-  });
+  return (await request(endpoints.getContent, { token: requireToken(), params: { id } })).data;
 }
 
-export async function createContent(data: {
-  caption?: string;
-}): Promise<Content> {
-  const token = getToken();
-  if (!token) throw new Error('Not authenticated');
-
-  return apiRequest<Content>('/content', {
-    method: 'POST',
-    body: JSON.stringify(data),
-    token,
-  });
+export async function createContent(body: { caption?: string }): Promise<Content> {
+  return (await request(endpoints.createContent, { token: requireToken(), body })).data;
 }
 
-export async function updateContent(
-  id: string,
-  data: { caption?: string }
-): Promise<Content> {
-  const token = getToken();
-  if (!token) throw new Error('Not authenticated');
-
-  return apiRequest<Content>(`/content/${id}`, {
-    method: 'PATCH',
-    body: JSON.stringify(data),
-    token,
-  });
+/** An empty caption clears it. */
+export async function updateContent(id: string, body: { caption?: string }): Promise<Content> {
+  return (await request(endpoints.updateContent, { token: requireToken(), params: { id }, body })).data;
 }
 
-export interface ScheduleTarget {
-  platform: 'facebook' | 'instagram';
-  socialAccountId: string;
-}
-
+/** `scheduledAt: 'now'` publishes as soon as possible, using the server's clock. */
 export async function scheduleContent(
   id: string,
-  data: {
-    scheduledAt: string;
-    targets: ScheduleTarget[];
-  },
+  body: { scheduledAt: string; targets: ScheduleTarget[] },
   token: string
 ): Promise<Content> {
-  return apiRequest<Content>(`/content/${id}/schedule`, {
-    method: 'PATCH',
-    body: JSON.stringify(data),
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    token,
-  });
+  return (await request(endpoints.scheduleContent, { token, params: { id }, body })).data;
 }
 
-export async function getContentPublications(contentId: string, token: string): Promise<Publication[]> {
-  return apiRequest<Publication[]>(`/content/${contentId}/publications`, {
-    method: 'GET',
-    token,
-  });
+/**
+ * Move a waiting post, keeping its accounts. `expectedAt` is the time that was on screen; if the
+ * post changed since, nothing happens and this fails with 409.
+ */
+export async function moveContent(
+  id: string,
+  body: { scheduledAt: string; expectedAt: string }
+): Promise<Content> {
+  return (await request(endpoints.moveContent, { token: requireToken(), params: { id }, body })).data;
+}
+
+/** Posts due from `from` up to, but not including, `to`. */
+export async function getCalendar(from: Date, to: Date): Promise<Calendar> {
+  const query = { from: from.toISOString(), to: to.toISOString() };
+  return (await request(endpoints.getCalendar, { token: requireToken(), query })).data;
+}
+
+/** Cancel what has not been sent. The post becomes a draft unless part of it is already out. */
+export async function unscheduleContent(id: string): Promise<Content> {
+  return (await request(endpoints.unscheduleContent, { token: requireToken(), params: { id } })).data;
+}
+
+export async function deleteContent(id: string): Promise<void> {
+  await request(endpoints.deleteContent, { token: requireToken(), params: { id } });
+}
+
+/** Tell the server what the user saw on the platform. */
+export async function resolvePublication(
+  id: string,
+  outcome: 'published' | 'not_published'
+): Promise<Publication> {
+  return (
+    await request(endpoints.resolvePublication, { token: requireToken(), params: { id }, body: { outcome } })
+  ).data;
+}
+
+export async function getContentPublications(
+  contentId: string,
+  token: string
+): Promise<Publication[]> {
+  return (await request(endpoints.listPublications, { token, params: { contentId } })).data;
 }

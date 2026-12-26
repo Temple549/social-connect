@@ -1,12 +1,13 @@
 'use client';
 
-import { ReactNode, useEffect, useRef } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { ReactNode, useRef } from 'react';
 
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   children: ReactNode;
-  title?: string;
+  title: string;
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 }
 
@@ -18,79 +19,36 @@ const maxWidthClasses = {
   '2xl': 'max-w-2xl',
 };
 
+/** A window over the page. Radix keeps the focus inside and closes it on Escape. */
 export function Modal({ isOpen, onClose, children, title, maxWidth = 'md' }: ModalProps) {
-  const modalRef = useRef<HTMLDivElement>(null);
-  const previousActiveElement = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (isOpen) {
-      // Store the currently focused element
-      previousActiveElement.current = document.activeElement as HTMLElement;
-
-      // Focus the modal
-      modalRef.current?.focus();
-
-      // Prevent body scroll
-      document.body.style.overflow = 'hidden';
-
-      // Handle escape key
-      const handleEscape = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          onClose();
-        }
-      };
-
-      document.addEventListener('keydown', handleEscape);
-
-      return () => {
-        // Restore body scroll
-        document.body.style.overflow = '';
-        
-        // Remove event listener
-        document.removeEventListener('keydown', handleEscape);
-
-        // Restore focus to previous element
-        previousActiveElement.current?.focus();
-      };
-    }
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
+  // Radix returns the focus only to its own trigger button, which this window does not have
+  const opener = useRef<HTMLElement | null>(null);
 
   return (
-    <div
-      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
-      onClick={(e) => {
-        // Close when clicking the backdrop
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={title ? 'modal-title' : undefined}
-    >
-      <div
-        ref={modalRef}
-        className={`bg-white rounded-lg ${maxWidthClasses[maxWidth]} w-full p-6 max-h-[90vh] overflow-y-auto`}
-        tabIndex={-1}
-      >
-        {title && (
-          <div className="flex items-start justify-between mb-4">
-            <h3 id="modal-title" className="text-lg font-semibold text-gray-900">
-              {title}
-            </h3>
-            <button
-              onClick={onClose}
-              className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
-              aria-label="Close modal"
-            >
-              ×
-            </button>
-          </div>
-        )}
-        {children}
-      </div>
-    </div>
+    <Dialog.Root open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
+          <Dialog.Content
+            aria-describedby={undefined}
+            onOpenAutoFocus={() => {
+              opener.current = document.activeElement as HTMLElement | null;
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              opener.current?.focus();
+            }}
+            className={`max-h-[90vh] w-full overflow-y-auto rounded-lg bg-white p-6 ${maxWidthClasses[maxWidth]}`}
+          >
+            <div className="mb-4 flex items-start justify-between">
+              <Dialog.Title className="text-lg font-semibold text-gray-900">{title}</Dialog.Title>
+              <Dialog.Close className="text-2xl leading-none text-gray-500 hover:text-gray-700" aria-label="Close">
+                ×
+              </Dialog.Close>
+            </div>
+            {children}
+          </Dialog.Content>
+        </Dialog.Overlay>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

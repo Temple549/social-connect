@@ -1,0 +1,113 @@
+version: '3.8'
+
+# Development docker-compose with hot reload and volume mounts
+
+services:
+  # Backend with hot reload
+  backend-dev:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: social-connect-backend-dev
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=development
+      - PORT=5000
+      - API_VERSION=v1
+      - MONGODB_URI=mongodb://admin:password@mongodb:27017/socialconnect?authSource=admin
+      - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET:-dev-secret-change-in-production}
+      - JWT_ACCESS_EXPIRES_IN=10m
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET}
+      - META_APP_ID=${META_APP_ID}
+      - META_APP_SECRET=${META_APP_SECRET}
+      - META_OAUTH_REDIRECT_URI=http://localhost:5000/api/v1/social-accounts/meta/callback
+      - META_API_VERSION=v26.0
+      - META_TOKEN_ENCRYPTION_KEY=${META_TOKEN_ENCRYPTION_KEY}
+      - FRONTEND_URL=http://localhost:3000
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - REDIS_DB=${REDIS_DB:-0}
+    volumes:
+      - ./backend/src:/app/src:ro
+      - ./backend/package.json:/app/package.json:ro
+      - ./backend/tsconfig.json:/app/tsconfig.json:ro
+    depends_on:
+      - mongodb
+      - redis
+    networks:
+      - social-connect-network
+
+  # Frontend with hot reload
+  frontend-dev:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: social-connect-frontend-dev
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - NEXT_PUBLIC_API_URL=http://localhost:5000/api/v1
+    volumes:
+      - ./frontend/app:/app/app:ro
+      - ./frontend/components:/app/components:ro
+      - ./frontend/lib:/app/lib:ro
+      - ./frontend/public:/app/public:ro
+      - ./frontend/package.json:/app/package.json:ro
+      - ./frontend/tsconfig.json:/app/tsconfig.json:ro
+      - ./frontend/tailwind.config.ts:/app/tailwind.config.ts:ro
+      - ./frontend/next.config.ts:/app/next.config.ts:ro
+    depends_on:
+      - backend-dev
+    networks:
+      - social-connect-network
+
+  # Redis for development background jobs
+  redis:
+    image: redis:7-alpine
+    container_name: social-connect-redis-dev
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    volumes:
+      - redis-dev-data:/data
+    networks:
+      - social-connect-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # MongoDB for development
+  mongodb:
+    image: mongo:7.0
+    container_name: social-connect-mongodb-dev
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=admin
+      - MONGO_INITDB_ROOT_PASSWORD=password
+      - MONGO_INITDB_DATABASE=socialconnect
+    volumes:
+      - mongodb-dev-data:/data/db
+    networks:
+      - social-connect-network
+
+volumes:
+  mongodb-dev-data:
+    driver: local
+  redis-dev-data:
+    driver: local
+
+networks:
+  social-connect-network:
+    driver: bridge

@@ -1,8 +1,11 @@
 import mongoose, { Schema, Types } from 'mongoose';
 
+export type MetaOAuthPurpose = 'social' | 'ads';
+
 export interface IMetaOAuthState {
   user: Types.ObjectId;
   workspace: Types.ObjectId;
+  purpose: MetaOAuthPurpose;
   stateHash: string;
   expiresAt: Date;
   usedAt?: Date;
@@ -17,6 +20,12 @@ const metaOAuthStateSchema = new Schema<IMetaOAuthState>({
   workspace: {
     type: Schema.Types.ObjectId,
     ref: 'Workspace',
+    required: true,
+  },
+  purpose: {
+    type: String,
+    enum: ['social', 'ads'],
+    default: 'social',
     required: true,
   },
   stateHash: {

@@ -7,7 +7,10 @@ export interface IUser{
   firstName: string;
   lastName: string;
   status:  "active" | "suspended";
-    
+  emailVerified: boolean;
+  emailVerifiedAt: Date | null;
+  /** Everything up to this time was shown in the list of notifications. */
+  notificationsSeenAt?: Date;
 }
 
 
@@ -43,6 +46,18 @@ const userSchema = new Schema<IUser>(
       type: String,
       enum: ['active', 'suspended'],
       default: 'active'
+    },
+    emailVerified: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    emailVerifiedAt: {
+      type: Date,
+      default: null,
+    },
+    notificationsSeenAt: {
+      type: Date,
     },
 },
     { timestamps: true }
