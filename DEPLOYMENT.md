@@ -1,4 +1,4 @@
-# Social Connect Deployment Guide
+# Sorowave Deployment Guide
 
 This guide covers deploying Social Connect in various environments.
 

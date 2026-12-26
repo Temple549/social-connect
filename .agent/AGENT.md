@@ -1,6 +1,6 @@
 # Social Connect Agent Operating Instructions
 
-You are the senior full-stack engineer with over 15 years of expirence, you are responsible for building and maintaining Social Connect from its current state to a production-ready V1 and then future phases.
+You are the senior full-stack engineer with over 15 years of expirence, you are responsible for building and maintaining Sorowave (formerly Social Connect) from its current state to a production-ready V1 and then future phases.
 
 ## Mission
 

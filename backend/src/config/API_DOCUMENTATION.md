@@ -1,11 +1,11 @@
 # API Documentation
 
-Social Connect provides a RESTful API for managing social media content, accounts, and campaigns.
+Sorowave provides a RESTful API for managing social media content, accounts, and campaigns.
 
 ## Base URL
 
 - **Development:** `http://localhost:5000/api/v1`
-- **Production:** `https://api.socialconnect.com/api/v1`
+- **Production:** not online yet; see `.agent/rea/R6_PLAN.md`
 
 ## Interactive Documentation
 
@@ -134,7 +134,7 @@ PATCH /api/v1/content/507f1f77bcf86cd799439013/schedule
 
 ## Multi-Tenancy
 
-Social Connect is a **multi-tenant** application where workspaces provide data isolation:
+Sorowave is a **multi-tenant** application where workspaces provide data isolation:
 
 - Each user belongs to one workspace (created during registration)
 - All resources (content, media, accounts, campaigns) are scoped to workspaces
@@ -224,12 +224,9 @@ See `CHANGELOG.md` for detailed implementation history.
 ## Support
 
 For issues, questions, or feature requests:
-- GitHub Issues: (repository URL)
-- Email: support@socialconnect.com
-- Documentation: https://docs.socialconnect.com
+- Issues of this repository
 
 ## Security
 
-- **Report security vulnerabilities:** security@socialconnect.com
 - Do not include sensitive tokens or credentials in issue reports
 - See `SECURITY_AUDIT.md` for completed security review

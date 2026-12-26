@@ -1,7 +1,7 @@
 {
   "name": "social-connect-backend",
   "version": "1.0.0",
-  "description": "Backend API for Social Connect",
+  "description": "Backend API for Sorowave",
   "main": "dist/server.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only --prefer-ts-exts src/server.ts",

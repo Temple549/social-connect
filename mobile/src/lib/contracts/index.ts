@@ -1,5 +1,6 @@
 // GENERATED from backend/src by `npm run contracts:sync` in mobile/. Do not edit here.
 
+export * from './brand';
 export * from './accounts';
 export * from './analytics';
 export * from './auth';

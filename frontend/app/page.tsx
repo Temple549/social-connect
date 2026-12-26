@@ -1,4 +1,5 @@
 import { Logo } from '@/components/ui/Logo';
+import { APP_NAME } from '@/lib/contracts/brand';
 
 export default function HomePage() {
   return (
@@ -9,7 +10,7 @@ export default function HomePage() {
           <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:py-0 sm:h-16">
             <div className="flex items-center justify-center gap-2 sm:justify-start">
               <Logo />
-              <span className="text-lg font-semibold text-gray-900 sm:text-xl">Social Connect</span>
+              <span className="text-lg font-semibold text-gray-900 sm:text-xl">{APP_NAME}</span>
             </div>
             <div className="flex items-center justify-center gap-2 sm:justify-end">
               <a
@@ -65,7 +66,7 @@ export default function HomePage() {
                 {/* Central Hub */}
                 <div className="relative z-10 bg-white rounded-2xl shadow-2xl p-8 border border-gray-200">
                   <Logo className="mx-auto mb-4 h-20 w-20" />
-                  <h3 className="text-center font-semibold text-gray-900">Social Connect</h3>
+                  <h3 className="text-center font-semibold text-gray-900">{APP_NAME}</h3>
                 </div>
 
                 {/* Connected Platforms - Animated */}
@@ -124,7 +125,7 @@ export default function HomePage() {
             <p className="mt-4 text-lg text-gray-600 leading-relaxed">
               Switching between the Facebook Creator Studio, Instagram app, and Meta Ads Manager 
               wastes time and makes it harder to see the full picture of your social presence. 
-              Social Connect brings everything into one unified workspace.
+              {APP_NAME} brings everything into one unified workspace.
             </p>
           </div>
         </div>
@@ -154,7 +155,7 @@ export default function HomePage() {
                 </div>
                 <div className="flex-1 mx-4">
                   <div className="bg-white rounded px-3 py-1.5 text-xs text-gray-500 max-w-xs border border-gray-200">
-                    app.socialconnect.com/dashboard
+                    {APP_NAME} · Dashboard
                   </div>
                 </div>
               </div>
@@ -284,7 +285,7 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16 animate-fade-in-up">
             <h2 className="text-3xl sm:text-4xl font-bold text-gray-900">
-              How Social Connect works
+              How {APP_NAME} works
             </h2>
             <p className="mt-4 text-lg text-gray-600">
               Three steps to unified social media management
@@ -329,7 +330,7 @@ export default function HomePage() {
                 Monitor and engage
               </h3>
               <p className="text-gray-600 leading-relaxed">
-                See all comments in one feed, reply directly from Social Connect, 
+                See all comments in one feed, reply directly from {APP_NAME}, 
                 and track post performance with real-time metrics.
               </p>
             </div>
@@ -478,7 +479,7 @@ export default function HomePage() {
             <div>
               <div className="flex items-center gap-2 mb-4">
                 <Logo />
-                <span className="text-lg font-semibold text-gray-900">Social Connect</span>
+                <span className="text-lg font-semibold text-gray-900">{APP_NAME}</span>
               </div>
               <p className="text-sm text-gray-600">
                 Professional social media management for content creators and small businesses.
@@ -542,7 +543,7 @@ export default function HomePage() {
 
           <div className="mt-12 pt-8 border-t border-gray-200 text-center">
             <p className="text-sm text-gray-500">
-              © {new Date().getFullYear()} Social Connect. Built for content creators and small businesses.
+              © {new Date().getFullYear()} {APP_NAME}. Built for content creators and small businesses.
             </p>
           </div>
         </div>

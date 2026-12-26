@@ -173,8 +173,8 @@ test('settings of a public server: what is right passes, everything wrong is nam
     [{ JWT_ACCESS_SECRET: 'too-short' }, /JWT_ACCESS_SECRET must have at least 32/],
     [{ META_APP_SECRET: 'your-app-secret' }, /META_APP_SECRET still has/],
     [{ MAIL_FROM: ' ' }, /MAIL_FROM is missing/],
-    [{ MAIL_FROM: 'Social Connect <onboarding@resend.dev>' }, /MAIL_FROM still has/],
-    [{ MAIL_FROM: 'Social Connect' }, /MAIL_FROM must be an email address/],
+    [{ MAIL_FROM: 'Sorowave <onboarding@resend.dev>' }, /MAIL_FROM still has/],
+    [{ MAIL_FROM: 'Sorowave' }, /MAIL_FROM must be an email address/],
     [{ ALERT_EMAIL: 'me' }, /ALERT_EMAIL must be one email address/],
     [{ TRUSTED_PROXIES: 'true' }, /TRUSTED_PROXIES must be the number/],
     [{ MONGODB_URI: 'mongodb+srv://social:Zx81-long-and-random@cluster0.abcde.mongodb.net/?retryWrites=true' }, /MONGODB_URI must name the database/],
@@ -257,7 +257,7 @@ test('the same problem a thousand times is one line in one email', () =>
     assert.equal(await sendErrorReport(), true);
     assert.equal(emails.length, 1);
     const [{ to, subject, text }] = emails;
-    assert.deepEqual([to, subject], [[{ email: 'owner@mamabakes.test' }], 'Social Connect: 2 problems']);
+    assert.deepEqual([to, subject], [[{ email: 'owner@mamabakes.test' }], 'Sorowave: 2 problems']);
     assert.match(text, /1000 × GET \/api\/v1\/content\/\(id\) 500: Internal server error\./);
     assert.match(text, /1 × Queue error: connect ECONNREFUSED/);
     assert.doesNotMatch(text, /Not a problem/);

@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { space, useTheme } from '@/lib/theme';
 import { useSaveWorkspace } from '@/lib/use-save-workspace';
 import { useTimeZone } from '@/lib/use-time-zone';
+import { APP_NAME } from '@/lib/contracts';
 import { Button, Card, Notice, Txt } from './ui';
 
 /** Names the zone in use, and asks once for a workspace that has none. */
@@ -35,7 +36,7 @@ export function TimeZoneNote() {
   return (
     <Card style={{ gap: space.md }}>
       <Txt>
-        {`Your workspace has no time zone yet. This phone is set to ${name}. Whichever you choose is used for every time in Sorowave, on every device.`}
+        {`Your workspace has no time zone yet. This phone is set to ${name}. Whichever you choose is used for every time in ${APP_NAME}, on every device.`}
       </Txt>
       {save.error ? <Notice tone="danger" text={save.error.message} /> : null}
       <Button title={`Use ${name}`} loading={save.isPending} onPress={() => save.mutate({ timeZone: zone })} />

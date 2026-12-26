@@ -23,6 +23,7 @@ import metaConnectRouter from './routes/meta-connect.routes';
 import notificationRouter from './routes/notification.routes';
 import publicationRouter from './routes/publication.routes';
 import workspaceRouter from './routes/workspace.routes';
+import { APP_NAME } from './contracts';
 
 /** Routers and where they are mounted below /api/v1. */
 export const apiRouters: ReadonlyArray<readonly [path: string, router: Router]> = [
@@ -86,7 +87,7 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 if (env.NODE_ENV !== 'production') {
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
     customCss: '.swagger-ui .topbar { display: none }',
-    customSiteTitle: 'Social Connect API Documentation',
+    customSiteTitle: `${APP_NAME} API Documentation`,
   }));
   app.get('/api-docs.json', (_req: Request, res: Response) => {
     res.json(swaggerSpec);

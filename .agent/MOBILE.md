@@ -1,6 +1,6 @@
 # Mobile app
 
-The app is called **Sorowave** since 2026-12-26. The website, the emails and the Meta app still say "Social Connect".
+The app is called **Sorowave** since 2026-12-26, like the website and the emails. Its texts take the name from the shared `APP_NAME`; `app.json` cannot, so a test compares them. The Meta app is renamed by the owner.
 
 The Android and iOS app in `mobile/` (Expo, React Native). It follows the milestones on the
 backend and web branches: only finished, working steps are brought over. Setup is in
@@ -27,7 +27,7 @@ backend and web branches: only finished, working steps are brought over. Setup i
 | R5.12 | "Video" or "Reel" for Facebook when publishing. Rescheduling keeps the last choice, and the post says "Facebook Reel" |
 | R6.1 | The limits against guessing passwords count per person and address, also for signing in from the app; new accounts from the app are limited like those from the website. Crashes of the app itself are not reported yet: R6.1 reports only the server's errors |
 
-Followed up to `feat/r6.1-public-server` at `6d134ee`. The owner published a video and a Reel for real from the website on 2026-12-26. The owner went through the app on a phone the same day ([MOBILE_PHONE_CHECK.md](MOBILE_PHONE_CHECK.md)).
+Followed up to `feat/sorowave-name` at `7529054`. The owner published a video and a Reel for real from the website on 2026-12-26. The owner went through the app on a phone the same day ([MOBILE_PHONE_CHECK.md](MOBILE_PHONE_CHECK.md)).
 
 ## What the app adds to the backend
 

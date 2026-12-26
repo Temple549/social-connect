@@ -1,5 +1,6 @@
 import { resend } from '../config/resend';
 import env from '../config/env';
+import { APP_NAME } from '../contracts';
 
 /**
  * Example service demonstrating various Resend email capabilities
@@ -23,19 +24,19 @@ export interface NotificationEmail {
 export async function sendWelcomeEmail(options: WelcomeEmail): Promise<void> {
 	await resend.send({
 		to: [{ email: options.to }],
-		subject: 'Welcome to Social Connect!',
-		text: `Hi ${options.userName},\n\nWelcome to Social Connect! We're excited to have you on board.\n\nGet started by connecting your social media accounts and scheduling your first post.\n\nBest regards,\nThe Social Connect Team`,
+		subject: `Welcome to ${APP_NAME}!`,
+		text: `Hi ${options.userName},\n\nWelcome to ${APP_NAME}! We're excited to have you on board.\n\nGet started by connecting your social media accounts and scheduling your first post.\n\nBest regards,\nThe ${APP_NAME} Team`,
 		html: `
 			<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
 				<div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
-					<h1 style="color: white; margin: 0; font-size: 28px;">Welcome to Social Connect!</h1>
+					<h1 style="color: white; margin: 0; font-size: 28px;">Welcome to ${APP_NAME}!</h1>
 				</div>
 				<div style="background: #f7fafc; padding: 30px; border-radius: 0 0 10px 10px;">
 					<p style="font-size: 16px; color: #2d3748; line-height: 1.6;">
 						Hi <strong>${escapeHtml(options.userName)}</strong>,
 					</p>
 					<p style="font-size: 16px; color: #2d3748; line-height: 1.6;">
-						Welcome to Social Connect! We're excited to have you on board.
+						Welcome to ${APP_NAME}! We're excited to have you on board.
 					</p>
 					<div style="background: white; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #667eea;">
 						<h3 style="margin-top: 0; color: #2d3748;">Get started:</h3>
@@ -53,7 +54,7 @@ export async function sendWelcomeEmail(options: WelcomeEmail): Promise<void> {
 					</div>
 					<p style="font-size: 14px; color: #718096; margin-top: 30px; text-align: center;">
 						Best regards,<br/>
-						The Social Connect Team
+						The ${APP_NAME} Team
 					</p>
 				</div>
 			</div>
@@ -107,7 +108,7 @@ export async function sendPublicationSuccessEmail(options: PublicationSuccessEma
 	await resend.send({
 		to: [{ email: options.to }],
 		subject,
-		text: `Your post has been successfully published to ${options.platform}!${scheduledText}${viewPostLink}\n\nThank you for using Social Connect.`,
+		text: `Your post has been successfully published to ${options.platform}!${scheduledText}${viewPostLink}\n\nThank you for using ${APP_NAME}.`,
 		html: `
 			<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
 				<div style="background: #f0fdf4; padding: 30px; border-radius: 10px; border-left: 4px solid #10b981;">
@@ -129,7 +130,7 @@ export async function sendPublicationSuccessEmail(options: PublicationSuccessEma
 						</div>
 					` : ''}
 					<p style="color: #6b7280; font-size: 14px; margin-top: 20px; text-align: center;">
-						Thank you for using Social Connect.
+						Thank you for using ${APP_NAME}.
 					</p>
 				</div>
 			</div>

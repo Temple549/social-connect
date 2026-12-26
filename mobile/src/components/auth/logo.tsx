@@ -8,6 +8,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Line, LinearGradient, Stop } from 'react-native-svg';
+import { APP_NAME } from '@/lib/contracts';
 import { font } from './look';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -117,7 +118,7 @@ export function Logo({ width, screen, left, top, intro, open, hidden }: LogoProp
           onLayout={({ nativeEvent }) => setNameWidth(Math.ceil(nativeEvent.layout.width))}
         >
           <Text style={styles.text} numberOfLines={1} maxFontSizeMultiplier={1}>
-            Sorowave
+            {APP_NAME}
           </Text>
         </View>
       </Animated.View>

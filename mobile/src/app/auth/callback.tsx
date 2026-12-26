@@ -6,7 +6,7 @@ import { MissingPermissions } from '@/components/missing-permissions';
 import { QueryView, ScreenScroll } from '@/components/screen';
 import { Button, EmptyState, Icon, Notice, SectionHeader, Txt } from '@/components/ui';
 import { completeMetaConnect, selectAccount, selectAdAccount } from '@/lib/api';
-import type { MetaDiscovery } from '@/lib/contracts';
+import { APP_NAME, type MetaDiscovery } from '@/lib/contracts';
 import { invalidateAccounts } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { radius, space, useTheme } from '@/lib/theme';
@@ -134,7 +134,7 @@ function Selection({ found }: { found: MetaDiscovery }) {
 
   return (
     <View style={{ gap: space.lg }}>
-      <Txt color={t.muted}>Choose which accounts Sorowave may use.</Txt>
+      <Txt color={t.muted}>{`Choose which accounts ${APP_NAME} may use.`}</Txt>
       <MissingPermissions permissions={found.missingPermissions} />
       <Group
         title="Facebook Page"

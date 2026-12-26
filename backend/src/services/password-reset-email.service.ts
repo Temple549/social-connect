@@ -1,5 +1,6 @@
 import { resend } from '../config/resend';
 import env from '../config/env';
+import { APP_NAME } from '../contracts';
 
 export interface PasswordResetEmail {
 	to: string;
@@ -63,16 +64,16 @@ export function buildPasswordResetEmailMessage(
 
 	return {
 		to: email.to,
-		subject: 'Reset your Social Connect password',
+		subject: `Reset your ${APP_NAME} password`,
 		text: [
-			'We received a request to reset your Social Connect password.',
+			`We received a request to reset your ${APP_NAME} password.`,
 			`Use this link within ${expiration}: ${resetUrl}`,
 			'If you did not request this reset, you can ignore this email.',
 		].join('\n\n'),
 		html: [
 			'<div style="font-family:Arial,sans-serif;color:#1f2937;line-height:1.6">',
-				'<h1 style="font-size:22px">Social Connect</h1>',
-				'<p>We received a request to reset your Social Connect password.</p>',
+				`<h1 style="font-size:22px">${APP_NAME}</h1>`,
+				`<p>We received a request to reset your ${APP_NAME} password.</p>`,
 				`<p><a href="${safeResetUrl}" style="color:#2563eb">Reset your password</a></p>`,
 				`<p>This link expires in ${expiration}.</p>`,
 				'<p>If you did not request this reset, you can ignore this email.</p>',

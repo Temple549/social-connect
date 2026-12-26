@@ -11,6 +11,7 @@ import { reportBeforeEnding, startErrorReports } from './services/error-report.s
 import { startPublicationRecovery } from './services/publication-recovery.service';
 import { startUploadCleaning } from './services/video-upload.service';
 import { shutDown } from './shutdown';
+import { APP_NAME } from './contracts';
 
 const WORKER_RETRY_MS = 30_000;
 
@@ -55,7 +56,7 @@ const startServer = async (): Promise<void> => {
       void endWith(`The API could not start on port ${env.PORT}`, error);
       return;
     }
-    log.info(`Social Connect API running on port ${env.PORT}`, { nodeEnv: env.NODE_ENV, apiVersion: env.API_VERSION });
+    log.info(`${APP_NAME} API running on port ${env.PORT}`, { nodeEnv: env.NODE_ENV, apiVersion: env.API_VERSION });
 
     // None of these needs Redis to be up yet: workers start once it answers, and until then
     // recovery keeps track of what is due.

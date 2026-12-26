@@ -50,7 +50,7 @@ export async function sendEmail(options: SendEmailOptions): Promise<void> {
 
 	const client = getResendClient();
 
-	// Parse MAIL_FROM if it contains a name (e.g., "Social Connect <hello@domain.com>")
+	// Parse MAIL_FROM if it contains a name (e.g., "Sorowave <hello@domain.com>")
 	const fromAddress = options.from || parseEmailAddress(env.MAIL_FROM);
 
 	// Format addresses for Resend
@@ -86,7 +86,7 @@ export async function sendEmail(options: SendEmailOptions): Promise<void> {
  * Parse an email address string that may contain a name
  * Examples:
  *   "hello@example.com" -> { email: "hello@example.com" }
- *   "Social Connect <hello@example.com>" -> { email: "hello@example.com", name: "Social Connect" }
+ *   "Sorowave <hello@example.com>" -> { email: "hello@example.com", name: "Sorowave" }
  */
 function parseEmailAddress(emailString: string): EmailAddress {
 	const match = emailString.match(/^(.+?)\s*<(.+?)>$/);

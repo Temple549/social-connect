@@ -1,5 +1,5 @@
 /**
- * Centralized error model for Social Connect
+ * Centralized error model
  * 
  * All errors thrown in the application should extend AppError.
  * This provides:

@@ -6,6 +6,7 @@ import { Logo } from '@/components/ui/Logo';
 import type { User, Workspace } from '@/types/api';
 import { NotificationBell } from './NotificationBell';
 import { ThemeButton } from './ThemeChoice';
+import { APP_NAME } from '@/lib/contracts/brand';
 
 const LINKS = [
   { href: '/dashboard', label: 'Dashboard' },
@@ -40,7 +41,7 @@ export function DashboardHeader({ user, workspace, onLogout }: DashboardHeaderPr
         <p className="flex h-14 flex-shrink-0 items-center text-xl font-bold text-gray-900 xl:h-16">
           {/* On a phone there is room for the name only */}
           <Logo className="mr-2 hidden h-7 w-7 sm:block" />
-          Social Connect
+          {APP_NAME}
         </p>
 
         <div className="ml-auto flex h-14 min-w-0 flex-1 items-center justify-end gap-4 pl-4 text-sm xl:order-3 xl:h-16 xl:max-w-sm">

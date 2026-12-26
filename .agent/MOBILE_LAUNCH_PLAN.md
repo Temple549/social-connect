@@ -54,7 +54,7 @@ The first two can start now. The others wait for web parts 1 and 3.
 
 ### Part M2: Names that can never change
 
-- **The identifier**, now `com.socialconnect.mobile`. After the first upload it is fixed for ever. It should follow the web address chosen in web part 4.
+- **The identifier**, now `com.socialconnect.mobile`. After the first upload it is fixed for ever. It should follow the web address, which will be sorowave.com, once the owner has bought it.
 - **The name.** Decided by the owner on 2026-12-26: "Sorowave" under the icon and in the app, because "Social Connect" is taken on Google Play. In the stores "Sorowave: PostInPlace". Both names must appear there: developers report that Apple refuses apps whose store name differs from the name on the phone. Free in both stores and as .com on that day. Trademarks are not checked.
 - **Still under the old name on purpose:** the identifier, the `socialconnect://` link and the Expo project name. They are seen by nobody and are changed together, once the web address is chosen.
 - **The logo.** The same one as for the website and Meta (M9).

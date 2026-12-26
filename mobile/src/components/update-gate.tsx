@@ -4,6 +4,7 @@ import type { PropsWithChildren } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isTooOld } from '@/lib/app-version';
+import { APP_NAME } from '@/lib/contracts';
 import { appRequirements } from '@/lib/queries';
 import { space, useTheme } from '@/lib/theme';
 import { Button, EmptyState } from './ui';
@@ -33,7 +34,7 @@ export function UpdateGate({ children }: PropsWithChildren) {
             <EmptyState
               icon="arrow-up-circle-outline"
               title="Please update"
-              text="This version of Sorowave is too old to work properly. Your posts are safe, and planned ones still go out."
+              text={`This version of ${APP_NAME} is too old to work properly. Your posts are safe, and planned ones still go out.`}
             >
               <View style={{ alignSelf: 'stretch', gap: space.md, marginTop: space.md }}>
                 {store ? <Button title="Update" onPress={() => Linking.openURL(store)} /> : null}

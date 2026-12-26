@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import type { z } from 'zod';
 import {
+  APP_NAME,
   postIssueSchema,
   type EndpointContract,
   type ErrorCode,
@@ -164,7 +165,7 @@ async function send(
     });
     return { status: response.status, body: parseJson(await response.text()) };
   } catch {
-    throw new ApiError("Can't reach Sorowave. Check your connection and try again.", 0);
+    throw new ApiError(`Can't reach ${APP_NAME}. Check your connection and try again.`, 0);
   } finally {
     clearTimeout(timer);
   }
