@@ -243,7 +243,7 @@ function Outcome({
 }) {
   const t = useTheme();
   const { when } = useTimeZone();
-  const { platform, status, publishedAt, nextAttemptAt, error, platformUrl } = publication;
+  const { platform, status, publishedAt, nextAttemptAt, error, platformUrl, asReel } = publication;
   const { text, tone } = OUTCOME[status] ?? { text: status, tone: 'neutral' };
   const details = [
     status === 'published' && publishedAt ? when(publishedAt) : null,
@@ -258,7 +258,7 @@ function Outcome({
       <View style={styles.row}>
         <Icon name={platform === 'facebook' ? 'logo-facebook' : 'logo-instagram'} />
         <View style={{ flex: 1 }}>
-          <Txt variant="label">{platformName[platform]}</Txt>
+          <Txt variant="label">{`${platformName[platform]}${asReel ? ' Reel' : ''}`}</Txt>
           {details.map((detail) => (
             <Txt key={detail} variant="caption" color={t.muted}>
               {detail}

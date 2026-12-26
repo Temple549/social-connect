@@ -31,6 +31,7 @@ export interface ContentContext {
 export interface ScheduleTarget {
   platform: 'facebook' | 'instagram';
   socialAccountId: Types.ObjectId;
+  asReel: boolean;
 }
 
 export async function getContentsByWorkspace(
@@ -128,9 +129,13 @@ function schedulingObstacle(publication: StoredPublication): string | undefined 
 }
 
 /** Refuse a post that one of the chosen platforms cannot take, with every reason. */
-function assertPublishable(caption: string | undefined, media: IMedia[], platforms: Platform[]): void {
+function assertPublishable(
+  caption: string | undefined,
+  media: IMedia[],
+  targets: ReadonlyArray<Pick<ScheduleTarget, 'platform' | 'asReel'>>
+): void {
   const post = toCheckedPost(caption, media);
-  const issues = platforms.flatMap((platform) => checkPost(platform, post));
+  const issues = targets.flatMap(({ platform, asReel }) => checkPost(platform, post, asReel));
   if (isPublishable(issues)) return;
   const reasons = issues.filter(({ severity }) => severity === 'stop').map(({ message }) => message);
   throw new ValidationError(reasons.join(' '), { issues });
@@ -217,7 +222,7 @@ export async function moveContent(
         throw new ConflictError('This post has changed or already started, so it was not moved.');
       }
       const checked = await connectedTargets(
-        waiting.map(({ platform, socialAccount }) => ({ platform, socialAccountId: socialAccount })),
+        waiting.map(({ platform, socialAccount, asReel = false }) => ({ platform, socialAccountId: socialAccount, asReel })),
         new Types.ObjectId(workspaceId),
         session
       );
@@ -293,7 +298,7 @@ async function startOperations(
       assertPublishable(
         found.caption,
         await Media.find({ content: found._id, workspace }).session(session).lean<IMedia[]>(),
-        targets.map(({ platform }) => platform)
+        targets
       );
 
       for (const target of targets) {
@@ -304,6 +309,7 @@ async function startOperations(
             socialAccount: target.socialAccountId,
             platformAccountId: target.platformAccountId,
             platform: target.platform,
+            asReel: target.asReel,
             dueAt,
             immediate,
           },

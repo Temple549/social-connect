@@ -30,7 +30,7 @@ const content: Content = {
 };
 const publication = (changes: Partial<Publication>): Publication => ({
   id: ID.publication, workspace: ID.workspace, content: ID.content, socialAccount: ID.facebook, platform: 'facebook',
-  status: 'pending', attempts: 0, platformPostId: null, platformUrl: null, publishedAt: null, lastAttemptAt: null, nextAttemptAt: null, error: null, ...dates, ...changes,
+  status: 'pending', attempts: 0, platformPostId: null, asReel: false, platformUrl: null, publishedAt: null, lastAttemptAt: null, nextAttemptAt: null, error: null, ...dates, ...changes,
 });
 const comment = (changes: Partial<Comment>): Comment => ({
   id: ID.other, workspace: ID.workspace, content: ID.content, publication: ID.publication, socialAccount: ID.facebook, platform: 'facebook',

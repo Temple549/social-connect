@@ -67,6 +67,7 @@ export const PublicationService = {
       socialAccount: Types.ObjectId;
       platformAccountId: string;
       platform: IPublication['platform'];
+      asReel: boolean;
       dueAt: Date;
       immediate: boolean;
     },
@@ -77,6 +78,7 @@ export const PublicationService = {
     const operation = {
       socialAccount: input.socialAccount,
       platformAccountId: input.platformAccountId,
+      asReel: input.asReel,
       status,
       operationId: randomUUID(),
       dueAt: input.dueAt,

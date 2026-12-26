@@ -5,7 +5,7 @@ import type { VideoFacts } from './mp4';
 /**
  * Whether a post fits a platform. The publish window, the server and the worker all use
  * these rules, so they cannot disagree. Limits are Meta's, checked on 2026-12-24, plus what
- * this app cannot send yet; sources are in .agent/rea/R5.1_SPEC.md and, for videos, R5.11_SPEC.md.
+ * this app cannot send yet; sources are in .agent/rea/R5.1_SPEC.md, for videos R5.11_SPEC.md, for Reels R5.12_SPEC.md.
  *
  * Only what is certain stops a post. Everything doubtful is a warning.
  */
@@ -22,6 +22,9 @@ export const postIssueSchema = z.object({
     'VIDEO_FORMAT_NOT_SUPPORTED',
     'VIDEO_MAY_BE_REFUSED',
     'VIDEO_NOT_UPRIGHT',
+    'VIDEO_TOO_SMALL',
+    'VIDEO_SHAPE_NOT_SUPPORTED',
+    'REEL_NEEDS_VIDEO',
     'FORMAT_NOT_SUPPORTED',
     'FILE_TOO_LARGE',
     'SHAPE_NOT_SUPPORTED',
@@ -83,6 +86,21 @@ export const VIDEO_LIMITS = {
   instagram: { min: 3, max: 15 * 60, maxWidth: 1920, minFrameRate: 23, maxFrameRate: 60 },
 } as const;
 
+/** For Reels on Facebook. Read on Meta's page on 2026-12-26. */
+export const REEL_LIMITS = {
+  minSeconds: 3,
+  maxSeconds: 90,
+  minWidth: 540,
+  minHeight: 960,
+  minRatio: 9 / 16,
+  maxRatio: 16 / 9,
+  /** Encoders round to even numbers of pixels: 1080 × 1922 is still sold as 9:16. */
+  ratioTolerance: 0.01,
+  minFrameRate: 24,
+  maxFrameRate: 60,
+  codecs: ['h264', 'hevc', 'vp09', 'av01'],
+} as const;
+
 /** The formats Meta lists that can also be uploaded here. */
 const FORMATS: Record<Platform, { types: readonly string[]; advice: string }> = {
   facebook: {
@@ -111,7 +129,44 @@ type Add = (severity: PostIssue['severity'], code: PostIssue['code'], message: s
 export const clockLength = (seconds: number): string =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
-function checkVideo(platform: Platform, { mimeType, width, height, video }: CheckedPost['media'][number], add: Add): void {
+function checkReel({ width, height, video }: CheckedPost['media'][number], add: Add): void {
+  const { duration, videoCodec, audioCodec, frameRate } = video!;
+  const instead = 'Choose “Video” instead.';
+  const limits = REEL_LIMITS;
+  if (duration < limits.minSeconds) {
+    add('stop', 'VIDEO_TOO_SHORT', `Reels on Facebook must last at least ${limits.minSeconds} seconds. This one lasts ${duration.toFixed(1)}. ${instead}`);
+  } else if (Math.floor(duration) > limits.maxSeconds) {
+    add('stop', 'VIDEO_TOO_LONG', `Reels on Facebook can last at most ${limits.maxSeconds} seconds. This one lasts ${clockLength(duration)}. ${instead}`);
+  }
+  if (!(limits.codecs as readonly string[]).includes(videoCodec)) {
+    add('stop', 'VIDEO_FORMAT_NOT_SUPPORTED', `Facebook does not accept the way this video is stored as a Reel. ${instead}`);
+  }
+  if (width && height) {
+    const size = `${width} × ${height}`;
+    const ratio = width / height;
+    if (ratio < limits.minRatio - limits.ratioTolerance || ratio > limits.maxRatio + limits.ratioTolerance) {
+      add('stop', 'VIDEO_SHAPE_NOT_SUPPORTED', `This video (${size}) is too ${ratio < 1 ? 'tall' : 'wide'} for a Reel on Facebook. ${instead}`);
+    } else if (width > height) {
+      add('warning', 'VIDEO_NOT_UPRIGHT', 'Facebook shows Reels upright. This video is wide, so it will not fill the screen.');
+    }
+    if (Math.min(width, height) < limits.minWidth) {
+      add('stop', 'VIDEO_TOO_SMALL', `Reels on Facebook need at least ${limits.minWidth} × ${limits.minHeight} pixels. This one has ${size}. ${instead}`);
+    } else if (height < limits.minHeight) {
+      // Meta's page names 540 × 960 in one place and "540p" in another
+      add('warning', 'VIDEO_TOO_SMALL', `Facebook asks for at least ${limits.minWidth} × ${limits.minHeight} pixels and may refuse this Reel, which has ${size}.`);
+    }
+  }
+  // As for Instagram: averages and rare kinds of sound are no proof
+  const isOddRate = frameRate !== null && (Math.round(frameRate) < limits.minFrameRate || frameRate > limits.maxFrameRate + 1);
+  if (isOddRate || (audioCodec !== null && audioCodec !== 'aac')) {
+    add('warning', 'VIDEO_MAY_BE_REFUSED', isOddRate
+      ? `Facebook asks for ${limits.minFrameRate} to ${limits.maxFrameRate} pictures per second and may refuse this Reel, which has ${Math.round(frameRate!)}.`
+      : 'Facebook asks for sound in the AAC format and may refuse this Reel.');
+  }
+}
+
+function checkVideo(platform: Platform, file: CheckedPost['media'][number], asReel: boolean, add: Add): void {
+  const { mimeType, width, height, video } = file;
   const name = NAMES[platform];
   if (!(VIDEO_UPLOAD.types as readonly string[]).includes(mimeType)) {
     add('stop', 'VIDEO_FORMAT_NOT_SUPPORTED', `${name} does not accept this kind of video. Use an MP4.`);
@@ -119,6 +174,10 @@ function checkVideo(platform: Platform, { mimeType, width, height, video }: Chec
   }
   if (!video) {
     add('stop', 'VIDEO_UNREADABLE', 'This video could not be checked. Remove it and add it again.');
+    return;
+  }
+  if (platform === 'facebook' && asReel) {
+    checkReel(file, add);
     return;
   }
   const { min, max } = VIDEO_LIMITS[platform];
@@ -153,7 +212,8 @@ function checkVideo(platform: Platform, { mimeType, width, height, video }: Chec
   }
 }
 
-export function checkPost(platform: Platform, { caption, media }: CheckedPost): PostIssue[] {
+/** `asReel` matters only for Facebook: whether the video is to appear there as a Reel. */
+export function checkPost(platform: Platform, { caption, media }: CheckedPost, asReel = false): PostIssue[] {
   const issues: PostIssue[] = [];
   const add = (severity: PostIssue['severity'], code: PostIssue['code'], message: string) =>
     issues.push({ platform, code, severity, message });
@@ -176,13 +236,17 @@ export function checkPost(platform: Platform, { caption, media }: CheckedPost): 
     return issues;
   }
   const [original] = media;
+  if (platform === 'facebook' && asReel && original?.type !== 'video') {
+    add('stop', 'REEL_NEEDS_VIDEO', 'A Reel on Facebook needs a video.');
+    return issues;
+  }
   if (!original) {
     if (platform === 'instagram') add('stop', 'IMAGE_REQUIRED', 'Instagram needs an image or a video. Add a JPEG or an MP4.');
     else if (!text) add('stop', 'EMPTY_POST', 'Facebook needs some text, an image or a video.');
     return issues;
   }
   if (original.type === 'video') {
-    checkVideo(platform, original, add);
+    checkVideo(platform, original, asReel, add);
     return issues;
   }
   const file =

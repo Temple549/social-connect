@@ -11,16 +11,25 @@ export function PostPreview({
   account,
   caption,
   media,
+  asReel = false,
 }: {
   account: Pick<SocialAccount, 'platform' | 'accountName'>;
   caption: string | null;
   media: Media[];
+  /** Whether a video goes to Facebook as a Reel. */
+  asReel?: boolean;
 }) {
   const t = useTheme();
   const [only] = media.length === 1 ? media : [];
   const original = only?.type === 'image' ? only : undefined;
   const video = only?.type === 'video' ? only : undefined;
   const image = (account.platform === 'instagram' && original?.instagram) || original;
+  const reelNote =
+    video && account.platform === 'instagram'
+      ? 'Instagram shows videos as Reels. '
+      : video && asReel
+        ? 'Facebook shows it as a Reel. '
+        : '';
   const text = caption ? <Txt style={{ padding: space.md }}>{caption}</Txt> : null;
   return (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
@@ -46,7 +55,7 @@ export function PostPreview({
       {account.platform === 'instagram' ? text : null}
       <View style={{ borderTopWidth: 1, borderTopColor: t.border, padding: space.md }}>
         <Txt variant="caption" color={t.muted}>
-          {`${video && account.platform === 'instagram' ? 'Instagram shows videos as Reels. ' : ''}Approximate. ${platformName[account.platform]} may show it slightly differently.`}
+          {`${reelNote}Approximate. ${platformName[account.platform]} may show it slightly differently.`}
         </Txt>
       </View>
     </Card>

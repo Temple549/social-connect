@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { InstagramCopy } from '@/components/instagram-copy';
 import { PostIssues } from '@/components/post-issues';
 import { PostPreview } from '@/components/post-preview';
+import { ReelChoice } from '@/components/reel-choice';
 import { QueryView } from '@/components/screen';
 import { TimeFields } from '@/components/time-fields';
 import { Button, Chips, EmptyState, Icon, Notice, Txt } from '@/components/ui';
@@ -114,6 +115,11 @@ function PublishForm({
   // A post goes to at most one account per platform.
   const [chosen, setChosen] = useState(() => currentTargets(post, earlier, offered));
   const [problem, setProblem] = useState<string | null>(null);
+  /** Null until the person chooses; then an earlier choice for this post no longer counts. */
+  const [reelChoice, setReelChoice] = useState<boolean | null>(null);
+  const hasVideo = media.some(({ type }) => type === 'video');
+  const wasReel = earlier.some(({ platform, asReel }) => platform === 'facebook' && asReel);
+  const asReel = hasVideo && (reelChoice ?? wasReel);
 
   const publish = useMutation({
     mutationFn: (input: ScheduleContentInput) => scheduleContent(post.id, input),
@@ -150,7 +156,7 @@ function PublishForm({
   }
 
   const issuesFor = (platform: Platform): PostIssue[] => {
-    const own = checkPost(platform, { caption: post.caption, media });
+    const own = checkPost(platform, { caption: post.caption, media }, asReel);
     const known = new Set(own.map(({ code }) => code));
     return [
       ...own,
@@ -163,7 +169,11 @@ function PublishForm({
   const fits = selection.every(({ platform }) => isPublishable(issuesFor(platform)));
 
   const submit = () => {
-    const targets = selection.map(({ id, platform }) => ({ platform, socialAccountId: id }));
+    const targets = selection.map(({ id, platform }) => ({
+      platform,
+      socialAccountId: id,
+      ...(platform === 'facebook' && asReel ? { asReel } : {}),
+    }));
     if (targets.length === 0) return setProblem('Choose at least one account.');
     setProblem(null);
     if (when === 'now') publish.mutate({ scheduledAt: 'now', targets });
@@ -221,11 +231,26 @@ function PublishForm({
               </Pressable>
               {selected ? (
                 <>
+                  {account.platform === 'facebook' && hasVideo ? (
+                    <ReelChoice
+                      asReel={asReel}
+                      disabled={publish.isPending}
+                      onChange={(value) => {
+                        publish.reset();
+                        setReelChoice(value);
+                      }}
+                    />
+                  ) : null}
                   <PostIssues issues={issuesFor(account.platform)} />
                   {account.platform === 'instagram' && actionsFor(post.status).canEdit ? (
                     <InstagramCopy post={post} media={media} />
                   ) : null}
-                  <PostPreview account={account} caption={post.caption} media={media} />
+                  <PostPreview
+                    account={account}
+                    caption={post.caption}
+                    media={media}
+                    asReel={asReel}
+                  />
                 </>
               ) : null}
             </View>

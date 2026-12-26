@@ -22,8 +22,9 @@ backend and web branches: only finished, working steps are brought over. Setup i
 | R5.9 | Settings screen (from Profile): name, workspace name, time zone, email state, password, other devices |
 | R5.10 | Appearance in Settings: same as this phone, light or dark. Kept on the phone (`lib/appearance.ts`); also turns the system's date pickers, keyboards and alerts |
 | R5.11 | Film or choose a video. Checked on the phone, sent to Cloudinary in parts (`lib/video/`), goes on after a break. An uploaded video loads only after a tap, to save data and Cloudinary credits |
+| R5.12 | "Video" or "Reel" for Facebook when publishing. Rescheduling keeps the last choice, and the post says "Facebook Reel" |
 
-Followed up to `feat/r5.11-videos` at `4dabccb`. Its real test with Cloudinary, Facebook and Instagram waits for the owner. The app's reading of video files (`lib/video/file.ts`) has not run on a phone yet; the web preview uses `file.web.ts`.
+Followed up to `feat/r5.12-reels` at `0009ee7`. A video was published for real from the website on 2026-12-26; a Reel was not yet. The app's reading of video files (`lib/video/file.ts`) has not run on a phone yet; the web preview uses `file.web.ts`.
 
 ## What the app adds to the backend
 

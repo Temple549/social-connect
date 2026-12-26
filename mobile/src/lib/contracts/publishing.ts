@@ -77,10 +77,17 @@ export const listContentQuerySchema = paginationQuerySchema.extend({
   status: contentStatusSchema.optional(),
 });
 
-export const scheduleTargetSchema = z.object({
-  platform: platformSchema,
-  socialAccountId: idSchema,
-});
+export const scheduleTargetSchema = z
+  .object({
+    platform: platformSchema,
+    socialAccountId: idSchema,
+    /** Show the video as a Reel on Facebook. Instagram shows every video as one. */
+    asReel: z.boolean().optional(),
+  })
+  .refine(({ platform, asReel }) => !asReel || platform === 'facebook', {
+    path: ['asReel'],
+    message: 'Only Facebook offers a choice between a video and a Reel.',
+  });
 export type ScheduleTarget = z.infer<typeof scheduleTargetSchema>;
 
 export const scheduleContentSchema = z.object({
@@ -101,6 +108,8 @@ export const publicationSchema = z.object({
   content: idSchema,
   socialAccount: idSchema,
   platform: platformSchema,
+  /** Whether it goes to Facebook as a Reel. */
+  asReel: z.boolean(),
   status: publicationStatusSchema,
   attempts: z.number().int(),
   platformPostId: z.string().nullable(),

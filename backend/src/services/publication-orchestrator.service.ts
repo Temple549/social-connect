@@ -108,7 +108,7 @@ async function retryOrFail(claim: ClaimedPublication, error: PublishError): Prom
   return 'retry';
 }
 
-/** A video that Facebook accepted can be asked about by its ID, so it is given more time. */
+/** A video or Reel on Facebook can be asked about by its ID, so it is given more time. */
 const checkDelaysFor = ({ platform, providerContainerId }: ClaimedPublication): readonly number[] =>
   platform === 'facebook' && providerContainerId
     ? publishingConfig.videoCheckDelaysMs
@@ -197,6 +197,7 @@ export async function runPublication(reference: PublicationReference): Promise<R
         if (!(await PublicationService.markSubmitting(claim, submittedText))) throw new LeaseLostError();
       },
       async saveContainer(containerId) {
+        claim.providerContainerId = containerId ?? undefined;
         if (!(await PublicationService.saveContainer(claim, containerId))) throw new LeaseLostError();
       },
       async saveAcceptedVideo(videoId) {
@@ -211,7 +212,12 @@ export async function runPublication(reference: PublicationReference): Promise<R
     let result: RunResult;
     try {
       const sent = await publish(
-        { workspaceId: claim.workspace, contentId: claim.content, socialAccountId: claim.socialAccount },
+        {
+          workspaceId: claim.workspace,
+          contentId: claim.content,
+          socialAccountId: claim.socialAccount,
+          asReel: claim.asReel,
+        },
         hooks
       );
       if (sent.isPreparing) {
@@ -245,6 +251,7 @@ async function askProvider(claim: ClaimedPublication): Promise<ReconcileResult> 
       submittedAt: claim.submittedAt!,
       submittedText: claim.submittedText ?? '',
       containerId: claim.providerContainerId,
+      asReel: claim.asReel,
       lastCheck: (claim.reconcileAttempts ?? 0) >= checkDelaysFor(claim).length,
     });
   } catch (error) {

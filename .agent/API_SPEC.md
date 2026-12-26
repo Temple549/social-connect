@@ -68,6 +68,11 @@ final. States, retries and error codes: [PUBLISHING.md](PUBLISHING.md).
 `GET /health` is outside `/api/v1` and has its own format: `{ status, mongodb, redis }`.
 It answers 503 without MongoDB, and 200 with `degraded` without Redis.
 
+## Reels
+`targets[].asReel: true` in `PATCH /content/:id/schedule` sends the video to Facebook as a Reel. Only Facebook accepts
+it; on Instagram every video is a Reel. Without it a normal video is sent, also when the last attempt was a Reel.
+Moving a post keeps the choice. Publications say `asReel`.
+
 ## Videos
 A video does not pass through this server. `POST /content/:id/media/video` (name, type, size) answers with an address at
 Cloudinary and signed form fields for exactly one new file. The browser sends the file there, in parts, and then calls
