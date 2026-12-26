@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
 - Date: 2026-12-23
-- Status: **R0 to R4 complete, including R2.2. R5 complete (2026-12-25), except the real test of videos. R6 is NOT approved; it needs owner approval first.**
+- Status: **R0 to R4 complete, including R2.2. R5 complete (2026-12-26), except the real test of Reels on Facebook. R6 is NOT approved; it needs owner approval first.**
 - Finding IDs refer to [DISCOVERY_REPORT.md](DISCOVERY_REPORT.md).
 
 ## Principles
@@ -114,9 +114,10 @@ Each needs an approved spec first; the calendar also needs the reference-product
 7. Staying signed in (carried over from R1): **done**, see [R5.4_REPORT.md](R5.4_REPORT.md)
 8. Image and caption on one page (added by the owner, 2026-12-25): **done**, with any picture the browser can open, see [R5.6_SPEC.md](R5.6_SPEC.md)
 9. Dark and light mode (added by the owner, 2026-12-25): **done**, see [R5.10_SPEC.md](R5.10_SPEC.md)
-10. Videos (added by the owner, 2026-12-25): **built, not tried with a real account yet**, see [R5.11_REPORT.md](R5.11_REPORT.md)
+10. Videos (added by the owner, 2026-12-25): **done**, confirmed with real accounts, see [R5.11_REPORT.md](R5.11_REPORT.md)
+11. Reels on Facebook (added by the owner, 2026-12-26): **built, not tried with a real account yet**, see [R5.12_REPORT.md](R5.12_REPORT.md)
 
-Out of scope: other networks, team roles, direct messages, AI content, billing, ad creation. Videos: see item 10.
+Out of scope: other networks, team roles, direct messages, AI content, billing, ad creation. Videos: see items 10 and 11.
 
 ## R6 — Hardening and release (Gate H)
 

@@ -101,6 +101,7 @@ Fields:
 - content -> Content
 - socialAccount -> SocialAccount
 - platform: facebook | instagram
+- asReel: Facebook only, the video is sent as a Reel; absent before R5.12, which means no
 - status: pending | queued | publishing | published | failed | needs_review
 - attempts: number, default 0, maximum 5 per operation
 - lastAttemptAt

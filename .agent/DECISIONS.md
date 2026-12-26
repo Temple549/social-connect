@@ -266,3 +266,8 @@ It needs no key of the user and fits every length and shape. Reels on Facebook c
 ### The index of a video is moved to the front in the browser (2026-12-25, R5.11)
 Instagram's documents ask for it, and phones write it at the end. Converting at Cloudinary would cost credits and time.
 Picture and sound stay byte for byte the same.
+
+### Videos on Facebook can be Reels, chosen per post (2026-12-26, R5.12, owner approved)
+A normal video stays the default, because it fits every shape and length. In June 2025 Meta announced that all videos on
+Facebook will become Reels; its developer pages do not say whether that includes videos sent by apps. If the real test
+shows that it does, the choice can be removed again.

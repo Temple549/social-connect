@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-26 - REA R5.12: Reels on Facebook
+- When publishing a video to Facebook, choose "Video" or "Reel". What does not fit a Reel is said before publishing.
+- Details: rea/R5.12_REPORT.md
+
 ## 2026-12-25 - REA R5.11: Videos
 - MP4 and MOV videos up to 100 MB can be published and scheduled: a normal video on Facebook, a Reel on Instagram.
 - They are uploaded in parts and go on after a break. Problems are explained before uploading.

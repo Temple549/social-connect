@@ -113,6 +113,17 @@ of exactly that video: ready is `published`, refused is `failed`. Until then it 
 feed is looked up by its text, because comments and numbers belong to that post; without a text the video's ID is kept.
 If the answer with the ID was lost, the same rule holds as for texts: search by text, never send again.
 
+**A Reel on Facebook** takes three calls: get an ID, let Facebook load the file, publish. Only the last can make it
+public, so `submittedAt` is saved just before it. The ID is saved right after the first call, in `providerContainerId`.
+So the outcome can always be asked about, also without a text, and also if the answer to the last call was lost.
+
+- Published means that the publishing phase is complete. "Ready" only means that the video can be watched.
+- A later attempt continues with the same ID if Facebook has the file. If the file did not arrive, a new ID is used;
+  the old one was never published.
+- The same waiting as for a video applies: about 40 minutes, then the user decides.
+- The file goes through `rupload.facebook.com`. Its refusals have no known numbers and are tried again, because nothing
+  is public yet.
+
 **A video on Instagram** is a Reel. The container is made and asked like that of an image. A problem that Instagram calls
 passing gets a new container.
 
@@ -142,6 +153,7 @@ because a post confirmed late is dated before the moment the app knew.
 | Subcode 2207050 | Restricted Instagram account | Fail |
 | Subcodes 2207004, 2207005, 2207009, 2207026, 2207052 | File too large, wrong format or shape, or unreachable | Fail, say which |
 | Codes 389, 6000, and 1363022 to 1363129 as code or subcode | Facebook's problems with a video | Fail, say which |
+| Loading the file of a Reel failed | Nothing is public yet | Retry with a new Reel |
 | Container failed with 2207001, 2207003, 2207020, 2207032, 2207053 (videos) | Passing | Retry with a new container |
 | Other 4xx | Invalid request | Fail |
 | 5xx, 408, codes 1, 2, −1, −2, timeout, lost connection | **Before** the final call: temporary | Retry |

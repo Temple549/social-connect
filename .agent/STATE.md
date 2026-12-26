@@ -1,12 +1,13 @@
 # Current State
 
-Updated: 2026-12-25
+Updated: 2026-12-26
 
 ## Current phase
 REA milestone R5: R5.1 (checks and preview), R5.2 (fit an image for Instagram), R5.3 (content
 calendar), R5.4 (staying signed in), R5.5 (notifications), R5.6 (image and caption together), R5.8
-(dashboard home), R5.9 (settings) and R5.10 (dark mode) are complete. R5.11 (videos) is built, on `feat/r5.11-videos`. **Its real test, one video to
-Facebook and Instagram, waits for the owner's approval.** R6, the launch, comes after that.
+(dashboard home), R5.9 (settings) and R5.10 (dark mode) are complete. R5.11 (videos) is
+complete: the owner published a real video to both accounts on 2026-12-26. R5.12 (Reels on Facebook) is built, on
+`feat/r5.12-reels`. **Its real test waits for the owner's approval.** R6, the launch, comes after that.
 See rea/R5.1_REPORT.md to rea/R5.5_REPORT.md, rea/R5.6_SPEC.md, rea/R5.8_REPORT.md and rea/R5.9_REPORT.md. R0 to R4 are complete.
 
 Emails need a domain verified at Resend by the owner; until then they reach only the Resend account's own address.
