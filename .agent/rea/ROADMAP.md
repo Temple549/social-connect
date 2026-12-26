@@ -121,6 +121,8 @@ Out of scope: other networks, team roles, direct messages, AI content, billing, 
 
 ## R6 — Hardening and release (Gate H)
 
+**Planned in [R6_PLAN.md](R6_PLAN.md), waiting for the owner's approval.**
+
 | Task | Fixes |
 |---|---|
 | Working Docker images, configuration and health checks | C5 |
