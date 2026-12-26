@@ -152,3 +152,11 @@ export function invalidateAccounts(client: QueryClient) {
     client.invalidateQueries({ queryKey: dashboard.queryKey }),
   ]);
 }
+
+/** Asked at the start, and again after a longer break. */
+export const appRequirements = queryOptions({
+  queryKey: ['app-requirements'],
+  queryFn: api.getAppRequirements,
+  staleTime: 6 * HOUR_MS,
+  gcTime: Infinity,
+});

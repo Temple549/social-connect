@@ -1,6 +1,8 @@
 /** The mobile app's own endpoints, over HTTP with a real database. */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
+import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import mongoose, { Types } from 'mongoose';
@@ -43,6 +45,10 @@ async function signUp() {
   assert.equal(status, 201);
   return { email, ...body.data };
 }
+
+/** The version of the app in this repository. */
+const currentVersion = (): string =>
+  JSON.parse(readFileSync(path.resolve('../mobile/app.json'), 'utf8')).expo.version;
 
 const renew = (loginToken: string) => call('mobileRenew', { body: { loginToken } });
 
@@ -176,6 +182,16 @@ test('signing out other devices ends only those of the same user', async () => {
   assert.equal((await renew(ended.body.data.loginToken)).status, 200);
   assert.equal((await renew(tablet.body.data.loginToken)).status, 401);
   assert.equal((await call('mobileAccount', { body: { loginToken: phone.loginToken } })).status, 401);
+});
+
+test('the server says which apps are too old, and never the one it is released with', async () => {
+  const { status, body } = await call('mobileApp');
+  assert.equal(status, 200);
+  const [minimum, current] = [body.data.minimumVersion, currentVersion()].map((version: string) =>
+    version.split('.').map(Number)
+  );
+  const firstDifference = minimum.findIndex((part, n) => part !== current[n]);
+  assert.ok(firstDifference === -1 || minimum[firstDifference] < current[firstDifference]);
 });
 
 async function returnFromMeta(connectPath: string, token: string, result: Record<string, string>) {

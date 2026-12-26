@@ -41,7 +41,7 @@ export default function Home() {
           onPress={() => router.push('/profile')}
           style={[styles.avatar, { backgroundColor: t.accentBg }]}
         >
-          <Txt variant="label" color={t.accent}>
+          <Txt variant="label" color={t.accent} maxFontSizeMultiplier={1.3}>
             {`${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase()}
           </Txt>
         </Pressable>
@@ -304,7 +304,7 @@ function FirstSteps({ isConnected, data }: { isConnected: boolean; data: Dashboa
               {isDone ? (
                 <Icon name="checkmark" size={18} color={t.success} />
               ) : (
-                <Txt variant="caption" style={{ fontWeight: '700' }}>
+                <Txt variant="caption" style={{ fontWeight: '700' }} maxFontSizeMultiplier={1.3}>
                   {index + 1}
                 </Txt>
               )}

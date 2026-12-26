@@ -95,7 +95,7 @@ export function Calendar() {
                 style={styles.cell}
               >
                 <View style={[styles.day, isSelected && { backgroundColor: t.primary }]}>
-                  <Txt color={color} style={{ fontWeight: item === today ? '700' : '400' }}>
+                  <Txt color={color} maxFontSizeMultiplier={1.3} style={{ fontWeight: item === today ? '700' : '400' }}>
                     {Number(item.slice(-2))}
                   </Txt>
                   <View

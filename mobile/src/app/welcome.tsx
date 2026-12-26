@@ -88,6 +88,7 @@ export default function Welcome() {
   const look = useAuthLook();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
+  const isLarge = window.fontScale > 1.2;
   const isCalm = useReducedMotion();
   const { hasEnded, signIn, signUp } = useSession();
 
@@ -270,7 +271,12 @@ export default function Welcome() {
             <Animated.View style={[styles.column, heroStyle]}>
               <View style={{ flex: 1, marginBottom: screen * 0.055 }}>
                 {isOpen ? (
-                  <Title key={form} text={title} note={note} isNarrow={form === 'signUp'} />
+                  <Title
+                    key={form}
+                    text={title}
+                    note={isLarge ? undefined : note}
+                    isNarrow={form === 'signUp'}
+                  />
                 ) : null}
               </View>
             </Animated.View>
@@ -298,16 +304,19 @@ export default function Welcome() {
               <View>
                 {has('signUp') ? (
                   <Fold shown={toSignUp}>
-                    <View style={{ flexDirection: 'row', gap: space.lg }}>
+                    <View style={isLarge ? undefined : { flexDirection: 'row', gap: space.lg }}>
                       <LineField
                         {...field('firstName')}
+                        isInRow={!isLarge}
                         label="First name"
                         icon="person"
                         autoComplete="given-name"
                       />
                       <LineField
                         {...field('lastName')}
+                        isInRow={!isLarge}
                         label="Last name"
+                        icon={isLarge ? 'person' : undefined}
                         autoComplete="family-name"
                       />
                     </View>

@@ -12,6 +12,7 @@ import { loadAppearance } from '@/lib/appearance';
 import { queryClient } from '@/lib/query';
 import { SessionProvider, useSession } from '@/lib/session';
 import { useTheme } from '@/lib/theme';
+import { UpdateGate } from '@/components/update-gate';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -19,7 +20,9 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
-        <Navigator />
+        <UpdateGate>
+          <Navigator />
+        </UpdateGate>
       </SessionProvider>
     </QueryClientProvider>
   );

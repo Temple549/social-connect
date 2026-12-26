@@ -27,7 +27,7 @@ export function Title({
   isNarrow,
 }: {
   text: string;
-  note: string;
+  note?: string;
   /** Leaves room for the waves on the right. */
   isNarrow?: boolean;
 }) {
@@ -88,10 +88,13 @@ interface LineFieldProps extends TextInputProps {
   label: string;
   icon?: IconName;
   error?: string;
+  /** Shares its line with another field. */
+  isInRow?: boolean;
 }
 
 /** An icon and a text on a thin line. The label moves above the text once something is typed. */
 export function LineField({
+  isInRow = false,
   label,
   icon,
   error,
@@ -104,7 +107,7 @@ export function LineField({
   const [isFocused, setIsFocused] = useState(false);
   const line = error ? look.danger : isFocused ? look.link : look.border;
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: isInRow ? 0 : 'auto', minWidth: 0 }}>
       <View style={styles.field}>
         {icon ? <Icon name={icon} size={20} color={look.link} /> : null}
         <View style={[styles.line, { borderBottomColor: line }]}>

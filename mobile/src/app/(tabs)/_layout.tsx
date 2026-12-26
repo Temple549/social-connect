@@ -25,6 +25,8 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        // The bar keeps its height, so larger names would be cut off. Screen readers say them.
+        tabBarAllowFontScaling: false,
         tabBarActiveTintColor: t.accent,
         tabBarInactiveTintColor: t.muted,
         tabBarStyle: { backgroundColor: t.surface, borderTopColor: t.border },

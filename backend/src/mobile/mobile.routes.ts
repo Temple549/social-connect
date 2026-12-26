@@ -18,6 +18,7 @@ import { buildMetaAuthorizationUrl, createMetaOAuthState } from '../services/met
 import { endSession, renewSession, startSession, type NewSession } from '../services/session.service';
 import { respond } from '../utils/respond';
 import { toUser } from '../utils/serializers';
+import { APP_STORES, MINIMUM_APP_VERSION } from './app-version';
 import { mobileEndpoints } from './contract';
 
 const handle =
@@ -49,6 +50,12 @@ function continued(session: NewSession | null): { loginToken: string } {
 }
 
 const mobileRouter = Router();
+
+mobileRouter.get('/app', (_req, res) => {
+  respond(res, mobileEndpoints.mobileApp, {
+    data: { minimumVersion: MINIMUM_APP_VERSION, stores: APP_STORES },
+  });
+});
 
 mobileRouter.post(
   '/auth/register',

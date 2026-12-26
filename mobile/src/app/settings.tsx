@@ -192,7 +192,9 @@ function EmailState({ account: { user, emailVerified } }: { account: Account }) 
   return (
     <Part title="Email">
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
-        <Txt selectable>{user.email}</Txt>
+        <Txt selectable style={{ alignSelf: 'stretch' }}>
+          {user.email}
+        </Txt>
         <Badge
           text={emailVerified ? 'Confirmed' : 'Not confirmed yet'}
           tone={emailVerified ? 'success' : 'warning'}

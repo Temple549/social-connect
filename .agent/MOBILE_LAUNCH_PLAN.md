@@ -1,7 +1,7 @@
 # Mobile app: plan for the launch
 
 - Date: 2026-12-26
-- Status: **Draft, waiting for the owner's approval. Nothing here is built, bought or put online.**
+- Status: **M1 approved on 2026-12-26; its first half is built, see [MOBILE_M1_SPEC.md](MOBILE_M1_SPEC.md). Everything after M1 waits for the owner's approval. Nothing is bought or online.**
 - Belongs to [rea/R6_PLAN.md](rea/R6_PLAN.md), the launch of the website and server. "Web part" means a part of that plan.
 - Rules and prices were read on the official pages on 2026-12-26; sources at the end.
 
@@ -31,7 +31,7 @@ People install Social Connect from Google Play and the App Store, and it works a
 | Deleting one's account in the app | Missing. Google and Apple refuse apps without it |
 | Privacy policy and terms, linked in the app | Missing |
 | Final name, logo and app identifier | Placeholders |
-| Telling people that their app is too old | Missing |
+| Telling people that their app is too old | Built |
 | Reports of crashes | Missing |
 
 ## Parts

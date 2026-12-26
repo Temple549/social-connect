@@ -32,8 +32,17 @@ export const mobileConnectQuerySchema = connectMetaQuerySchema.extend({
   purpose: z.enum(['social', 'ads']).default('social'),
 });
 
+/** What an app needs to know before anything else. */
+export const appRequirementsSchema = z.object({
+  /** Older apps no longer understand this server. */
+  minimumVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+  stores: z.object({ ios: z.url().nullable(), android: z.url().nullable() }),
+});
+export type AppRequirements = z.infer<typeof appRequirementsSchema>;
+
 /** Endpoints only the mobile app uses. Everything else is shared with the web app. */
 export const mobileEndpoints = {
+  mobileApp: { method: 'GET', path: '/mobile/app', tag: 'Mobile', summary: 'The oldest app version that still works, and where to update', access: 'public', status: 200, response: dataOf(appRequirementsSchema) },
   mobileRegister: { method: 'POST', path: '/mobile/auth/register', tag: 'Mobile', summary: 'Create a user and their workspace, and sign the app in', access: 'public', status: 201, body: registerSchema, response: dataOf(mobileAuthResultSchema) },
   mobileLogin: { method: 'POST', path: '/mobile/auth/login', tag: 'Mobile', summary: 'Sign the app in', access: 'public', status: 200, body: loginSchema, response: dataOf(mobileAuthResultSchema) },
   mobileRenew: { method: 'POST', path: '/mobile/auth/renew', tag: 'Mobile', summary: 'Get a new access token, using the login of this app', access: 'public', status: 200, body: loginTokenBodySchema, response: dataOf(authResultSchema) },

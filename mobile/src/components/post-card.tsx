@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { Content, ContentStatus } from '@/lib/contracts';
 import { captionPreview, thumbnailUrl } from '@/lib/format';
 import { mediaFor } from '@/lib/queries';
@@ -56,6 +56,8 @@ export function PostCard({ content }: { content: Content }) {
   const t = useTheme();
   const caption = captionPreview(content);
   const when = useTimeZone().describe(content);
+  // With large text there is less room beside the state, so lines may wrap.
+  const isLarge = useWindowDimensions().fontScale > 1.2;
   return (
     <Card
       label={`${caption}. ${statusOf(content.status).text}. ${when}`}
@@ -64,10 +66,10 @@ export function PostCard({ content }: { content: Content }) {
     >
       <PostThumbnail contentId={content.id} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Txt variant="label" numberOfLines={1}>
+        <Txt variant="label" numberOfLines={isLarge ? 2 : 1}>
           {caption}
         </Txt>
-        <Txt variant="caption" color={t.muted} numberOfLines={1}>
+        <Txt variant="caption" color={t.muted}>
           {when}
         </Txt>
       </View>

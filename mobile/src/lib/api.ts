@@ -16,6 +16,9 @@ import {
 } from './contracts';
 import { mobileEndpoints } from './contracts/mobile';
 
+/** Which apps the server still understands. */
+export const getAppRequirements = async () => (await request(mobileEndpoints.mobileApp)).data;
+
 // Account
 export const login = async (body: LoginInput) =>
   (await request(mobileEndpoints.mobileLogin, { body })).data;

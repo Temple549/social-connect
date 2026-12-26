@@ -22,7 +22,7 @@ export function NotificationBell() {
       <Icon name="notifications-outline" size={24} />
       {count > 0 ? (
         <View style={[styles.badge, { backgroundColor: hasProblem ? '#B42318' : t.primary }]}>
-          <Txt variant="caption" color="#FFFFFF" style={styles.count}>
+          <Txt variant="caption" color="#FFFFFF" style={styles.count} maxFontSizeMultiplier={1.2}>
             {count > 9 ? '9+' : count}
           </Txt>
         </View>

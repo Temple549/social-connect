@@ -31,6 +31,8 @@ Followed up to `feat/r5.12-reels` at `c259868`. The owner published a video and 
 Everything is in `backend/src/mobile/`, mounted at `/api/v1/mobile`. The web app's endpoints and
 responses are unchanged.
 
+- **Apps that are too old.** `/mobile/app` names the oldest version that still works. Raise the number in
+  `backend/src/mobile/app-version.ts` only together with a change that old apps cannot understand.
 - **Sign-in for the app.** `/mobile/auth` uses the web app's own login records (`session.service.ts`), so
   both end in the same ways. A browser gets the login in a protected cookie; the app gets it in the answer
   and keeps it in the iOS Keychain or Android Keystore-backed storage. It counts as "Keep me signed in":
@@ -64,7 +66,7 @@ Shared files touched: `app.ts` (mounts the folder),
 
 ## Open
 
-The launch is planned in [MOBILE_LAUNCH_PLAN.md](MOBILE_LAUNCH_PLAN.md) and waits for the owner.
+The launch is planned in [MOBILE_LAUNCH_PLAN.md](MOBILE_LAUNCH_PLAN.md); part M1 is under way.
 
 - Opened by the owner in Expo Go on 2026-12-25, but never gone through in full on a phone, and never used with the real Meta. Check cropping, borders and the
   camera there first: the preview used for testing draws copies the way a browser does.
