@@ -118,6 +118,12 @@ export const signInRateLimiters = [
   createRateLimiter({ name: 'sign-in-all', windowMs: 15 * MINUTE, max: 50, message: TOO_MANY_SIGN_INS, onlyFailures: true }),
 ];
 
+/**
+ * The name the mobile app's routes use. When its branch is joined (R6 part 2), they change to
+ * `signInRateLimiters` and `newAccountRateLimiter`, and this goes.
+ */
+export const authRateLimiter = signInRateLimiters;
+
 /** Every new account sends an email. */
 export const newAccountRateLimiter = createRateLimiter({
   name: 'new-account',

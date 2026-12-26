@@ -39,7 +39,16 @@ Each part gets its own specification, tests and approval.
 
 ### Part 2 — GitHub
 
-Push the newest work, run the automatic checks for the first time, bring `main` up to date. The repository is public today; making it private is the owner's decision.
+Join the branches, push the newest work, run the automatic checks for the first time, bring `main` up to date.
+
+**The mobile app's branch `claude/mobile-app-expansion-42659a` is part of it** (owner, 2026-12-26). The online server must
+contain `backend/src/mobile/`, or nobody can sign in to the app. To check when joining:
+
+- `/api/v1/mobile/...` answers on the finished image, and `mobile.test` runs with all other tests.
+- `mobile.routes.ts` changes from `authRateLimiter` to `signInRateLimiters` for signing in and `newAccountRateLimiter`
+  for new accounts. Until then new accounts from the app are not limited. Then the old name is removed.
+
+ The repository is public today; making it private is the owner's decision.
 
 ### Part 3 — Accounts, rights and legal pages
 
@@ -50,6 +59,7 @@ Push the newest work, run the automatic checks for the first time, bring `main` 
 
 ### Part 4 — Put it online
 
+- The server is the joined version from part 2, with `backend/src/mobile/`. Signing in with the mobile app is one of the real checks.
 - Website and API under one main address, for example `app.example.com` and `api.example.com`. The sign-in cookie needs that.
 - The live app takes over the present database, so accounts and posts stay. The owner's computer gets its own, separate database.
 - A second Meta app for trying things out, because a live one no longer accepts `localhost`.

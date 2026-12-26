@@ -41,7 +41,7 @@ Multi-tenant social media management platform for scheduling content, managing a
 ## Tech Stack
 
 **Backend:**
-- Node.js 20+ with TypeScript
+- Node.js 24 with TypeScript
 - Express.js 5
 - MongoDB with Mongoose
 - JWT authentication
@@ -87,7 +87,7 @@ docker-compose up -d
 ### Local Development
 
 **Prerequisites:**
-- Node.js 20+
+- Node.js 24
 - MongoDB (local or Atlas)
 - Cloudinary account
 - Meta Developer App

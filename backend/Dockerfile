@@ -1,7 +1,7 @@
 # Multi-stage Docker build for Social Connect Backend
 
 # Stage 1: Build stage
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
@@ -21,7 +21,7 @@ RUN npm run build
 RUN npm prune --omit=dev
 
 # Stage 2: Production stage
-FROM node:20-alpine
+FROM node:24-alpine
 
 # Set NODE_ENV to production
 ENV NODE_ENV=production

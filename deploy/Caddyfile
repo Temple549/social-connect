@@ -1,0 +1,14 @@
+# The only door to the internet. Caddy gets the certificates for https by itself, and renews them.
+{
+	email {$ALERT_EMAIL}
+}
+
+{$WEBSITE_HOST} {
+	encode zstd gzip
+	reverse_proxy frontend:3000
+}
+
+{$API_HOST} {
+	encode zstd gzip
+	reverse_proxy backend:5000
+}
