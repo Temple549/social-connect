@@ -15,11 +15,28 @@ The visitor makes an account. Every link leads there, or to signing in.
 | Work from real references | The mobile app's own waves, colours and headings (Outfit), not other people's sites |
 | Turn the main product into something to try | A post is written and appears on Facebook and Instagram; nothing is sent |
 | Room around things, no grid of equal cards | One picture, one week, one conversation, one chart |
-| Keep motion restrained | The waves rise once |
+| Bring the product to life, smoothly | Everything moves for a reason; see below |
 | Trust next to the button | "No card needed", and what we never see |
 | Check the phone | 320 to 1920 pixels, light and dark |
 
 Left out: 3D models, further pages, testimonials (there are none yet, and none are invented), hosting.
+
+## Movement
+
+Asked for by the owner on 2026-12-26: the first version stood too still.
+
+| What | Shows |
+|---|---|
+| The waves flow, at the top and at the end | The name |
+| The window writes, chooses a day and schedules, over and over, until it is touched | What the product does |
+| A post is dragged to the next day and back, as long as somebody looks | The calendar |
+| Three dots, then an answer | Comments |
+| Numbers count, bars grow, sections glide in | Results |
+
+- Styles in `frontend/app/landing.css`, behaviour in `frontend/components/landing/motion.tsx`. No library.
+- Only position, size and transparency change. Move a box, never an `<svg>` itself: the browser then hands it to the graphics chip. Measured with a processor slowed down six times: 60 pictures a second.
+- Nothing moves off screen. People who switched movement off in their system see the finished page, and so does everybody without scripts.
+- Text stands on the waves. After changing sizes, check that no bright wave flows behind it. The lowest contrast is 4.84, in 14 positions and 10 widths.
 
 ## Rules
 

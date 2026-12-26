@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { memo, useId } from 'react';
 
 /** Surface, front edge and shadow. */
 const TABLE = ['#7c4427', '#a9643c', '#5c3019'] as const;
@@ -53,7 +53,8 @@ const PICTURES = {
 
 export type PictureName = keyof typeof PICTURES;
 
-export function Picture({ name, className }: { name: PictureName; className?: string }) {
+/** Remembered, because the text beside it changes with every letter. */
+export const Picture = memo(function Picture({ name, className }: { name: PictureName; className?: string }) {
   const id = useId();
   const { label, wall, ground, shapes } = PICTURES[name];
   return (
@@ -71,4 +72,4 @@ export function Picture({ name, className }: { name: PictureName; className?: st
       {shapes}
     </svg>
   );
-}
+});
